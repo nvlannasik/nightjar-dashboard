@@ -4,6 +4,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -29,3 +32,50 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: No inline script or style in the build (CSP forbids both)
+        run: "! grep -E '<style|<script(>| [^>]*)>' dist/index.html | grep -vE '<script[^>]* src='"
+
+  image:
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Short SHA
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@v4.3.0
+      - uses: docker/setup-buildx-action@v4.3.0
+      # Every push: build the real image (amd64, loaded) and run the forwarding test against it.
+      - uses: docker/build-push-action@v7.3.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: nightjar-dashboard:test
+          cache-from: type=gha,scope=dashboard
+          cache-to: type=gha,mode=max,scope=dashboard
+      - name: Forwarding test
+        run: IMAGE=nightjar-dashboard:test bash test/forwarding.test.sh
+      # Push only on main and only once the owner has added the Docker Hub secrets.
+      - name: Login to DockerHub
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.DOCKERHUB_TOKEN != ''
+        uses: docker/login-action@v4.6.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Push multi-arch image
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.DOCKERHUB_TOKEN != ''
+        uses: docker/build-push-action@v7.3.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.DOCKERHUB_USERNAME || 'nvlannasik' }}/nightjar-dashboard:latest
+            ${{ env.DOCKERHUB_USERNAME || 'nvlannasik' }}/nightjar-dashboard:sha-${{ env.SHORT_SHA }}
+          cache-from: type=gha,scope=dashboard
+      - name: Push skipped
+        if: env.DOCKERHUB_TOKEN == ''
+        run: echo "::warning::DOCKERHUB_TOKEN is not set; image not pushed"
