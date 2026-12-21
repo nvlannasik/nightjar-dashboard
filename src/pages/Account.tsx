@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { api, call, describe } from "../api/client";
+import { api, call } from "../api/client";
+import { describe } from "../api/messages";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -26,7 +27,7 @@ export function Account() {
       setDone(true);
       form.reset();
     } catch (err) {
-      setError(describe(err));
+      setError(describe(err, { invalid_credentials: "Your current password is wrong." }));
     } finally {
       setBusy(false);
     }

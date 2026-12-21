@@ -1,6 +1,7 @@
 import createClient from "openapi-fetch";
 import type { Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
+import { setForbidden } from "./forbidden";
 import { queryClient } from "./queryClient";
 
 export type User = components["schemas"]["User"];
@@ -41,13 +42,21 @@ const middleware: Middleware = {
     return request;
   },
   async onResponse({ response, request }) {
-    if (response.status !== 401) return;
+    if (response.status !== 401 && response.status !== 403) return;
     const path = new URL(request.url).pathname.replace(/^\/api\/v1/, "");
+    const body = (await response.clone().json().catch(() => null)) as { error?: { code?: string } } | null;
+    const code = body?.error?.code;
+    if (response.status === 403) {
+      // A stale CSRF token is not a permission problem: refetch `me` (it carries the token) and
+      // let the caller show "try again". Any other 403 is shared: the page area shows Forbidden.
+      if (code === "csrf") void queryClient.invalidateQueries({ queryKey: ME_KEY });
+      else setForbidden(true);
+      return;
+    }
     if (OWN_401.has(path)) return;
     // Only an ended session redirects. A wrong current password on /auth/password is also a
-    // 401, and sending that user to sign-in would throw away what they typed.
-    const body = (await response.clone().json().catch(() => null)) as { error?: { code?: string } } | null;
-    if (body?.error?.code !== "unauthenticated") return;
+    // 401 (invalid_credentials), and sending that user to sign-in would throw away what they typed.
+    if (code !== "unauthenticated") return;
     queryClient.setQueryData(ME_KEY, null);
     onUnauthorized();
   },
@@ -75,13 +84,4 @@ export async function call<T>(p: Promise<Result<T>>): Promise<T> {
     e?.message ?? `Request failed (${response.status})`,
     ra > 0 ? ra : undefined,
   );
-}
-
-/** What to show a person for a failed call. 429 names the wait; everything else is the API's message. */
-export function describe(e: unknown): string {
-  if (e instanceof ApiError) {
-    if (e.status === 429 && e.retryAfter) return `Too many attempts, try again in ${e.retryAfter} s.`;
-    return e.message;
-  }
-  return "Could not reach the server.";
 }

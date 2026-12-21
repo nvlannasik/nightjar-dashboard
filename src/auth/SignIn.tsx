@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, call, describe, ME_KEY } from "../api/client";
+import { api, call, ME_KEY } from "../api/client";
+import { describe } from "../api/messages";
+import { useBare } from "../app/useBare";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -15,11 +17,7 @@ export function SignIn() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // No chrome here: body.bare is the one-column grid (atlas.css).
-  useEffect(() => {
-    document.body.classList.add("bare");
-    return () => document.body.classList.remove("bare");
-  }, []);
+  useBare();
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

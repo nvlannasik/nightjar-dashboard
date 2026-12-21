@@ -4,7 +4,8 @@
    1. NO PREFLIGHT. `@import "tailwindcss"` would pull in the base reset, which strips heading
       margins, list markers and table borders that atlas.css relies on. So: the layer list and
       two targeted imports. Price: the UA's form-control styling is not neutralised, so each
-      ui component states `bg-transparent border-0 font-[inherit]` (or its own) where needed.
+      ui component states what it needs: `border-0` and `font-[family-name:inherit]` (plain
+      `font-[inherit]` is NOT font-family in Tailwind v4 and leaves the UA font on controls).
    2. THE TOKENS ARE ALIASES, NOT VALUES. Every shadcn colour name points at an Atlas variable,
       so dark mode needs no `.dark` class: the variables flip under prefers-color-scheme and
       under data-theme.

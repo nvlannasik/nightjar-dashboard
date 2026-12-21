@@ -12,7 +12,7 @@ async function signIn() {
 describe("sign-in", () => {
   it("returns to next after sign-in", async () => {
     mockApi({
-      "GET /auth/me": () => apiError(401, "unauthenticated", "Sign in first"),
+      "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
       "POST /auth/login": () => json(200, meOf()),
     });
     // A Slack deep link while signed out: land on sign-in, then come back to the same path.
@@ -28,7 +28,7 @@ describe("sign-in", () => {
     "ignores an off-site next (%s)",
     async (next) => {
       mockApi({
-        "GET /auth/me": () => apiError(401, "unauthenticated", "Sign in first"),
+        "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
         "POST /auth/login": () => json(200, meOf()),
       });
       const router = renderApp(`/sign-in?next=${encodeURIComponent(next)}`);
@@ -40,7 +40,7 @@ describe("sign-in", () => {
 
   it("shows Retry-After when throttled", async () => {
     mockApi({
-      "GET /auth/me": () => apiError(401, "unauthenticated", "Sign in first"),
+      "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
       "POST /auth/login": () => apiError(429, "throttled", "slow down", { "Retry-After": "7" }),
     });
     renderApp("/sign-in");
@@ -50,8 +50,8 @@ describe("sign-in", () => {
 
   it("shows the API message for a bad login", async () => {
     mockApi({
-      "GET /auth/me": () => apiError(401, "unauthenticated", "Sign in first"),
-      "POST /auth/login": () => apiError(401, "invalid_credentials", "Wrong username or password."),
+      "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
+      "POST /auth/login": () => apiError(401, "invalid_credentials", "invalid username or password"),
     });
     const router = renderApp("/sign-in");
     await signIn();

@@ -1,32 +1,51 @@
-import * as D from "@radix-ui/react-dialog";
+import { useEffect, useId, useRef } from "react";
 import { cn } from "../lib/utils";
 
-export const Dialog = D.Root;
-export const DialogTrigger = D.Trigger;
-export const DialogClose = D.Close;
+// A native modal <dialog>, not Radix: @radix-ui/react-dialog pulls in react-remove-scroll-bar,
+// which injects a <style> element, and the CSP (`style-src 'self'`) refuses it, so the scroll
+// lock silently failed (ruling R13). The platform gives the rest for free: showModal() makes
+// the rest of the page inert, Esc closes it, and closing returns focus to the opener. The
+// backdrop is the ::backdrop pseudo-element; a click on it lands on the <dialog> itself (the
+// visible card is the inner div), which is how a backdrop click is told from a click inside.
+// Not done: locking the page's scroll behind it (that needs a style on <body>).
+export function Dialog({
+  open, onClose, title, description, className, children,
+}: {
+  open: boolean; onClose: () => void; title: string; description: string;
+  className?: string; children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
 
-// Radix portals to <body>, outside the page's container, so the surface states its own tokens.
-export function DialogContent({
-  className, title, description, children, ...props
-}: Omit<React.ComponentProps<typeof D.Content>, "title"> & { title: string; description: string }) {
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
   return (
-    <D.Portal>
-      <D.Overlay className="fixed inset-0 z-50 bg-[rgba(9,12,18,.5)]" />
-      <D.Content
-        className={cn(
-          "fixed left-1/2 top-1/2 z-[51] max-h-[calc(100vh-2rem)] w-[min(26rem,calc(100vw-2rem))] " +
-            "-translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-solid " +
-            "border-[var(--border)] bg-card p-6 text-foreground shadow-[var(--shadow-md)]",
-          className,
-        )}
-        {...props}
-      >
-        <D.Title className="m-0 mb-1 font-[family-name:var(--font-display)] text-[length:var(--fs-lg)] font-semibold">
-          {title}
-        </D.Title>
-        <D.Description className="m-0 mb-4 text-sm text-muted-foreground">{description}</D.Description>
-        {children}
-      </D.Content>
-    </D.Portal>
+    <dialog
+      ref={ref}
+      aria-labelledby={`${id}-t`}
+      aria-describedby={`${id}-d`}
+      onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+      className={cn(
+        "m-auto w-[min(26rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-lg border border-solid " +
+          "border-[var(--border)] bg-card p-0 text-foreground shadow-[var(--shadow-md)] backdrop:bg-[rgba(9,12,18,.5)]",
+        className,
+      )}
+    >
+      {open && (
+        <div className="p-6">
+          <h2 id={`${id}-t`} className="m-0 mb-1 font-[family-name:var(--font-display)] text-[length:var(--fs-lg)] font-semibold text-foreground after:content-none">
+            {title}
+          </h2>
+          <p id={`${id}-d`} className="m-0 mb-4 text-sm text-muted-foreground">{description}</p>
+          {children}
+        </div>
+      )}
+    </dialog>
   );
 }

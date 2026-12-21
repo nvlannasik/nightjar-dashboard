@@ -1,27 +1,26 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, call, describe } from "../api/client";
+import { api, call } from "../api/client";
+import { describe } from "../api/messages";
 import type { Role, User } from "../api/client";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Dialog, DialogClose, DialogContent } from "../ui/dialog";
+import { Dialog } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select } from "../ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
-import { Forbidden } from "./Forbidden";
 
 const ROLES: { value: Role; label: string }[] = [
   { value: "read_only", label: "read only" },
   { value: "developer", label: "developer" },
   { value: "admin", label: "admin" },
 ];
-const roleLabel = (r: Role) => ROLES.find((x) => x.value === r)?.label ?? r;
 const KEY = ["users"] as const;
 
-const when = (iso: string | null) =>
-  iso ? <time dateTime={iso}>{new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time> : "Never";
+// Numeric and locale-independent (2026-12-21 08:00, local time): short enough not to wrap.
+const fmt = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short" });
+const when = (iso: string | null) => (iso ? <time dateTime={iso}>{fmt.format(new Date(iso))}</time> : "Never");
 
 type Dlg = { kind: "create" } | { kind: "password"; user: User } | null;
 
@@ -42,15 +41,14 @@ export function Users() {
     onError: (e) => setError(describe(e)),
   });
 
-  if (list.error instanceof ApiError && list.error.status === 403) return <Forbidden />;
-
   const patch = (u: User, body: { role?: Role; disabled?: boolean }) =>
     act.mutate({ run: () => call(api.PATCH("/users/{id}", { params: { path: { id: u.id } }, body })) });
 
   return (
     <div className="doc">
       <div className="page-head">
-        <div>
+        <div className="page-title">
+          <p className="eyebrow">Admin</p>
           <h1>Users</h1>
           <p className="meta">{list.data ? `${list.data.length} ${list.data.length === 1 ? "user" : "users"}` : "Loading"}</p>
         </div>
@@ -59,7 +57,7 @@ export function Users() {
 
       {error && <p className="formerror" role="alert">{error}</p>}
       {note && <p className="note" role="status">{note}</p>}
-      {list.error && !(list.error instanceof ApiError && list.error.status === 403) && (
+      {list.error && (
         <p className="formerror" role="alert">{describe(list.error)}</p>
       )}
 
@@ -75,30 +73,29 @@ export function Users() {
             {list.data.map((u) => (
               <TableRow key={u.id}>
                 <TableCell label="Username"><strong>{u.username}</strong></TableCell>
-                <TableCell label="Display name">{u.display_name || "—"}</TableCell>
+                <TableCell label="Display name" className="nowrap">{u.display_name || "\u2014"}</TableCell>
                 <TableCell label="Role">
-                  <Badge>{roleLabel(u.role)}</Badge>
+                  <Select
+                    aria-label={`Role for ${u.username}`} className="h-8 w-auto text-xs" value={u.role}
+                    onChange={(e) => patch(u, { role: e.target.value as Role })}
+                  >
+                    {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  </Select>
                 </TableCell>
                 <TableCell label="Status">
                   <span className="state" data-off={u.disabled ? "" : undefined}>{u.disabled ? "Disabled" : "Active"}</span>
                 </TableCell>
-                <TableCell label="Last sign-in">{when(u.last_login_at)}</TableCell>
+                <TableCell label="Last sign-in" className="when">{when(u.last_login_at)}</TableCell>
                 <TableCell label="Actions">
-                  <div className="actions">
-                    <Select
-                      aria-label={`Role for ${u.username}`} className="h-8 w-auto text-xs" value={u.role}
-                      onChange={(e) => patch(u, { role: e.target.value as Role })}
-                    >
-                      {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-                    </Select>
-                    <Button variant="outline" size="sm" onClick={() => patch(u, { disabled: !u.disabled })}>
+                  <div className="actions row">
+                    <Button variant="outline" size="sm" aria-label={`${u.disabled ? "Enable" : "Disable"} ${u.username}`} onClick={() => patch(u, { disabled: !u.disabled })}>
                       {u.disabled ? "Enable" : "Disable"}
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => setDlg({ kind: "password", user: u })}>
+                    <Button variant="outline" size="sm" aria-label={`Set password for ${u.username}`} onClick={() => setDlg({ kind: "password", user: u })}>
                       Set password
                     </Button>
                     <Button
-                      variant="outline" size="sm"
+                      variant="outline" size="sm" aria-label={`Sign out ${u.username} everywhere`}
                       onClick={() => act.mutate({
                         run: () => call(api.DELETE("/users/{id}/sessions", { params: { path: { id: u.id } } })),
                         ok: `Signed ${u.username} out everywhere.`,
@@ -114,12 +111,16 @@ export function Users() {
         </Table>
       )}
 
-      <Dialog open={dlg !== null} onOpenChange={(o) => { if (!o) setDlg(null); }}>
+      <Dialog
+        open={dlg !== null} onClose={() => setDlg(null)}
+        title={dlg?.kind === "password" ? `Set password for ${dlg.user.username}` : "Create user"}
+        description={dlg?.kind === "password" ? "12 to 128 characters. Tell them through another channel." : "They can change the password after signing in."}
+      >
         {dlg?.kind === "create" && (
-          <CreateDialog onDone={() => { setDlg(null); setError(""); setNote("User created."); void qc.invalidateQueries({ queryKey: KEY }); }} />
+          <CreateForm onCancel={() => setDlg(null)} onDone={() => { setDlg(null); setError(""); setNote("User created."); void qc.invalidateQueries({ queryKey: KEY }); }} />
         )}
         {dlg?.kind === "password" && (
-          <PasswordDialog user={dlg.user} onDone={() => { setDlg(null); setError(""); setNote(`Password set for ${dlg.user.username}.`); }} />
+          <PasswordForm user={dlg.user} onCancel={() => setDlg(null)} onDone={() => { setDlg(null); setError(""); setNote(`Password set for ${dlg.user.username}.`); }} />
         )}
       </Dialog>
     </div>
@@ -144,7 +145,7 @@ function useFormCall(run: (f: FormData) => Promise<unknown>, onDone: () => void)
   return { error, busy, submit };
 }
 
-function CreateDialog({ onDone }: { onDone: () => void }) {
+function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const { error, busy, submit } = useFormCall(
     (f) => {
       const email = String(f.get("email") ?? "").trim();
@@ -161,8 +162,7 @@ function CreateDialog({ onDone }: { onDone: () => void }) {
     onDone,
   );
   return (
-    <DialogContent title="Create user" description="They can change the password after signing in.">
-      <form onSubmit={(e) => void submit(e)}>
+    <form onSubmit={(e) => void submit(e)}>
         {error && <p className="formerror" role="alert">{error}</p>}
         <div className="field"><Label htmlFor="c-username">Username</Label><Input id="c-username" name="username" autoComplete="off" required /></div>
         <div className="field"><Label htmlFor="c-name">Display name</Label><Input id="c-name" name="display_name" autoComplete="off" /></div>
@@ -175,29 +175,26 @@ function CreateDialog({ onDone }: { onDone: () => void }) {
         </div>
         <div className="field"><Label htmlFor="c-password">Password</Label><Input id="c-password" name="password" type="password" autoComplete="new-password" required /></div>
         <div className="actions end">
-          <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+          <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
           <Button type="submit" disabled={busy}>Create</Button>
         </div>
-      </form>
-    </DialogContent>
+    </form>
   );
 }
 
-function PasswordDialog({ user, onDone }: { user: User; onDone: () => void }) {
+function PasswordForm({ user, onDone, onCancel }: { user: User; onDone: () => void; onCancel: () => void }) {
   const { error, busy, submit } = useFormCall(
     (f) => call(api.POST("/users/{id}/password", { params: { path: { id: user.id } }, body: { password: String(f.get("password")) } })),
     onDone,
   );
   return (
-    <DialogContent title={`Set password for ${user.username}`} description="12 to 128 characters. Tell them through another channel.">
-      <form onSubmit={(e) => void submit(e)}>
+    <form onSubmit={(e) => void submit(e)}>
         {error && <p className="formerror" role="alert">{error}</p>}
         <div className="field"><Label htmlFor="p-password">New password</Label><Input id="p-password" name="password" type="password" autoComplete="new-password" required /></div>
         <div className="actions end">
-          <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+          <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
           <Button type="submit" disabled={busy}>Set password</Button>
         </div>
-      </form>
-    </DialogContent>
+    </form>
   );
 }

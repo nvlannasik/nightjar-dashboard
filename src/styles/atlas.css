@@ -1,8 +1,13 @@
 /* Atlas tokens and chrome for nightjar-dashboard. Ported from the TS dashboard
-   (devops-ai-agent/src/dashboard/styles/{chrome,dark,panels,tables,responsive}.ts) with the
-   comments kept: the reasons are the point. Changes from the source, and only these:
-   - the theme control is <button aria-pressed>, not links to /theme/*: this app has script;
+   (devops-ai-agent/src/dashboard/styles/{chrome,dark,panels,tables,responsive}.ts). Most
+   comments are kept because the reasons are the point, but a comment about a mechanism this
+   app does not have (a /theme/* cookie route, a server footer, nine rail destinations) was
+   rewritten or dropped. Changes from the source:
+   - the theme control is <button aria-pressed>, not links to /theme/*: the app has script,
+     and the choice lives in localStorage (app/theme.ts);
    - sections for pages that do not exist yet (stats, charts, RCA, bench) are left behind;
+   - the lying-bar block (46-60rem) keeps the theme control and the session note in the bar's
+     own flow: the TS version pinned the control to a corner and hid the note;
    - dark tokens are emitted twice, as in styles.ts, from one block here.
    Never hard-code a colour below :root. */
 @font-face {
@@ -132,8 +137,8 @@
   --mark-line: #7d8797;
 }
 /* The dark scheme's values are ./dark.ts, set down by styles.ts under two selectors: the
-   system's preference, and the reader's own choice (data-theme on <html>, from a cookie —
-   theme.ts). They are not here because one block cannot serve both. */
+   system's preference, and the reader's own choice (data-theme on <html>, set from
+   localStorage by app/theme.ts). They are not here because one block cannot serve both. */
 
 /* Every pair below is computed, not eyeballed — the two colour bugs this page has already
    shipped both came from guessing. Text/background ratios (light / dark):
@@ -469,13 +474,12 @@ details > summary { min-height: 1.5rem; }
   margin: 0; padding: 0 0 0 var(--sp-3);
   font-size: var(--fs-2xs); color: var(--text-dim); white-space: nowrap;
 }
-/* The colour theme: three LINKS, for the reason .seg is links — each is a URL (/theme/dark),
-   the server answers it with a cookie and a redirect back, and the next render carries
-   data-theme on <html>. No script, so no flash of the wrong scheme either: the page arrives
-   already in the one that was asked for. aria-current says which, as the range control does.
-   A track one step up from the rail with the current segment cut back DOWN to the rail's own
-   ground — inset rather than filled, so the accent in this column still belongs to "you are
-   here" and the badge, and a preference does not compete with either. */
+/* The colour theme: three buttons (aria-pressed says which). The choice is applied by script
+   (app/theme.ts) as data-theme on <html>; the stored one is applied first thing when the bundle
+   loads, so a first paint on the system scheme is possible. A track one step up from the rail
+   with the current segment cut back DOWN to the rail's own ground — inset rather than filled,
+   so the accent in this column still belongs to "you are here" and a preference does not
+   compete with it. */
 .theme {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;
   margin: 0; padding: 3px; border-radius: var(--r-sm);
@@ -553,15 +557,6 @@ main > * + * { margin-top: var(--stack); }
    to a reading measure hides the right-hand half of every line the author wrote at their own
    width. min-width 0 for the same reason main needs it — the <pre> must not widen the page. */
 .doc { width: 100%; min-width: 0; }
-
-/* auto on top, 0 on the bottom: horizontally centred like main, and pushed to the foot of a
-   short page rather than left floating under a two-row table. */
-footer.bottom {
-  width: 100%; min-width: 0; max-width: var(--maxw); margin: auto auto 0;
-  padding: 0 var(--gutter) var(--sp-10);
-  color: var(--text-dim); font-family: var(--font-data); font-size: var(--fs-2xs);
-}
-
 
 @media (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) {
@@ -741,11 +736,6 @@ tbody td:first-child {
   font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 500;
   color: var(--text-dim);
 }
-.signin-form input {
-  font: inherit; color: var(--text);
-  background: var(--surface-raised); border: 1px solid var(--border-strong);
-  border-radius: var(--r-sm); padding: 0 var(--sp-3); height: 2.75rem; width: 100%;
-}
 /* Shares the filled treatment above; only the spacing differs, because this one is a block in
    a stacked form rather than an item on a control row. */
 .signin-form button { width: 100%; margin-top: var(--sp-4); }
@@ -763,7 +753,7 @@ tbody td:first-child {
    zoom back out. The filter row is 13px by design on a desktop; on a touch device the field
    text goes to 16px so tapping "Namespace" does not throw the layout off-screen. */
 @media (pointer: coarse) {
-  .signin-form input, .field input, .field select { font-size: 16px; }
+  .signin-form input, .field input, .field select, table select { font-size: 16px; }
   /* 44px: the floor for a target a finger has to hit. The pager especially — its controls sit
      next to each other, so an undersized one is not merely hard to hit but easy to mis-hit. */
   .rail nav a, form.signout button { min-height: 2.75rem; }
@@ -807,40 +797,26 @@ tbody td:first-child {
   .rail nav { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); flex: 1 1 auto; min-width: 0; }
   .rail-group { display: none; }
   .rail nav ul { flex-direction: row; flex-wrap: wrap; gap: var(--sp-1); margin: 0; }
-  /* The foot stops being a foot: no rule above it, no column, and the session note gives up
-     its place — a bar this short is not where a sentence about the session belongs, and the
-     footer at the bottom of every page already carries it in full. */
+  /* The foot stops being a foot: no rule above it, no column. It holds the theme control and
+     the session line (who you are, linking to /account, and sign out), in one wrapping row at
+     the bar's end. Nothing here is pinned or hidden: the TS bar pinned the theme control to the
+     top-right corner and hid the session note because it had a footer that repeated the note
+     and an Agent list that wrapped to several rows. Neither is true here (the Agent group has
+     no destinations until 4d), and pinning put the control on top of sign out at 737-960px.
+     When the Agent group lands, re-measure at 800px before pinning anything. */
   .rail-foot {
     margin-top: 0; margin-left: auto; padding-top: 0;
-    border-top: 0; flex-direction: row; align-items: center; flex: 0 0 auto;
+    border-top: 0; flex-direction: row; flex-wrap: wrap; align-items: center;
+    justify-content: flex-end; gap: var(--sp-2) var(--sp-4); flex: 0 1 auto;
   }
-  .rail-note { display: none; }
-  /* The line the note shared with sign out dissolves with it: sign out becomes a plain item of
-     the foot's own row, which is all it was before the two were paired. */
-  .rail-session { display: contents; }
-  /* The theme control leaves the foot for the top-right corner of the bar, and it is placed
-     rather than flowed because of where the empty room is. The Monitor list is three
-     destinations and never fills the first row; the Agent list is eight and wraps. Flowed
-     beside sign out, the control took 180px from the nav and cost the Agent list a third row
-     — four rows of sticky bar, 189px, measured at 880px. Row one has that width to spare at
-     every size in this range (the Monitor list ends near 430px; the control starts at 518px
-     at the narrow end), so it sits there and the nav gets the width back: three rows.
-     The top offset centres it on a 2.5rem link row. The rail is sticky, so it is the
-     containing block. */
-  .theme {
-    position: absolute; top: calc(var(--sp-2) + .25rem); right: var(--gutter);
-    margin: 0; grid-template-columns: repeat(3, auto);
-  }
+  .theme { margin: 0; grid-template-columns: repeat(3, auto); }
   .theme button { padding: 0 var(--sp-3); }
-  /* Sign out then belongs at the end of the LAST row, not centred against three of them. */
-  .rail-foot { align-self: flex-end; }
   form.signout { margin-top: 0; flex: 0 0 auto; }
 }
 /* Below the width where the rail is a column, the top bar exists: there is no column for the
    brand to head, so the brand moves up into a bar of its own — and the copy at the head of the
    rail goes, or the lying bar would open with the name the bar above it has just said.
-   AFTER the lying-bar block on purpose: views.test.ts reads the first (max-width: 60rem) block
-   in the sheet as that one. */
+   AFTER the lying-bar block, so the two rules below win ties against it. */
 @media (max-width: 60rem) {
   .topbar { display: flex; }
   .rail .brand { display: none; }
@@ -855,7 +831,6 @@ tbody td:first-child {
      width; the tighter gap is what keeps the burger's 36px box from pushing it off centre. */
   .topbar { gap: var(--sp-2); }
   main { padding: var(--sp-6) var(--gutter) var(--sp-10); }
-  footer.bottom { padding: 0 var(--gutter) var(--sp-8); }
   /* One column on a phone: a max-content label column plus a value is two columns of nothing
      much at 390px, and the sentence beside Confidence needs the whole width. */
 }
@@ -958,13 +933,16 @@ a.rail-note { text-decoration: none; }
 .field { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-3); }
 .note { color: var(--text-dim); font-size: var(--fs-sm); margin: 0 0 var(--sp-3); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-/* State is a dot and a word, never colour alone. --mark-* are the 3:1 marks. */
+/* State is a dot and a word, never colour alone, and no green: colour belongs to severity
+   (the TS rule). Active is full --text, disabled is dim. */
 .state { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; }
-.state::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--mark-ok); flex: 0 0 auto; }
+.state::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--text); flex: 0 0 auto; }
 .state[data-off] { color: var(--text-dim); }
 .state[data-off]::before { background: var(--text-dim); }
-/* Phone form of the users table: "stack" — caption above the value, from each cell's data-label. */
-@container page (max-width: 46rem) {
+/* Phone form of the users table: "stack" — caption above the value, from each cell's data-label.
+   56rem, not the TS 40rem: six columns plus three buttons need ~58rem of page to sit in one row,
+   and between that and a phone the table scrolled sideways inside its frame (measured at 800px). */
+@container page (max-width: 56rem) {
   table[data-stack] thead { display: none; }
   table[data-stack] tbody tr { display: block; padding: var(--sp-4); border-bottom: 1px solid var(--border); }
   table[data-stack] tbody tr:last-child { border-bottom: 0; }
@@ -973,3 +951,7 @@ a.rail-note { text-decoration: none; }
 }
 #root { display: contents; } /* body is the grid; the mount node must not be a cell */
 .actions.end { justify-content: flex-end; margin-top: var(--sp-4); }
+.nowrap { white-space: nowrap; }
+td.when { font-family: var(--font-data); font-size: var(--fs-sm); white-space: nowrap; }
+/* A roomy page keeps each row's actions on one line; a narrow one lets them wrap. */
+@container page (min-width: 56rem) { .actions.row { flex-wrap: nowrap; } }

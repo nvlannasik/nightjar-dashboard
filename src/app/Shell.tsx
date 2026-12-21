@@ -2,6 +2,8 @@ import { Fragment, useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ME_KEY } from "../api/client";
+import { setForbidden, useForbidden } from "../api/forbidden";
+import { Forbidden } from "../pages/Forbidden";
 import type { Role } from "../api/client";
 import { atLeast, useMe } from "../auth/useMe";
 import { IconBolt, IconClose, IconMenu, IconOverview, IconPeople } from "./icons";
@@ -37,11 +39,13 @@ export function Shell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const toggle = useRef<HTMLInputElement>(null);
+  const forbidden = useForbidden();
 
   // The drawer is a checkbox (the TS dashboard's script-free disclosure); in an SPA nothing
-  // reloads, so picking a destination has to close it by hand.
+  // reloads, so picking a destination has to close it by hand (and a shared 403 clears with the page).
   useEffect(() => {
     if (toggle.current) toggle.current.checked = false;
+    setForbidden(false);
   }, [pathname]);
 
   if (!me) return null;
@@ -101,7 +105,7 @@ export function Shell() {
         </div>
       </header>
       <div className="pane">
-        <main id="main"><Outlet /></main>
+        <main id="main">{forbidden ? <Forbidden /> : <Outlet />}</main>
       </div>
     </>
   );

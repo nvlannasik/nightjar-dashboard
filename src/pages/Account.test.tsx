@@ -8,17 +8,47 @@ describe("Account", () => {
     let n = 0;
     const seen = mockApi({
       "GET /auth/me": () => json(200, meOf()),
-      "POST /auth/password": () => (n++ === 0 ? apiError(422, "weak_password", "Use at least 12 characters.") : json(204)),
+      "POST /auth/password": () => (n++ === 0 ? apiError(422, "weak_password", "password too short") : json(204)),
     });
     renderApp("/account");
     await userEvent.type(await screen.findByLabelText("Current password"), "old password here");
     await userEvent.type(screen.getByLabelText("New password"), "short");
     await userEvent.click(screen.getByRole("button", { name: "Change password" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Use at least 12 characters.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Use a password of 12 to 128 characters.");
     await userEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByText(/Password changed/)).toBeInTheDocument();
     expect(seen.filter((s) => s.path === "/auth/password")[1]?.body).toEqual({
       current_password: "old password here", new_password: "short",
     });
+  });
+
+  it("a wrong current password stays on Account", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "POST /auth/password": () => apiError(401, "invalid_credentials", "invalid credentials"),
+    });
+    const router = renderApp("/account");
+    await userEvent.type(await screen.findByLabelText("Current password"), "wrong one");
+    await userEvent.type(screen.getByLabelText("New password"), "a long enough passphrase");
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your current password is wrong.");
+    expect(router.state.location.pathname).toBe("/account");
+  });
+
+  it("a write after sign-in uses the token from the login response", async () => {
+    const seen = mockApi({
+      "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
+      "POST /auth/login": () => json(200, { ...meOf(), csrf_token: "from-login" }),
+      "POST /auth/password": () => json(204),
+    });
+    renderApp("/sign-in?next=%2Faccount");
+    await userEvent.type(await screen.findByLabelText("Username"), "alice");
+    await userEvent.type(screen.getByLabelText("Password"), "correct horse battery");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await userEvent.type(await screen.findByLabelText("Current password"), "correct horse battery");
+    await userEvent.type(screen.getByLabelText("New password"), "another long passphrase");
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByText(/Password changed/);
+    expect(seen.find((s) => s.path === "/auth/password")?.headers.get("X-CSRF-Token")).toBe("from-login");
   });
 });

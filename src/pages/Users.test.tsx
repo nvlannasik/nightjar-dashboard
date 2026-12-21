@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { apiError, json, meOf, mockApi, renderApp, user } from "../test/harness";
@@ -12,7 +12,7 @@ describe("Users", () => {
     renderApp("/users");
     const row = (await screen.findByText("bob")).closest("tr")!;
     expect(within(row).getByText("Disabled")).toBeInTheDocument();
-    expect(within(row).getByText("developer", { selector: "span" })).toBeInTheDocument();
+    expect(within(row).getByLabelText("Role for bob")).toHaveValue("developer");
     expect(within(row).getByText("Never")).toBeInTheDocument();
   });
 
@@ -20,13 +20,37 @@ describe("Users", () => {
     const seen = mockApi({
       "GET /auth/me": () => json(200, meOf()),
       "GET /users": () => json(200, { items: [user()] }),
-      "PATCH /users/1": () => apiError(409, "last_admin", "At least one active admin must remain."),
+      "PATCH /users/1": () => apiError(409, "last_admin", "at least one active admin must remain"),
     });
     renderApp("/users");
     const row = (await screen.findByText("alice")).closest("tr")!;
-    await userEvent.click(within(row).getByRole("button", { name: "Disable" }));
+    await userEvent.click(within(row).getByRole("button", { name: "Disable alice" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("At least one active admin must remain.");
     expect(seen.find((s) => s.method === "PATCH")?.body).toEqual({ disabled: true });
+  });
+
+  it("an API 403 renders Forbidden through the shared path", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "GET /users": () => apiError(403, "forbidden", "forbidden"),
+    });
+    renderApp("/users");
+    expect(await screen.findByRole("heading", { name: /don.t have access/i })).toBeInTheDocument();
+  });
+
+  it("a csrf 403 refetches me and does not show Forbidden", async () => {
+    let token = "old";
+    const seen = mockApi({
+      "GET /auth/me": () => json(200, { ...meOf(), csrf_token: token }),
+      "GET /users": () => json(200, { items: [user()] }),
+      "PATCH /users/1": () => { token = "new"; return apiError(403, "csrf", "csrf token mismatch"); },
+    });
+    renderApp("/users");
+    await userEvent.click(await screen.findByRole("button", { name: "Disable alice" }));
+    await waitFor(() => expect(seen.filter((s) => s.path === "/auth/me").length).toBe(2));
+    expect(screen.queryByRole("heading", { name: /don.t have access/i })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Disable alice" }));
+    await waitFor(() => expect(seen.filter((s) => s.method === "PATCH").at(-1)?.headers.get("X-CSRF-Token")).toBe("new"));
   });
 
   it("creates a user from the dialog", async () => {
@@ -36,8 +60,12 @@ describe("Users", () => {
       "POST /users": () => json(201, user({ id: 3, username: "carol" })),
     });
     renderApp("/users");
+    const styles = document.querySelectorAll("style").length;
     await userEvent.click(await screen.findByRole("button", { name: "Create user" }));
     const dlg = await screen.findByRole("dialog");
+    // Native modal, and nothing injected: a <style> is what the CSP refuses (ruling R13).
+    expect(document.querySelector("dialog[open]")).toBe(dlg);
+    expect(document.querySelectorAll("style").length).toBe(styles);
     await userEvent.type(within(dlg).getByLabelText("Username"), "carol");
     await userEvent.type(within(dlg).getByLabelText("Password"), "a long enough passphrase");
     await userEvent.click(within(dlg).getByRole("button", { name: "Create" }));

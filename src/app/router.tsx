@@ -4,6 +4,8 @@ import { setUnauthorizedHandler } from "../api/client";
 import { RequireRole } from "../auth/RequireRole";
 import { SignIn } from "../auth/SignIn";
 import { useMe } from "../auth/useMe";
+import { Button } from "../ui/button";
+import { useBare } from "./useBare";
 import { Account } from "../pages/Account";
 import { Home } from "../pages/Home";
 import { NotFound } from "../pages/NotFound";
@@ -11,12 +13,31 @@ import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
 
 /** Everything inside needs a session: no `me` means sign in, and come back to this path. */
+/** /auth/me failed for a reason that is not "signed out": say so, never show sign-in for it. */
+function Unreachable({ retry, busy }: { retry: () => void; busy: boolean }) {
+  useBare();
+  return (
+    <div className="pane">
+      <main id="main">
+        <section className="signin">
+          <h1>Cannot reach the agent</h1>
+          <p className="signin-lede">The dashboard could not get an answer from the API. Your session is not affected.</p>
+          <Button className="w-full" disabled={busy} onClick={retry}>Try again</Button>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+/** Everything inside needs a session: no `me` means sign in, and come back to this path. */
 function RequireAuth() {
-  const { data: me, isPending } = useMe();
+  const { data: me, isPending, isError, refetch, isFetching } = useMe();
   const loc = useLocation();
   if (isPending) return null;
-  if (!me) return <Navigate replace to={`/sign-in?next=${encodeURIComponent(loc.pathname + loc.search)}`} />;
-  return <Outlet />;
+  if (me) return <Outlet />;
+  // A 5xx or a network failure is not a 401: it must not look like being signed out.
+  if (isError) return <Unreachable retry={() => void refetch()} busy={isFetching} />;
+  return <Navigate replace to={`/sign-in?next=${encodeURIComponent(loc.pathname + loc.search)}`} />;
 }
 
 const routes: RouteObject[] = [

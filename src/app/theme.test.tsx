@@ -24,4 +24,19 @@ describe("theme", () => {
     expect(localStorage.getItem("nj-theme")).toBeNull();
     expect(document.documentElement).not.toHaveAttribute("data-theme");
   });
+
+  it("theme-color follows the chosen theme and Auto restores the scheme metas", async () => {
+    document.head.insertAdjacentHTML("beforeend",
+      '<meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)">' +
+      '<meta name="theme-color" content="#0c0e1a" media="(prefers-color-scheme: dark)">');
+    const metas = () => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+    mockApi({ "GET /auth/me": () => json(200, meOf()) });
+    renderApp("/");
+    await userEvent.click((await screen.findAllByRole("button", { name: "Dark" }))[0]!);
+    expect(metas().map((m) => [m.content, m.getAttribute("media")])).toEqual([["#0c0e1a", null], ["#0c0e1a", null]]);
+    await userEvent.click(screen.getAllByRole("button", { name: "Auto" })[0]!);
+    expect(metas().map((m) => [m.content, m.media])).toEqual([
+      ["#f3f4f8", "(prefers-color-scheme: light)"], ["#0c0e1a", "(prefers-color-scheme: dark)"]]);
+    metas().forEach((m) => m.remove());
+  });
 });
