@@ -15,4 +15,6 @@ COPY nginx/templates/ /etc/nginx/templates/
 COPY --chmod=755 nginx/05-require-upstream.sh /docker-entrypoint.d/05-require-upstream.sh
 # Rendered config goes to /tmp so the root filesystem can be read-only.
 ENV NGINX_ENVSUBST_OUTPUT_DIR=/tmp
+# Substitute only API_UPSTREAM, never an nginx variable that happens to match an env name.
+ENV NGINX_ENVSUBST_FILTER="^API_UPSTREAM\$"
 EXPOSE 8080

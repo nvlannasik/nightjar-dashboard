@@ -16,12 +16,13 @@ cat > "$WORK/echo.py" <<'PY'
 import json, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 log = open(sys.argv[1], "a", buffering=1)
+all_log = open(sys.argv[2], "a", buffering=1)
 class H(BaseHTTPRequestHandler):
     def handle_any(self):
         n = int(self.headers.get("Content-Length") or 0)
         body = {"method": self.command, "path": self.path, "headers": [[k, v] for k, v in self.headers.items()], "body": self.rfile.read(n).decode()}
         out = json.dumps(body).encode()
-        log.write(out.decode() + "\n")
+        log.write(out.decode() + "\n"); all_log.write(out.decode() + "\n")
         self.send_response(200); self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
     do_GET = do_POST = do_PUT = do_DELETE = do_PATCH = handle_any
@@ -29,10 +30,11 @@ class H(BaseHTTPRequestHandler):
 ThreadingHTTPServer(("127.0.0.1", 9000), H).serve_forever()
 PY
 : > "$WORK/seen.log"
-python3 "$WORK/echo.py" "$WORK/seen.log" & ECHO_PID=$!
+python3 "$WORK/echo.py" "$WORK/seen.log" "$WORK/all.log" & ECHO_PID=$!
 
-# Missing API_UPSTREAM must stop the container.
-if docker run --rm --read-only --tmpfs /tmp "$IMAGE" >/dev/null 2>&1; then bad "starts without API_UPSTREAM"; else pass "refuses to start without API_UPSTREAM"; fi
+# Unset or empty API_UPSTREAM must stop the container, with the guard's own message.
+out=$(timeout 60 docker run --rm --read-only --tmpfs /tmp "$IMAGE" 2>&1) && bad "starts without API_UPSTREAM" || { grep -q 'API_UPSTREAM is not set' <<<"$out" && pass "refuses to start without API_UPSTREAM" || bad "unset: no guard message"; }
+out=$(timeout 60 docker run --rm --read-only --tmpfs /tmp -e API_UPSTREAM= "$IMAGE" 2>&1) && bad "starts with empty API_UPSTREAM" || { grep -q 'API_UPSTREAM is not set' <<<"$out" && pass "refuses to start with empty API_UPSTREAM" || bad "empty: no guard message"; }
 
 # Read-only root, /tmp writable: the runtime contract the chart relies on.
 docker run -d --name nj-dash --network host --read-only --tmpfs /tmp -e API_UPSTREAM=http://127.0.0.1:9000 "$IMAGE" >/dev/null
@@ -46,11 +48,15 @@ R=$(curl -fs -H "Host: $HOST" -H 'X-Real-IP: 6.6.6.6' -H 'CF-Connecting-IP: 203.
 [ "$(hdr x-real-ip <<<"$R")" = "203.0.113.7" ] && pass "X-Real-IP is CF-Connecting-IP, client X-Real-IP dropped" || bad "X-Real-IP: $(hdr x-real-ip <<<"$R")"
 [ -z "$(hdr x-forwarded-for <<<"$R")" ] && pass "client X-Forwarded-For stripped" || bad "X-Forwarded-For: $(hdr x-forwarded-for <<<"$R")"
 
+R=$(curl -fs -H "Host: $HOST:8443" -H 'X-Forwarded-Proto: https' http://127.0.0.1:8080/api/v1/x)
+[ "$(hdr host <<<"$R")" = "$HOST:8443" ] && pass "Host keeps its port" || bad "Host with port: $(hdr host <<<"$R")"
+[ -z "$(hdr x-forwarded-proto <<<"$R")" ] && pass "X-Forwarded-Proto not forwarded" || bad "X-Forwarded-Proto forwarded"
+
 R=$(curl -fs -H 'X-Real-IP: 6.6.6.6' http://127.0.0.1:8080/api/v1/x)
 [ -z "$(hdr x-real-ip <<<"$R")" ] && pass "no CF-Connecting-IP: no X-Real-IP at all (client value not passed)" || bad "X-Real-IP without CF: $(hdr x-real-ip <<<"$R")"
 
-R=$(curl -fs -X POST -H "Host: $HOST" -H "Origin: http://$HOST" -H 'Content-Type: application/json' -H 'CF-Connecting-IP: 203.0.113.9' -d '{"username":"a","password":"b"}' http://127.0.0.1:8080/api/v1/auth/login)
-[ "$(hdr host <<<"$R")" = "$HOST" ] && [ "$(hdr origin <<<"$R")" = "http://$HOST" ] && [ "$(hdr x-real-ip <<<"$R")" = "203.0.113.9" ] \
+R=$(curl -fs -X POST -H "Host: $HOST:8443" -H "Origin: http://$HOST:8443" -H 'Content-Type: application/json' -H 'CF-Connecting-IP: 203.0.113.9' -d '{"username":"a","password":"b"}' http://127.0.0.1:8080/api/v1/auth/login)
+[ "$(hdr host <<<"$R")" = "$HOST:8443" ] && [ "$(hdr origin <<<"$R")" = "http://$HOST:8443" ] && [ "$(hdr x-real-ip <<<"$R")" = "203.0.113.9" ] \
   && pass "POST /api/v1/auth/login keeps Host and Origin" || bad "login forwarding: $R"
 
 R=$(curl -fs -H 'CF-Connecting-IP: 203.0.113.7' http://127.0.0.1:8080/api/v1/incidents/1/events)
@@ -76,5 +82,30 @@ grep -qi '^cache-control: no-store' <<<"$H" && pass "index.html no-store" || bad
 A=$(grep -o '/assets/[^"]*\.js' <(curl -s http://127.0.0.1:8080/) | head -1)
 curl -sI "http://127.0.0.1:8080$A" | grep -qi 'cache-control: public, max-age=31536000, immutable' && pass "assets immutable" || bad "assets cache"
 curl -sI http://127.0.0.1:8080/api/v2/x | grep -qi '^content-security-policy' && pass "CSP on 404" || bad "CSP missing on 404"
+
+# Encoded traversal: nginx would decode it to /api/v1/x/result, proxy_pass sends the raw URI to the agent's /vm/ routes.
+for p in '/vm/actions/..%2F..%2Fapi%2Fv1%2Fx/result' '/api/v1/%2e%2e/vm/x' '/api/v1/x%5c..' '/api/v1/a%2Fb'; do
+  c=$(curl -s -o "$WORK/body" -w '%{http_code}' -X POST --path-as-is "http://127.0.0.1:8080$p")
+  [ "$c" = 400 ] && pass "POST $p -> 400" || bad "POST $p -> $c"
+done
+curl -sI --path-as-is 'http://127.0.0.1:8080/vm/actions/..%2Fx' | grep -qi '^content-security-policy' && pass "CSP on 400" || bad "CSP missing on 400"
+
+# Security headers on the SPA, and exactly one CSP wherever a location and the server both add headers.
+H=$(curl -sI http://127.0.0.1:8080/)
+for h in 'x-content-type-options: nosniff' 'referrer-policy: same-origin' 'permissions-policy: camera=(), microphone=(), geolocation=()'; do
+  grep -qi "^$h" <<<"$H" && pass "$h on /" || bad "$h missing on /"
+done
+for u in / /api/v1/x /api/v2/x /assets/nope.js '/vm/actions/..%2Fx'; do
+  n=$(curl -sI --path-as-is -H 'CF-Connecting-IP: 203.0.113.7' "http://127.0.0.1:8080$u" | grep -ci '^content-security-policy')
+  [ "$n" = 1 ] && pass "one CSP header on $u" || bad "$n CSP headers on $u"
+done
+
+# A missing asset must not be cached as immutable (the 404 would stick for a year).
+curl -sI http://127.0.0.1:8080/assets/nope.js | grep -qi 'immutable' && bad "missing asset is immutable" || pass "missing asset has no immutable"
+
+# The class: nothing the upstream ever saw, in the whole run, was outside /api/v1/.
+python3 -c 'import sys,json
+bad=[json.loads(l)["path"] for l in open(sys.argv[1]) if not json.loads(l)["path"].startswith("/api/v1/")]
+sys.exit(1 if bad else 0)' "$WORK/all.log" && pass "every path the upstream saw starts with /api/v1/" || bad "upstream saw a path outside /api/v1/: $(cat "$WORK/all.log" | python3 -c 'import sys,json;print([json.loads(l)["path"] for l in sys.stdin])')"
 
 [ "$fail" = 0 ] && echo "all forwarding checks passed" || { docker logs nj-dash | tail -20; exit 1; }

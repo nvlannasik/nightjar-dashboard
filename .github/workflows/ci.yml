@@ -33,7 +33,16 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: No inline script or style in the build (CSP forbids both)
-        run: "! grep -E '<style|<script(>| [^>]*)>' dist/index.html | grep -vE '<script[^>]* src='"
+        run: |
+          gate() { ! grep -Eio '<script[^>]*>|<style' "$1" | grep -viE '^<script[^>]* src='; }
+          # The gate must fail on each of these, or it proves nothing.
+          for s in '<script>x</script>' '<SCRIPT>x</SCRIPT>' '<script src="/a.js"></script><script>x</script>' '<style>a{}</style>' '<STYLE>a{}</STYLE>'; do
+            printf '%s\n' "$s" > /tmp/sample.html
+            if gate /tmp/sample.html; then echo "gate passed a bad sample: $s"; exit 1; fi
+          done
+          printf '<script type="module" crossorigin src="/a.js"></script>\n' > /tmp/sample.html
+          gate /tmp/sample.html
+          gate dist/index.html
 
   image:
     needs: check
@@ -58,6 +67,19 @@ jobs:
           cache-to: type=gha,mode=max,scope=dashboard
       - name: Forwarding test
         run: IMAGE=nightjar-dashboard:test bash test/forwarding.test.sh
+      # The cluster is all arm64: the nginx layer must start there (QEMU).
+      - uses: docker/build-push-action@v7.3.0
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          tags: nightjar-dashboard:test-arm64
+          cache-from: type=gha,scope=dashboard
+      - name: arm64 smoke
+        run: |
+          docker run -d --name nj-arm --platform linux/arm64 --read-only --tmpfs /tmp -p 8081:8080 -e API_UPSTREAM=http://127.0.0.1:9 nightjar-dashboard:test-arm64
+          for _ in $(seq 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/)" = 200 ] && exit 0; sleep 2; done
+          docker logs nj-arm; exit 1
       # Push only on main and only once the owner has added the Docker Hub secrets.
       - name: Login to DockerHub
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.DOCKERHUB_TOKEN != ''
