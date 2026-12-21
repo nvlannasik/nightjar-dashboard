@@ -6,7 +6,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   return (
     <input
       className={cn(
-        "h-11 w-full rounded-md border border-solid border-input bg-card px-3 font-[inherit] text-base text-foreground " +
+        "h-11 w-full rounded-md border border-solid border-input bg-card px-3 font-[family-name:inherit] text-base text-foreground " +
           "placeholder:text-muted-foreground disabled:opacity-60",
         className,
       )}
