@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ME_KEY } from "../api/client";
+import { api, ApiError, call, ME_KEY } from "../api/client";
+import { describe } from "../api/messages";
 import { setForbidden, useForbidden } from "../api/forbidden";
 import { Forbidden } from "../pages/Forbidden";
 import type { Role } from "../api/client";
@@ -40,6 +41,7 @@ export function Shell() {
   const { pathname } = useLocation();
   const toggle = useRef<HTMLInputElement>(null);
   const forbidden = useForbidden();
+  const [signOutError, setSignOutError] = useState("");
 
   // The drawer is a checkbox (the TS dashboard's script-free disclosure); in an SPA nothing
   // reloads, so picking a destination has to close it by hand (and a shared 403 clears with the page).
@@ -48,11 +50,24 @@ export function Shell() {
     setForbidden(false);
   }, [pathname]);
 
+  // A shared 403 must not outlive the shell, or the next sign-in flashes Forbidden for a render.
+  useEffect(() => () => setForbidden(false), []);
+
   if (!me) return null;
   const role = me.user.role;
 
   async function signOut() {
-    await api.POST("/auth/logout").catch(() => undefined);
+    setSignOutError("");
+    try {
+      await call(api.POST("/auth/logout"));
+    } catch (e) {
+      // 401 means the session is already gone, which is what sign-out wanted. Anything else is a
+      // refusal: the session is still valid, so stay put and say so instead of faking it.
+      if (!(e instanceof ApiError && e.status === 401)) {
+        setSignOutError(`Could not sign out. ${describe(e)}`);
+        return;
+      }
+    }
     qc.clear();
     qc.setQueryData(ME_KEY, null);
     void navigate("/sign-in", { replace: true });
@@ -105,7 +120,10 @@ export function Shell() {
         </div>
       </header>
       <div className="pane">
-        <main id="main">{forbidden ? <Forbidden /> : <Outlet />}</main>
+        <main id="main">
+          {signOutError && <p className="formerror" role="alert">{signOutError}</p>}
+          {forbidden ? <Forbidden /> : <Outlet />}
+        </main>
       </div>
     </>
   );

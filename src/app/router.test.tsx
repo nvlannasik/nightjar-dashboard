@@ -32,3 +32,27 @@ describe("when /auth/me fails", () => {
     expect(await screen.findByRole("heading", { name: "Cannot reach the agent" })).toBeInTheDocument();
   });
 });
+
+describe("sign-out", () => {
+  it("a refused sign-out shows an error and stays signed in", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "POST /auth/logout": () => apiError(503, "unavailable", "service unavailable"),
+    });
+    const router = renderApp("/");
+    await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not sign out. Service unavailable");
+    expect(router.state.location.pathname).toBe("/");
+    expect(screen.getByRole("heading", { name: "Overview" })).toBeInTheDocument();
+  });
+
+  it("a signed-out reply (401) still leaves for sign-in", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "POST /auth/logout": () => apiError(401, "unauthenticated", "session ended"),
+    });
+    const router = renderApp("/");
+    await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
+  });
+});

@@ -59,6 +59,50 @@ let failed = false;
     if (res.length) failed = true;
     await ctx.close();
   }
+  // Touch device: iOS zooms a focused control under 16px, so the row role select must compute 16px.
+  // Long names: the API allows 128 characters; nothing may overflow its frame or push the row
+  // actions out of view, on the table form (1280) and on the stacked card (390).
+  const long = { ...me.user, id: 9, username: "long.name.user", display_name: "Bartholomew-Alexander Montgomery-Featherstonehaugh" };
+  for (const [name, width, mobile] of [["1280", 1280, false], ["390", 390, true]]) {
+    const ctx = await b.newContext({ viewport: { width, height: 844 }, colorScheme: "light", isMobile: mobile, hasTouch: mobile });
+    const page = await ctx.newPage();
+    await page.route("**/api/v1/**", (r) => {
+      const u = new URL(r.request().url()).pathname;
+      const j = (st, o) => r.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) });
+      if (u.endsWith("/auth/me")) return j(200, me);
+      if (u.endsWith("/users")) return j(200, { items: [...items, long] });
+      return j(404, {});
+    });
+    await page.goto("http://localhost:4173/users");
+    await page.waitForSelector("table");
+    await page.screenshot({ path: `${out}/users-longname-${name}-light.png`, fullPage: true });
+    // Headless Chromium keeps `(pointer: coarse)` false even with hasTouch, and no emulation flag
+    // changed that. So the touch rules are tested by cascade: re-serve the stylesheet with the
+    // media condition made always-true, and read what the role select computes to.
+    if (mobile) await page.evaluate(async () => {
+      const link = document.querySelector('link[rel="stylesheet"]');
+      const css = (await (await fetch(link.href)).text()).replaceAll("(pointer:coarse)", "(min-width:0px)").replaceAll("(pointer: coarse)", "(min-width: 0px)");
+      const st = document.createElement("style"); st.textContent = css; link.replaceWith(st);
+    });
+    const res = await page.evaluate((w) => {
+      const p = [];
+      const wrap = document.querySelector(".table-wrap");
+      if (wrap.scrollWidth > wrap.clientWidth + 1) p.push(`table frame scrolls sideways (${wrap.scrollWidth} > ${wrap.clientWidth})`);
+      if (document.documentElement.scrollWidth > document.documentElement.clientWidth) p.push("page overflows horizontally");
+      const wr = wrap.getBoundingClientRect();
+      document.querySelectorAll("td .actions button").forEach((btn) => {
+        const r = btn.getBoundingClientRect();
+        if (r.right > wr.right + 1 || r.right > w) p.push(`action "${btn.textContent}" out of view`);
+      });
+      document.querySelectorAll("tbody tr").forEach((tr) => { if (tr.scrollWidth > tr.clientWidth + 1) p.push("a row overflows its card"); });
+      const sel = document.querySelector('select[aria-label^="Role for"]');
+      return { p, font: getComputedStyle(sel).fontSize, coarse: matchMedia("(pointer: coarse)").matches };
+    }, width);
+    if (mobile && res.font !== "16px") res.p.push(`role select is ${res.font} with the touch rules applied`);
+    console.log("longname", name, res.p.length ? res.p.join("; ") : "ok", mobile ? `select ${res.font}` : "");
+    if (res.p.length) failed = true;
+    await ctx.close();
+  }
   await b.close();
   process.exit(failed ? 1 : 0);
 })();

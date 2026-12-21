@@ -753,7 +753,9 @@ tbody td:first-child {
    zoom back out. The filter row is 13px by design on a desktop; on a touch device the field
    text goes to 16px so tapping "Namespace" does not throw the layout off-screen. */
 @media (pointer: coarse) {
-  .signin-form input, .field input, .field select, table select { font-size: 16px; }
+  .signin-form input, .field input, .field select, .table-wrap select { font-size: 16px; }
+  /* .table-wrap select, not `table select`: the row select carries Tailwind's .text-xs, and a
+     class (0,1,0) beats a bare element pair (0,0,2). Measured: it stayed 12px at 390px. */
   /* 44px: the floor for a target a finger has to hit. The pager especially — its controls sit
      next to each other, so an undersized one is not merely hard to hit but easy to mis-hit. */
   .rail nav a, form.signout button { min-height: 2.75rem; }
@@ -943,6 +945,7 @@ a.rail-note { text-decoration: none; }
    56rem, not the TS 40rem: six columns plus three buttons need ~58rem of page to sit in one row,
    and between that and a phone the table scrolled sideways inside its frame (measured at 800px). */
 @container page (max-width: 56rem) {
+  table[data-stack] td.when { white-space: normal; }
   table[data-stack] thead { display: none; }
   table[data-stack] tbody tr { display: block; padding: var(--sp-4); border-bottom: 1px solid var(--border); }
   table[data-stack] tbody tr:last-child { border-bottom: 0; }
@@ -951,7 +954,10 @@ a.rail-note { text-decoration: none; }
 }
 #root { display: contents; } /* body is the grid; the mount node must not be a cell */
 .actions.end { justify-content: flex-end; margin-top: var(--sp-4); }
-.nowrap { white-space: nowrap; }
+.wrapany { overflow-wrap: anywhere; }
 td.when { font-family: var(--font-data); font-size: var(--fs-sm); white-space: nowrap; }
 /* A roomy page keeps each row's actions on one line; a narrow one lets them wrap. */
 @container page (min-width: 56rem) { .actions.row { flex-wrap: nowrap; } }
+/* A modal dialog locks the page's scroll behind it, in CSS: no script and no inline style (the
+   CSP forbids the latter, which is what broke Radix's lock). */
+html:has(dialog:modal) { overflow: hidden; }

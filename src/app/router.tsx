@@ -12,7 +12,6 @@ import { NotFound } from "../pages/NotFound";
 import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
 
-/** Everything inside needs a session: no `me` means sign in, and come back to this path. */
 /** /auth/me failed for a reason that is not "signed out": say so, never show sign-in for it. */
 function Unreachable({ retry, busy }: { retry: () => void; busy: boolean }) {
   useBare();

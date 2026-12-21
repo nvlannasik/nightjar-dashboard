@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { apiError, json, meOf, mockApi, renderApp, user } from "../test/harness";
@@ -71,5 +71,28 @@ describe("Users", () => {
     await userEvent.click(within(dlg).getByRole("button", { name: "Create" }));
     await screen.findByText("User created.");
     expect(seen.find((s) => s.method === "POST")?.body).toMatchObject({ username: "carol", role: "read_only" });
+  });
+
+  it("a press that starts in the dialog and ends on the backdrop does not close it", async () => {
+    mockApi({ "GET /auth/me": () => json(200, meOf()), "GET /users": () => json(200, { items: [user()] }) });
+    renderApp("/users");
+    await userEvent.click(await screen.findByRole("button", { name: "Create user" }));
+    const dlg = await screen.findByRole("dialog");
+    await userEvent.type(within(dlg).getByLabelText("Username"), "half-typed");
+    // Drag out of the card: mousedown inside, click lands on the <dialog> element (the backdrop).
+    fireEvent.mouseDown(within(dlg).getByLabelText("Username"));
+    fireEvent.click(dlg);
+    expect(dlg).toHaveAttribute("open");
+    expect(within(dlg).getByLabelText("Username")).toHaveValue("half-typed");
+    // A press that starts on the backdrop does close it.
+    fireEvent.mouseDown(dlg);
+    fireEvent.click(dlg);
+    expect(dlg).not.toHaveAttribute("open");
+  });
+
+  it("row actions are named with the label first and the user after", async () => {
+    mockApi({ "GET /auth/me": () => json(200, meOf()), "GET /users": () => json(200, { items: [user({ id: 2, username: "bob" })] }) });
+    renderApp("/users");
+    expect(await screen.findByRole("button", { name: "Sign out everywhere: bob" })).toBeInTheDocument();
   });
 });

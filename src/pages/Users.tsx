@@ -72,8 +72,8 @@ export function Users() {
           <TableBody>
             {list.data.map((u) => (
               <TableRow key={u.id}>
-                <TableCell label="Username"><strong>{u.username}</strong></TableCell>
-                <TableCell label="Display name" className="nowrap">{u.display_name || "\u2014"}</TableCell>
+                <TableCell label="Username" className="wrapany"><strong>{u.username}</strong></TableCell>
+                <TableCell label="Display name" className="wrapany">{u.display_name || "\u2014"}</TableCell>
                 <TableCell label="Role">
                   <Select
                     aria-label={`Role for ${u.username}`} className="h-8 w-auto text-xs" value={u.role}
@@ -95,7 +95,7 @@ export function Users() {
                       Set password
                     </Button>
                     <Button
-                      variant="outline" size="sm" aria-label={`Sign out ${u.username} everywhere`}
+                      variant="outline" size="sm" aria-label={`Sign out everywhere: ${u.username}`}
                       onClick={() => act.mutate({
                         run: () => call(api.DELETE("/users/{id}/sessions", { params: { path: { id: u.id } } })),
                         ok: `Signed ${u.username} out everywhere.`,
