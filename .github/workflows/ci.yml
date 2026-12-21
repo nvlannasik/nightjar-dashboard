@@ -1,0 +1,27 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # --ignore-scripts: workspace rule for every build (esbuild's postinstall races under QEMU).
+      - run: npm ci --ignore-scripts
+      - name: Generated client is fresh against the pinned contract
+        run: |
+          npm run api
+          git diff --exit-code src/api/schema.d.ts
+      - name: No raw HTML
+        run: "! grep -rn dangerouslySetInnerHTML src"
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

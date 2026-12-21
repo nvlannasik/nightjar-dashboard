@@ -1,0 +1,108 @@
+import { Fragment, useEffect, useRef } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, ME_KEY } from "../api/client";
+import type { Role } from "../api/client";
+import { atLeast, useMe } from "../auth/useMe";
+import { IconBolt, IconClose, IconMenu, IconOverview, IconPeople } from "./icons";
+import { THEMES, useTheme } from "./theme";
+import type { Theme } from "./theme";
+
+type Item = { to: string; label: string; icon: React.ReactNode; end?: boolean };
+type Group = { label: string; min: Role; items: Item[] };
+
+// Monitor for everyone; Agent for developer and up (no destinations until 4d, so it is not
+// drawn); Admin for admin. The rail only hides what the role cannot open — the API is the check.
+const GROUPS: Group[] = [
+  { label: "Monitor", min: "read_only", items: [{ to: "/", label: "Overview", icon: <IconOverview />, end: true }] },
+  { label: "Agent", min: "developer", items: [] },
+  { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: <IconPeople /> }] },
+];
+
+const THEME_LABEL: Record<Theme, string> = { auto: "Auto", light: "Light", dark: "Dark" };
+
+function Brand() {
+  return (
+    <NavLink className="brand" to="/">
+      <span className="brand-mark" aria-hidden="true"><IconBolt /></span>
+      <span translate="no">nightjar</span>
+    </NavLink>
+  );
+}
+
+export function Shell() {
+  const { data: me } = useMe();
+  const [theme, setTheme] = useTheme();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const toggle = useRef<HTMLInputElement>(null);
+
+  // The drawer is a checkbox (the TS dashboard's script-free disclosure); in an SPA nothing
+  // reloads, so picking a destination has to close it by hand.
+  useEffect(() => {
+    if (toggle.current) toggle.current.checked = false;
+  }, [pathname]);
+
+  if (!me) return null;
+  const role = me.user.role;
+
+  async function signOut() {
+    await api.POST("/auth/logout").catch(() => undefined);
+    qc.clear();
+    qc.setQueryData(ME_KEY, null);
+    void navigate("/sign-in", { replace: true });
+  }
+
+  const nav = GROUPS.filter((g) => g.items.length > 0 && atLeast(role, g.min)).map((g, i) => (
+    <Fragment key={g.label}>
+      <p className="rail-group" id={`rail-g${i}`}>{g.label}</p>
+      <ul aria-labelledby={`rail-g${i}`}>
+        {g.items.map((n) => (
+          <li key={n.to}>
+            <NavLink to={n.to} end={n.end}>{n.icon}<span className="lbl">{n.label}</span></NavLink>
+          </li>
+        ))}
+      </ul>
+    </Fragment>
+  ));
+
+  return (
+    <>
+      <a className="skip" href="#main">Skip to content</a>
+      <input ref={toggle} type="checkbox" id="nav-open" className="nav-state" aria-label="Navigation menu" />
+      <header className="topbar">
+        <label className="nav-toggle" htmlFor="nav-open" aria-hidden="true">
+          <span className="nav-toggle-open"><IconMenu /></span>
+          <span className="nav-toggle-close"><IconClose /></span>
+        </label>
+        <Brand />
+      </header>
+      <label className="nav-scrim" htmlFor="nav-open" aria-hidden="true" />
+      <header className="rail">
+        <Brand />
+        <nav aria-label="Primary">{nav}</nav>
+        <div className="rail-foot">
+          <div className="theme" role="group" aria-label="Colour theme">
+            {THEMES.map((t) => (
+              <button key={t} type="button" aria-pressed={t === theme} onClick={() => setTheme(t)}>
+                {THEME_LABEL[t]}
+              </button>
+            ))}
+          </div>
+          <div className="rail-session">
+            <NavLink className="rail-note" to="/account" aria-label={`Account, ${me.user.username}`}>
+              {me.user.username} · {role.replace("_", " ")}
+            </NavLink>
+            <form className="signout" onSubmit={(e) => { e.preventDefault(); void signOut(); }}>
+              <button type="submit"><span className="lbl">Sign out</span></button>
+            </form>
+          </div>
+        </div>
+      </header>
+      <div className="pane">
+        <main id="main"><Outlet /></main>
+      </div>
+    </>
+  );
+}
