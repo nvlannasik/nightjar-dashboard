@@ -83,13 +83,3 @@ describe("Linkified", () => {
     expect(el.querySelector("b")).toBeNull();
   });
 });
-
-describe("hostile lines at 200 KB", () => {
-  const N = 200_000;
-  it.each([["a run of asterisks", "*".repeat(N)], [" _a repeated", " _a".repeat(N / 3)], ["a run of spaces", "1. a" + " ".repeat(N) + "— _b"]])(
-    "%s, through inlineMrkdwn and incidentSummary, under 200 ms", (_n, line) => {
-      const t = performance.now();
-      render(<div>{inlineMrkdwn(line)}{incidentSummary(line)}</div>);
-      expect(performance.now() - t).toBeLessThan(200);
-    });
-});

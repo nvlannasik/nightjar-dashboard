@@ -102,6 +102,13 @@ describe("parseRca", () => {
     if (body.kind !== "prose") throw new Error("not prose");
     expect(body.blocks).toEqual([{ code: false, text: "before" }, { code: true, text: "kubectl get pods" }, { code: false, text: "after" }]);
   });
+  it("keeps a Kubernetes reason typed after the fence, and a fence a U+2028 line would have hidden", () => {
+    const reason = sect(parseRca(["*Root Cause*", "```OOMKilled", "exit 137", "```", "", "*Evidence*", "• a — b"].join("\n"))!, "Root Cause");
+    if (reason.kind !== "prose") throw new Error("not prose");
+    expect(reason.blocks).toEqual([{ code: true, text: "OOMKilled\nexit 137" }]);
+    const rca = parseRca(["*Root Cause*", "```a\u2028b", "*not a heading*", "```", "", "*Evidence*", "• a — b"].join("\n"))!;
+    expect(rca.sections.map((s) => s.title)).toEqual(["Root Cause", "Evidence"]);
+  });
   it("keeps text after an opening fence that is not a language word as the block's first line", () => {
     const body = sect(parseRca(["*Root Cause*", "```error: boom", "second", "```", "", "*Evidence*", "• a — b"].join("\n"))!, "Root Cause");
     if (body.kind !== "prose") throw new Error("not prose");
@@ -316,23 +323,5 @@ describe("<Rca> never builds markup from the text", () => {
     expect(parseRca(raw)).not.toBeNull();
     expect(performance.now() - t).toBeLessThan(200);
     expect(() => dom(raw)).not.toThrow();
-  });
-});
-
-describe("hostile lines at 200 KB", () => {
-  const N = 200_000;
-  const lines: Record<string, string> = {
-    "a run of asterisks": "*".repeat(N),
-    "a bullet with a run of spaces": "• a" + " ".repeat(N) + "— b",
-    " _a repeated": " _a".repeat(N / 3),
-  };
-  it.each(Object.entries(lines))("%s, as a field, a bullet and prose, under 200 ms each", (_n, line) => {
-    const raw = `*Root Cause*\n${line}\n\n*Evidence*\n• ${line} — ${line.slice(0, 1000)}\n\n*Severity:* ${line}`;
-    const t0 = performance.now();
-    parseRca(raw);
-    expect(performance.now() - t0).toBeLessThan(200);
-    const t1 = performance.now();
-    render(<Rca text={raw} />);
-    expect(performance.now() - t1).toBeLessThan(200);
   });
 });

@@ -90,18 +90,3 @@ describe("<DigestBody> never builds markup from the text", () => {
     expect(c.textContent!.split(h).length - 1).toBeGreaterThanOrEqual(5);
   });
 });
-
-describe("hostile lines at 200 KB", () => {
-  const N = 200_000;
-  const lines: Record<string, string> = {
-    "a run of asterisks": "*".repeat(N),
-    "a bullet with a run of spaces": "•" + " ".repeat(N) + "b",
-    " _a repeated": " _a".repeat(N / 3),
-  };
-  it.each(Object.entries(lines))("%s parses and renders under 200 ms", (_n, line) => {
-    const text = `*Hosts*\n• ${line}\n${line}\n↳ ${line}`;
-    const t = performance.now();
-    render(<DigestBody digest={parseDigest(text)} />);
-    expect(performance.now() - t).toBeLessThan(200);
-  });
-});

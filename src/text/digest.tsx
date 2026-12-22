@@ -12,13 +12,13 @@ export type DigestSection = { title: string; note: string | null; blocks: Digest
 export type Digest = { title: string | null; summary: string | null; sections: DigestSection[] };
 
 // `*🖥️ Hosts* _(lowest available in 24 h · …)_`: a section heading and its note.
-const SECTION = /^\*([^*\n]+)\*(?:\s+_\((.+)\)_)?$/;
+const SECTION = /^\*([^*\n]+)\*(?:\s+_\(([^\n]+)\)_)?$/;
 const WARN = /^⚠️\s*/;
 
 /** The digest split the way it reads: its title line, its one-line summary, then sections. */
 export function parseDigest(text: string): Digest {
   // `<!date^<epoch>^<format>|<fallback>>` becomes its fallback.
-  const lines = text.replace(/<!date\^\d+\^[^|>]*\|([^>]*)>/g, "$1").split("\n");
+  const lines = text.replace(/<!date\^\d+\^[^|<>]*\|([^>]*)>/g, "$1").split("\n");
   let i = 0;
   while (i < lines.length && !lines[i]!.trim()) i++;
   // The first whole-bold line is the title ("🩺 Daily health — <day>") when a plain line follows

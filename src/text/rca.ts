@@ -26,15 +26,16 @@ export interface Rca { fields: RcaField[]; sections: RcaSection[] }
 // with content after it, is a field (`*🔴 Severity:* \`Critical\``): anchoring the colon right
 // before the closing asterisk keeps `*Impact: what breaks*` a heading.
 const HEADING = /^\*([^*\n]+)\*$/;
-const FIELD = /^\*([^*\n]+?):\*\s*(.+)$/;
+const FIELD = /^\*([^*\n]+?):\*\s*([^\n]+)$/;
 // FIELD stays strict, but the model writes Severity in at least five shapes (`🔴 Severity: *Critical*`,
 // `🔴 Severity: Critical`, `*🟡 Severity: Medium*`, ...). Severity and Confidence are the only
 // two labels the template defines as fields, so they are matched by name.
-const VERDICT_FIELD = /^[*_`]*(?![*_`])\s*(?!\s)[^\w\s]*(?![^\w\s])\s*(Severity|Confidence)\s*:?\s*[*_`\s]*([^\n]*?)(?<![*_`\s])[*_`\s]*$/i;
-const FENCE = /^\s*```(.*)$/;
+const VERDICT_FIELD = /^[*_`]*(?![*_`])\s*(?!\s)[^\w\s]*(?![^\w\s])\s*(Severity|Confidence)\s*:?\s*[*_`\s]*(?![*_`\s])((?:[^\n]*[^*_`\s])?)[*_`\s]*$/i;
+// `[^\n]`, not `.`: a U+2028 in a line would end `.` early and hide the fence or make the match quadratic.
+const FENCE = /^\s*```([^\n]*)$/;
 // Three backticks, text, three backticks on one line: a code block of its own, not an opening.
-const ONE_LINE_FENCE = /^\s*```(.+?)```\s*$/;
-const LANGUAGE = /^\w*$/;
+const ONE_LINE_FENCE = /^\s*```([^\n]+?)```\s*$/;
+const LANGUAGE = /^[a-z0-9]*$/;
 const oneLineFence = (line: string): string | null => ONE_LINE_FENCE.exec(line)?.[1]!.trim() || null;
 // Group 1 is a bullet marker, group 2 an ordinal: which one matched decides whether the section
 // is a set of facts or a sequence of steps. `-` and `*` are not mrkdwn bullets but models use them.
@@ -42,7 +43,7 @@ const MARK = /^\s*(?:([•‣▪·])[ \t]*|([-*+])[ \t]+|(\d+)[.)][ \t]+)/;
 // The separator between a claim and its source. Only the first one in a line splits.
 const SPLIT = /(?<!\s)\s+[—–]\s+|(?<!\s)\s+--?\s+/;
 // `N. *Immediate:* …`: the label is the horizon, the rest is the action.
-const STEP_LABEL = /^\*([^*\n]+?):?\*\s*(.*)$/;
+const STEP_LABEL = /^\*([^*\n]+?):?\*\s*([^\n]*)$/;
 
 // Column headers for the sections the template names (keys: title, emoji stripped, lowercased).
 // An unrecognised section never invents headers: it renders as a list.

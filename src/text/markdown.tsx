@@ -42,7 +42,7 @@ const FENCE_OPEN = /^```[^`]*$/;
 
 /** One `- ` / `1. ` item, or null. `indent` is how deep, counted in leading spaces. */
 function listItem(line: string): { ordered: boolean; indent: number; text: string } | null {
-  const m = /^(\s*)(?:([-*])|(\d+)\.)\s+(.*)$/.exec(line);
+  const m = /^(\s*)(?:([-*])|(\d+)\.)\s+([^\n]*)$/.exec(line);
   if (!m) return null;
   return { ordered: !m[2], indent: m[1]!.length, text: m[4]! };
 }
@@ -87,7 +87,7 @@ export function outlineOf(src: string): Array<{ level: number; text: string; id:
   for (const line of src.split("\n")) {
     if (fenced) { if (/^```\s*$/.test(line)) fenced = false; continue; }
     if (FENCE_OPEN.test(line)) { fenced = true; continue; }
-    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    const h = /^(#{1,6})\s+([^\n]*)$/.exec(line);
     if (h) out.push({ level: h[1]!.length, text: h[2]!.replace(/[`*]/g, ""), id: slug(h[2]!) });
   }
   return out;
@@ -103,6 +103,7 @@ export function Markdown({ source }: { source: string }) {
   const lines = source.split("\n");
   const top = Math.min(6, ...outlineOf(source).map((h) => h.level));
   let list: List | null = null;
+  let base = 0;
   let i = 0;
   const push = (n: ReactNode): void => { out.push(<Fragment key={out.length}>{n}</Fragment>); };
   const closeList = (): void => {
@@ -116,7 +117,10 @@ export function Markdown({ source }: { source: string }) {
     // Verbatim, with NO inline markup: these hold LogQL and PromQL an operator retypes.
     if (FENCE_OPEN.test(line)) {
       closeList();
-      const body: string[] = [];
+      // Text typed after the fence (`kubectl get pods -n shop`) is kept as the first line; one word
+      // (`js`, `c++`) is an info string.
+      const info = line.slice(3).trim();
+      const body: string[] = /\s/.test(info) ? [info] : [];
       i++;
       while (i < lines.length && !/^```\s*$/.test(lines[i]!)) body.push(lines[i++]!);
       i++; // the closing fence, or the end of input if it was never closed
@@ -125,7 +129,7 @@ export function Markdown({ source }: { source: string }) {
     }
     if (!line.trim()) { closeList(); i++; continue; }
 
-    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    const heading = /^(#{1,6})\s+([^\n]*)$/.exec(line);
     if (heading) {
       closeList();
       const H = `h${Math.min(heading[1]!.length - top + 3, 6)}` as "h3";
@@ -160,13 +164,17 @@ export function Markdown({ source }: { source: string }) {
     if (item) {
       // One nesting level is all the prompts use; deeper indents flatten into it.
       const tag = item.ordered ? "ol" : "ul";
-      // A list indented from its first item is still that item's list: nothing to nest under.
-      if (item.indent === 0 || !list) {
+      // `base` is the shallowest indent in this list: an item at or above it is a top-level item,
+      // so a list indented from its first item stays one list. Deeper ones nest under the last.
+      const nested = list !== null && item.indent > base;
+      if (list && !nested) base = Math.min(base, item.indent);
+      if (!nested) {
         if (list && list.tag !== tag) closeList();
+        if (!list) base = item.indent;
         list ??= { tag, items: [] };
         list.items.push({ text: item.text, subs: [] });
       } else {
-        const parent = list.items[list.items.length - 1]!;
+        const parent = list!.items[list!.items.length - 1]!;
         let sub = parent.subs[parent.subs.length - 1];
         if (sub?.tag !== tag) parent.subs.push((sub = { tag, items: [] }));
         sub.items.push({ text: item.text, subs: [] });
@@ -177,8 +185,9 @@ export function Markdown({ source }: { source: string }) {
 
     closeList();
     // A paragraph runs until a blank line or anything that starts a block. Its first line is taken
-    // unconditionally: TS's loop took none for "```js x" (stops the paragraph, is no fence) and
-    // never advanced, which here would freeze the tab. The only deviation from the TS grammar.
+    // unconditionally: TS's loop took none for a line like "```a``` x" (it ends a paragraph and is
+    // no fence, since an info string has no backtick) and never advanced, which here would freeze
+    // the tab. The only deviation from the TS grammar.
     const para: string[] = [lines[i++]!];
     while (i < lines.length && lines[i]!.trim() && !listItem(lines[i]!) && !/^(#{1,6}\s|```)/.test(lines[i]!)) para.push(lines[i++]!);
     push(<p>{inline(para.join("\n"))}</p>);
