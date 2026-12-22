@@ -1,0 +1,178 @@
+/* The Monitor pages' shared components, ported from the TS dashboard's styles/{content,panels,
+   charts,responsive}.ts: a titled card, the stat shelf and its delta, the empty state, the
+   segmented control's count, and the hover and motion rules of what is here. Only rules a
+   component in src/ui uses are copied, with the TS selectors and tokens; comments are cut to
+   their reason. Tokens, .page-head, .seg and the tone variables are atlas.css's. Badges and the
+   table forms are tables.css. Never hard-code a colour here. */
+
+/* ---------- cards ---------- */
+/* atlas.css's .card is the narrow form card of Account; a titled panel runs the column's width
+   and gives its padding to the heading and the table inside it. */
+.card.flush { padding: 0; overflow: hidden; max-width: none; }
+.card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  min-width: 0;
+}
+/* A card that names itself: the heading is INSIDE the frame, in the display face and sentence
+   case. h2's hairline is for a section of a document, and a card already has an edge. */
+h2.card-title {
+  font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600;
+  text-transform: none; letter-spacing: -.01em; color: var(--text); margin: 0;
+}
+h2.card-title::after { content: none; }
+.card-head > a { font-size: var(--fs-sm); white-space: nowrap; flex: 0 0 auto; }
+/* The table gives up the frame it wears alone, or the card is a border drawn twice. */
+.card.flush > .card-head { padding: var(--sp-4) var(--sp-5); }
+.card.flush > .table-wrap {
+  background: none; border: 0; border-top: 1px solid var(--border);
+  border-radius: 0; box-shadow: none;
+}
+/* The same for an empty state standing in for the table: a hairline, not a second frame. */
+.card.flush > .empty { border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
+
+/* ---------- stat shelf ---------- */
+/* FOUR, then two, then one: an explicit ladder, not auto-fit, which lands on 3 + 1 as often as
+   not and leaves a tile alone on a row. Queried against the page column, not the window. */
+.stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4); margin: 0;
+}
+@container page (max-width: 54rem) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container page (max-width: 26rem) { .stats { grid-template-columns: minmax(0, 1fr); } }
+/* The incident page's shelf carries identity, not figures. In the one-column step a tile lays
+   its caption and value on ONE line (the shape of a spec sheet), and the shelf gives up the
+   card treatment: stacked cards handed back the height the one-line layout was there to save. */
+@container page (max-width: 26rem) {
+  .stats.facts .stat { flex-direction: row; align-items: baseline; justify-content: space-between; gap: var(--sp-4); }
+  .stats.facts .stat dd { margin-top: 0; font-size: var(--fs-base); font-weight: 600; text-align: right; }
+  .stats.facts {
+    gap: 0; background: var(--surface-raised);
+    border: 1px solid var(--border); border-radius: var(--r);
+    box-shadow: var(--shadow-sm); overflow: hidden;
+  }
+  .stats.facts .stat {
+    background: none; border: 0; border-radius: 0; box-shadow: none;
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .stats.facts .stat + .stat { border-top: 1px solid var(--border); }
+  /* The spine is the row's severity, not the card's, so it survives the loss of the card. */
+  .stats.facts .stat[data-tone] { box-shadow: inset var(--spine-w) 0 0 var(--spine, transparent); }
+}
+/* The value sits at the FLOOR of the tile (margin-top: auto), so a band of tiles stretched to
+   one height keeps its figures on one line whether or not a caption wrapped. Within one shelf
+   the tiles carry a sub-line all or none. */
+.stat {
+  padding: clamp(var(--sp-4), 1.6cqi, var(--sp-5));
+  background: var(--surface-raised); min-width: 0;
+  border: 1px solid var(--border); border-radius: var(--r);
+  box-shadow: var(--shadow-sm);
+  display: flex; flex-direction: column; gap: var(--sp-3);
+}
+/* The row's severity bar, on the one tile whose number means something is wrong. box-shadow is
+   one property, so the card's own shadow is restated beside it. */
+.stat[data-tone] { box-shadow: inset var(--spine-w) 0 0 var(--spine, transparent), var(--shadow-sm); }
+/* The caption line: the label, and the delta pushed to the far end, on one baseline. */
+.stat dt {
+  display: flex; align-items: baseline; gap: var(--sp-3);
+  font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 500;
+  color: var(--text-dim); line-height: 1.4;
+}
+.stat dt .lbl { min-width: 0; }
+/* The whole card is the target: the anchor wraps only the label (so its name is a phrase) and
+   its ::after is a box over the tile. Only [data-linked] tiles are positioned, or the ::after
+   would escape to the nearest positioned ancestor, the page. */
+.stat[data-linked] { position: relative; }
+.stat-link { color: inherit; text-decoration: none; }
+.stat-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+/* The ring goes round the CARD, since the card is the target. */
+.stat[data-linked]:has(.stat-link:focus-visible) {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.stat[data-linked]:has(.stat-link:focus-visible) .stat-link { outline: none; box-shadow: none; }
+/* A figure in the display face at a display size: on a shelf of four the number is what the eye
+   lands on. The sub-line under it goes back to the interface face. */
+.stat dd {
+  margin: 0; margin-top: auto;
+  font-family: var(--font-display); font-size: var(--fs-stat); font-weight: 600;
+  letter-spacing: -.025em; font-variant-numeric: tabular-nums; line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.stat dd span {
+  display: block; font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 400;
+  letter-spacing: 0; line-height: 1.4; color: var(--text-dim); margin-top: var(--sp-1);
+}
+/* A fact shelf's values are a namespace and two timestamps: set as display type a timestamp
+   becomes a headline and a namespace wraps mid-word. */
+.stats.facts .stat dd {
+  font-family: var(--font-ui); font-size: var(--fs-fact); font-weight: 640;
+  letter-spacing: -.02em; line-height: 1.2;
+}
+/* The one figure a page is ABOUT takes the accent; the card stays a card. */
+.stat[data-lead] dd { color: var(--accent); }
+/* A shelf inside a panel: the panel is already the card, so the tiles are plain blocks. */
+.stats.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); }
+.stats.pair .stat { padding: 0; background: none; border: 0; box-shadow: none; }
+.stats.pair .stat[data-tone] { box-shadow: none; padding-left: var(--sp-4); }
+@container page (max-width: 34rem) { .stats.pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- delta ---------- */
+/* What the same figure said over the previous window. The direction is a glyph AND colour, and
+   the two are independent: data-dir draws the arrow, data-tone says whether it is good news. */
+.delta {
+  display: inline-flex; align-items: baseline; gap: .25em; margin-left: auto; flex: 0 0 auto;
+  color: var(--text-dim); font-size: var(--fs-xs); font-weight: 600;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.delta[data-tone] { color: var(--ink); }
+.delta .vs { font-weight: 400; color: var(--text-dim); }
+/* The arrow is content, so it survives greyscale: generated here, not written into the markup. */
+.delta[data-dir="up"]::before { content: "\2191"; }
+.delta[data-dir="down"]::before { content: "\2193"; }
+.delta[data-dir="flat"]::before { content: "\2192"; }
+
+/* ---------- empty state ---------- */
+/* A panel like every other, not a dashed outline: a window with no incidents is the good
+   outcome, and a dashed one says "this failed to load". The glyph is the section's own. */
+.empty {
+  background: var(--surface-raised); border: 1px solid var(--border);
+  border-radius: var(--r); box-shadow: var(--shadow-sm);
+  padding: var(--sp-10) var(--sp-6);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  gap: var(--sp-2); color: var(--text-dim); font-size: var(--fs-sm);
+}
+.empty .kpi-icon {
+  display: grid; place-items: center;
+  width: 2.5rem; height: 2.5rem; border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--text-dim); margin-bottom: var(--sp-2);
+}
+.empty .kpi-icon .ico { width: 18px; height: 18px; }
+.empty strong {
+  display: block; color: var(--text); font-size: var(--fs-md);
+  font-weight: 600; letter-spacing: -.01em;
+}
+.empty span { display: block; max-width: 44ch; }
+.empty a { color: var(--accent); font-weight: 550; }
+
+/* ---------- segmented control ---------- */
+.seg-count {
+  display: inline-block; min-width: 1.4em; margin-left: .35em; padding: 0 .4em; border-radius: var(--r-pill);
+  background: var(--tint-critical); color: var(--critical); font-size: var(--fs-2xs); font-weight: 700; text-align: center;
+}
+
+/* ---------- pointer and motion ---------- */
+@media (pointer: coarse) { .seg a { min-height: 2.75rem; } }
+/* Pointer-only: a tap latches :hover on a touch screen until the next tap elsewhere. */
+@media (hover: hover) {
+  .seg a:not([aria-current="true"]):hover { color: var(--text); }
+  /* The card lifts, scoped to [data-linked]: a card that lifts promises it can be clicked.
+     translateY, not scale, which would resample its text. */
+  .stat[data-linked]:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+  .stat[data-linked][data-tone]:hover { box-shadow: inset var(--spine-w) 0 0 var(--spine, transparent), var(--shadow-md); }
+  .stat[data-linked]:hover .stat-link { color: var(--accent); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seg a { transition: color .12s ease, background-color .12s ease; }
+  /* Slower than the rest: a lift is a change of depth, and at 120ms it snaps. */
+  .stat[data-linked] { transition: box-shadow .2s ease, transform .2s ease; }
+}

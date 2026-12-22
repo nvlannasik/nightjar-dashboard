@@ -1,0 +1,104 @@
+// Serves dist/ the way the nginx image does, for the screenshot run (scripts/shots.cjs):
+//   - the response headers are read from nginx/snippets/security.conf, so the CSP under test is
+//     the one that ships, not a copy of it;
+//   - an unknown path answers index.html (the SPA's history routes);
+//   - /api/v1 is answered from src/test/fixtures.ts, or proxied to API=<url> with the browser's
+//     own Host (the agent refuses a sign-in whose Origin does not match Host).
+// Fixture mode: ROLE=admin|developer|read_only (default admin) is what /auth/me says, and every
+// write answers 501. PORT defaults to 4173. Node 26 strips the types of the .ts import itself.
+import { createServer, request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { readFileSync, existsSync, statSync } from "node:fs";
+import { extname, join, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as fx from "../src/test/fixtures.ts";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const dist = join(root, "dist");
+const port = Number(process.env.PORT || 4173);
+const upstream = process.env.API ? new URL(process.env.API) : null;
+const role = process.env.ROLE || "admin";
+if (!["admin", "developer", "read_only"].includes(role)) throw new Error(`ROLE must be admin, developer or read_only, got ${role}`);
+
+const headers = [...readFileSync(join(root, "nginx/snippets/security.conf"), "utf8")
+  .matchAll(/^add_header\s+(\S+)\s+"([^"]*)"\s+always;/gm)].map((m) => [m[1], m[2]]);
+if (!headers.some(([k]) => k === "Content-Security-Policy")) throw new Error("no CSP in nginx/snippets/security.conf");
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2",
+  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".txt": "text/plain",
+};
+
+const me = { id: 1, username: "alice", display_name: "Alice Admin", email: null, role, disabled: false, created_at: "2026-12-01T00:00:00Z", last_login_at: "2026-12-21T01:00:00Z" };
+const users = [me,
+  { ...me, id: 2, username: "bob", display_name: "Bob Builder", role: "developer", last_login_at: "2026-12-19T09:30:00Z" },
+  { ...me, id: 3, username: "carol", display_name: "", role: "read_only", disabled: true, last_login_at: null }];
+
+// One 30-day overview: a narrower range is its tail, so a range link shows something different.
+const overview = (range) => {
+  const n = { "24h": 24, "7d": 7, "30d": 31 }[range] ?? 31;
+  return { ...fx.overview, range, bucket: range === "24h" ? "hour" : "day", series: fx.overview.series.slice(-n) };
+};
+
+function incidents(q) {
+  let rows = fx.incidents.items;
+  const eq = (k, v) => v && (rows = rows.filter((r) => (r[k] ?? "unknown") === v));
+  eq("alertname", q.get("alertname")); eq("namespace", q.get("namespace")); eq("severity", q.get("severity")); eq("cluster", q.get("cluster"));
+  const state = q.get("state");
+  if (state) rows = rows.filter((r) => (r.resolved_at === null) === (state === "open"));
+  const filtered = rows.length !== fx.incidents.items.length;
+  const page = Number(q.get("page") || 1);
+  if (page > 1) return { ...fx.incidents, items: [], has_more: false };
+  return filtered ? { ...fx.incidents, items: rows, total: rows.length, has_more: false } : fx.incidents;
+}
+
+const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
+
+// [status, body]
+function fixtureApi(method, url) {
+  const path = url.pathname.replace(/^\/api\/v1/, "");
+  if (method !== "GET") return [501, { error: { code: "not_implemented", message: "fixture mode answers no writes" } }];
+  const id = Number(path.match(/^\/incidents\/(\d+)/)?.[1]);
+  switch (true) {
+    case path === "/auth/me": return [200, { user: me, csrf_token: "t" }];
+    case path === "/users": return [200, { items: users }];
+    case path === "/overview": return [200, overview(url.searchParams.get("range") || "30d")];
+    case path === "/incidents": return [200, incidents(url.searchParams)];
+    case path === "/incidents/open-count": return [200, fx.openCount];
+    case /^\/incidents\/\d+$/.test(path): return id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : [404, NOT_FOUND];
+    case /^\/incidents\/\d+\/harness$/.test(path): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : id === fx.incident.id ? [200, fx.harness] : [404, NOT_FOUND];
+    case /^\/incidents\/\d+\/postmortem$/.test(path): return id === fx.postmortem.incident_id ? [200, fx.postmortem] : [404, NOT_FOUND];
+    case path === "/postmortems": return [200, fx.postmortems];
+    case path === "/digests": return [200, fx.digests];
+    default: return [404, NOT_FOUND];
+  }
+}
+
+function proxy(req, res) {
+  const up = httpsOrHttp(upstream)({
+    protocol: upstream.protocol, hostname: upstream.hostname, port: upstream.port, method: req.method,
+    path: req.url, headers: req.headers, // the browser's Host is kept on purpose
+  }, (r) => { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); });
+  up.on("error", () => { res.writeHead(502); res.end(); });
+  req.pipe(up);
+}
+const httpsOrHttp = (u) => (u.protocol === "https:" ? httpsRequest : httpRequest);
+
+function file(req, res) {
+  const url = new URL(req.url, "http://x");
+  let path = join(dist, normalize(decodeURIComponent(url.pathname)));
+  if (!path.startsWith(dist + sep) || !existsSync(path) || !statSync(path).isFile()) path = join(dist, "index.html");
+  res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", ...Object.fromEntries(headers) });
+  res.end(readFileSync(path));
+}
+
+createServer((req, res) => {
+  const url = new URL(req.url, "http://x");
+  if (url.pathname.startsWith("/api/v1/")) {
+    if (upstream) return proxy(req, res);
+    const [status, body] = fixtureApi(req.method, url);
+    res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+    return res.end(JSON.stringify(body));
+  }
+  file(req, res);
+}).listen(port, () => console.log(`dist on http://localhost:${port}  ${upstream ? `api -> ${upstream.origin}` : `fixtures as ${role}`}`));

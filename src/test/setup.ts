@@ -19,3 +19,6 @@ if (!HTMLDialogElement.prototype.showModal) {
     this.dispatchEvent(new Event("close"));
   };
 }
+
+// jsdom does not implement scrolling, and ScrollRestoration scrolls on every navigation.
+window.scrollTo = () => {};

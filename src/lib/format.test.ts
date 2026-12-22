@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { fmtAgo, fmtCompact, fmtDate, fmtDuration, fmtInt, fmtLatency, fmtPct, fmtUsd } from "./format";
+
+// Ported from the TS dashboard's html.test.ts. The Z on fmtDate is load-bearing: these stamps
+// sit beside kubectl and Loki output, and a bare "09:14" read from WIB is seven hours out.
+describe("fmtDate", () => {
+  it("is readable, marks its zone, and handles the missing case", () => {
+    expect(fmtDate("2026-07-28T23:48:28.872Z")).toBe("2026-07-28 23:48Z");
+    expect(fmtDate(null)).toBe("—");
+    expect(fmtDate("not-a-date")).toBe("—");
+  });
+});
+
+describe("fmtAgo", () => {
+  const now = new Date("2026-08-24T12:00:00Z");
+  it("says how long ago, in the largest unit that still carries information", () => {
+    expect(fmtAgo("2026-08-24T11:59:30Z", now)).toBe("just now");
+    expect(fmtAgo("2026-08-24T11:48:00Z", now)).toBe("12m ago");
+    expect(fmtAgo("2026-08-24T07:00:00Z", now)).toBe("5h ago");
+    expect(fmtAgo("2026-08-21T12:00:00Z", now)).toBe("3d ago");
+    // past 30 days a count of days stops being readable: the date is shorter
+    expect(fmtAgo("2026-05-01T09:14:00Z", now)).toBe("2026-05-01");
+  });
+  it("clamps a future timestamp rather than counting backwards", () => {
+    expect(fmtAgo("2026-08-24T12:00:05Z", now)).toBe("just now");
+  });
+  it("has the same missing case as fmtDate", () => {
+    expect(fmtAgo(null, now)).toBe("—");
+    expect(fmtAgo("not-a-date", now)).toBe("—");
+  });
+});
+
+describe("fmtDuration", () => {
+  it("reads as time, in at most two units", () => {
+    expect(fmtDuration(45_000)).toBe("45s");
+    expect(fmtDuration(14 * 60_000)).toBe("14m");
+    expect(fmtDuration(2 * 3_600_000 + 14 * 60_000)).toBe("2h 14m");
+    expect(fmtDuration(3 * 86_400_000 + 5 * 3_600_000)).toBe("3d 5h");
+    expect(fmtDuration(2 * 3_600_000)).toBe("2h"); // not "2h 0m"
+  });
+  it("keeps 'no data' and 'instant' apart", () => {
+    expect(fmtDuration(null)).toBe("—");
+    expect(fmtDuration(0)).toBe("0s");
+  });
+});
+
+describe("fmtLatency", () => {
+  it("keeps sub-second and sub-minute calls readable", () => {
+    expect(fmtLatency(420)).toBe("420ms");
+    expect(fmtLatency(4100)).toBe("4.1s");
+    expect(fmtLatency(94_000)).toBe("1m 34s");
+    expect(fmtLatency(null)).toBe("—");
+    expect(fmtLatency(-1)).toBe("—");
+  });
+});
+
+describe("fmtPct, fmtInt", () => {
+  it("never divides by zero", () => {
+    expect(fmtPct(3, 4)).toBe("75%");
+    expect(fmtPct(0, 0)).toBe("—");
+    expect(fmtPct(1, 3)).toBe("33%");
+  });
+  it("groups thousands", () => {
+    expect(fmtInt(1234567)).toBe("1,234,567");
+    expect(fmtInt(0)).toBe("0");
+  });
+});
+
+describe("fmtCompact", () => {
+  it("abbreviates large counts and leaves small ones exact", () => {
+    expect(fmtCompact(0)).toBe("0");
+    expect(fmtCompact(9_999)).toBe("9,999");
+    expect(fmtCompact(10_000)).toBe("10k");
+    expect(fmtCompact(612_000)).toBe("612k");
+    expect(fmtCompact(1_293_199)).toBe("1.29M");
+    expect(fmtCompact(10_032_000)).toBe("10M");
+    expect(fmtCompact(-1_500_000)).toBe("-1.5M");
+    expect(fmtCompact(Number.NaN)).toBe("—");
+  });
+  it("rounds across a unit onto the next unit, never 1000k", () => {
+    expect(fmtCompact(999_950)).toBe("1M");
+  });
+});
+
+describe("fmtUsd", () => {
+  it("never shows a sub-cent cost as a free $0.00", () => {
+    expect(fmtUsd(1.214)).toBe("$1.21");
+    expect(fmtUsd(0.003)).toBe("<$0.01");
+    expect(fmtUsd(0)).toBe("$0.00");
+  });
+});

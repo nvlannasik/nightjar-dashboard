@@ -35,6 +35,7 @@ export function Account() {
 
   return (
     <div className="doc">
+      <title>Account · Nightjar</title>
       <div className="page-head">
         <div>
           <h1>Account</h1>

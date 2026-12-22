@@ -1,0 +1,109 @@
+/* Badges, the incident table's cell vocabulary and the table phone forms, ported from the TS
+   dashboard's styles/tables.ts. The frame, th, td and the "stack" form are atlas.css's (the
+   stack breaks at 56rem there, for the users table); this adds "pairs" and "cards". Only rules
+   something in src/ui uses are copied. */
+
+/* ---------- badges ---------- */
+/* A pill with a dot. Severity has to be legible without colour (WCAG 1.4.1), and the word
+   carries it; the dot makes a column of badges scannable as SHAPES. It reads the tone variable
+   the row's spine does, so a badge and its row cannot disagree. */
+.badge {
+  display: inline-flex; align-items: center; gap: .45em; white-space: nowrap;
+  font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 500;
+  padding: .3em .6em; border-radius: var(--r-pill);
+  background: var(--surface-2); color: var(--text-dim);
+  border: 1px solid transparent;
+}
+.badge::before {
+  content: ""; flex: 0 0 auto;
+  width: .4em; height: .4em; border-radius: 50%;
+  background: var(--spine, currentColor);
+}
+/* The edge is the tone at low alpha: on a dark scheme a tinted pill with no edge dissolves into
+   the surface at small sizes. */
+.badge[data-tone] {
+  background: var(--tint); color: var(--ink);
+  border-color: color-mix(in srgb, var(--spine) 26%, transparent);
+}
+/* The state column: a dot and a word. Firing is --text at 600, resolved steps back to
+   --text-dim. Colour is severity's, and the row already states its severity. */
+.badge[data-live], .badge[data-done] { background: none; border-color: transparent; padding-inline: 0; }
+.badge[data-live] { color: var(--text); font-weight: 600; }
+.badge[data-live]::before { background: var(--text); }
+.badge[data-done] { color: var(--text-dim); font-weight: 400; }
+.badge[data-done]::before { background: var(--border-strong); }
+
+/* ---------- cells ---------- */
+td .sub, p.sub { color: var(--text-dim); font-size: var(--fs-sm); margin-top: 2px; overflow-wrap: anywhere; }
+/* A row's summary is a preview, not the finding: two lines, then the row ends. Unclamped, one
+   causal chain made a row 300px tall. */
+td .summary {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden;
+}
+/* A namespace is a label, and bench-a01 broken at its hyphen reads as two of them. */
+td.ns { white-space: nowrap; }
+/* The one place the accent-on-links rule is opted out of: a column of fifty links would
+   compete with the one critical row. The colour and underline come back on hover. */
+td.primary a { color: var(--text); font-weight: 600; padding-block: 3px; text-decoration: none; }
+
+/* ---------- pairs: a stack with the caption BESIDE the value ---------- */
+/* For a record whose values are all short (an id, an enum, a count, a timestamp): a caption
+   line of its own would double the height of the row to say nothing. A hanging indent, not a
+   grid or flex row, which would make every inline child its own item and take a sentence apart
+   word by word. text-indent pulls the caption into the cell's padding on the first line only.
+   Same width as "stack" in atlas.css, which it extends. */
+@container page (max-width: 56rem) {
+  table[data-pairs] tbody td { padding-left: 6rem; text-indent: -6rem; }
+  /* text-indent inherits into every inline-block descendant (a badge printed its text six rems
+     to the left of itself), so it is reset on all of them. */
+  table[data-pairs] tbody td * { text-indent: 0; }
+  /* No padding on the ::before: the reset does not match pseudo-elements, so a padding would be
+     added OUTSIDE the 6rem and push the first line past the indent. */
+  table[data-pairs] tbody td::before { display: inline-block; width: 6rem; margin-bottom: 0; text-indent: 0; }
+  table[data-pairs] tbody td + td { margin-top: var(--sp-2); }
+}
+
+/* ---------- cards: the incident table, below 46rem ---------- */
+/* Five columns do not fit a phone, and a sideways scroll hides severity and state, the two
+   things a reader triages by. Under 46rem the row becomes a card: timestamp and badges, then
+   the alert name and its cause across the full width, then the namespace. Scoped to
+   [data-cards] because the placement is by cell NAME, and a table with other columns would come
+   apart under it. */
+@container page (max-width: 46rem) {
+  table[data-cards] thead { display: none; }
+  table[data-cards] tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content;
+    gap: var(--sp-2) var(--sp-3); align-items: baseline;
+    padding: var(--sp-4); border-bottom: 1px solid var(--border);
+    /* the spine moves with the layout: it belonged to the first CELL */
+    box-shadow: inset var(--spine-w) 0 0 var(--spine, transparent);
+  }
+  table[data-cards] tbody tr:last-child { border-bottom: 0; }
+  table[data-cards] tbody td { padding: 0; border-bottom: 0; box-shadow: none; }
+  /* The timestamp holds the 1fr track, so the badges keep one rag down the list. It gives up its
+     nowrap: the badges are max-content, and a nowrap timestamp would print under CRITICAL. */
+  table[data-cards] td.when  { grid-column: 1; grid-row: 1; white-space: normal; }
+  table[data-cards] td.sev   { grid-column: 2; grid-row: 1; }
+  table[data-cards] td.state { grid-column: 3; grid-row: 1; }
+  /* overflow-wrap: anywhere, not break-word: only it lowers the cell's min-content width, and
+     an alert name is one unbreakable identifier. */
+  table[data-cards] td.primary { grid-column: 1 / -1; grid-row: 2; min-width: 0; overflow-wrap: anywhere; }
+  /* The namespace closes the card on the right edge the badges opened it on, and never wraps. */
+  table[data-cards] td.ns {
+    grid-column: 1 / -1; grid-row: 3; justify-self: end; max-width: 100%;
+    font-size: var(--fs-sm); color: var(--text-dim);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* Multi-cluster only: the cluster opens the closing row on the left. */
+  table[data-cards] td.cluster { grid-column: 1; grid-row: 3; font-size: var(--fs-sm); color: var(--text-dim); white-space: nowrap; }
+  table[data-cards] td.cluster + td.ns { grid-column: 2 / -1; }
+}
+
+/* ---------- pointer and motion ---------- */
+@media (hover: hover) {
+  tbody tr:hover { background: var(--surface-2); }
+  /* The row is the target, but the name is what is clicked, so it takes the colour it gave up. */
+  tbody tr:hover td.primary a { color: var(--accent); text-decoration: underline; }
+}
+@media (prefers-reduced-motion: no-preference) { tbody tr { transition: background-color .12s ease; } }

@@ -40,6 +40,7 @@ export function SignIn() {
 
   return (
     <div className="pane">
+      <title>Sign in · Nightjar</title>
       <main id="main">
         <section className="signin">
           <h1>Sign in</h1>

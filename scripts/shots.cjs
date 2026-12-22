@@ -1,7 +1,11 @@
-// Screenshots and a layout check against a mocked API. Not part of CI (needs a browser).
+// Screenshots and a layout check, under the CSP that ships. Not part of CI (needs a browser).
+//   npm run build && node scripts/serve-dist.mjs &
 //   PW=<path to playwright module> CHROME=<chrome binary> node scripts/shots.cjs <outdir>
-// with `npx vite preview --port 4173` running on a fresh build. Exits non-zero if a control
-// the user must reach is covered by another element (elementFromPoint), at any width.
+// serve-dist.mjs sends nginx's own security headers and answers /api/v1 from the fixtures
+// (ROLE=read_only|developer|admin picks who /auth/me says you are). Exits non-zero on any console
+// error, page error or CSP refusal, on horizontal overflow, and when a control the user must
+// reach is covered by another element (elementFromPoint), at any width.
+// A page added to PAGES is shot at four widths in both schemes and held to the same checks.
 const { chromium } = require(process.env.PW || "playwright");
 const out = process.argv[2];
 const me = { user: { id: 1, username: "alice", display_name: "Alice Admin", email: null, role: "admin", disabled: false, created_at: "2026-12-01T00:00:00Z", last_login_at: "2026-12-21T01:00:00Z" }, csrf_token: "t" };
@@ -9,12 +13,23 @@ const items = [me.user,
   { ...me.user, id: 2, username: "bob", display_name: "Bob Builder", role: "developer", last_login_at: "2026-12-19T09:30:00Z" },
   { ...me.user, id: 3, username: "carol", display_name: "", role: "read_only", disabled: true, last_login_at: null }];
 const sizes = [["desktop", 1280, 800], ["390", 390, 844], ["800", 800, 900], ["950", 950, 900], ["740", 740, 900]];
+const BASE = process.env.BASE || "http://localhost:4173";
+// [name, path, a selector that means the page has drawn]
+const PAGES = [["overview", "/", "h1"], ["account", "/account", "form.card"]];
 let failed = false;
+// Any console error covers a CSP refusal too: Chromium reports "Refused to ..." there.
+const watch = (page, tag) => {
+  const bad = (what) => { console.log(`FAIL ${tag}: ${what}`); failed = true; };
+  // The 401 of /auth/me before sign-in is the one answer here that is expected to be an error.
+  page.on("console", (m) => m.type() === "error" && !/status of 401/.test(m.text()) && bad(`console: ${m.text()}`));
+  page.on("pageerror", (e) => bad(`page error: ${e.message}`));
+  return page;
+};
 (async () => {
   const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   for (const scheme of ["light", "dark"]) for (const [name, width, height] of sizes) {
     const ctx = await b.newContext({ viewport: { width, height }, colorScheme: scheme });
-    const page = await ctx.newPage();
+    const page = watch(await ctx.newPage(), `users ${name} ${scheme}`);
     let signedIn = false;
     await page.route("**/api/v1/**", (r) => {
       const u = new URL(r.request().url()).pathname;
@@ -24,12 +39,12 @@ let failed = false;
       return j(404, {});
     });
     if (width >= 1280 || width === 390) {
-      await page.goto("http://localhost:4173/sign-in");
+      await page.goto(`${BASE}/sign-in`);
       await page.waitForSelector("form");
       await page.screenshot({ path: `${out}/signin-${name}-${scheme}.png` });
     }
     signedIn = true;
-    await page.goto("http://localhost:4173/users");
+    await page.goto(`${BASE}/users`);
     await page.waitForSelector("table");
     await page.screenshot({ path: `${out}/users-${name}-${scheme}.png`, fullPage: true });
     const res = await page.evaluate((narrow) => {
@@ -65,7 +80,7 @@ let failed = false;
   const long = { ...me.user, id: 9, username: "long.name.user", display_name: "Bartholomew-Alexander Montgomery-Featherstonehaugh" };
   for (const [name, width, mobile] of [["1280", 1280, false], ["390", 390, true]]) {
     const ctx = await b.newContext({ viewport: { width, height: 844 }, colorScheme: "light", isMobile: mobile, hasTouch: mobile });
-    const page = await ctx.newPage();
+    const page = watch(await ctx.newPage(), `longname ${name}`);
     await page.route("**/api/v1/**", (r) => {
       const u = new URL(r.request().url()).pathname;
       const j = (st, o) => r.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) });
@@ -73,17 +88,18 @@ let failed = false;
       if (u.endsWith("/users")) return j(200, { items: [...items, long] });
       return j(404, {});
     });
-    await page.goto("http://localhost:4173/users");
+    // Headless Chromium keeps `(pointer: coarse)` false even with hasTouch, and no emulation flag
+    // changed that. So the touch rules are tested by cascade: the stylesheet is rewritten on the
+    // wire with the media condition made always-true (a <style> element would be a CSP refusal),
+    // and the role select is read to see what it computes to.
+    if (mobile) await page.route("**/assets/*.css", async (r) => {
+      const resp = await r.fetch();
+      const css = (await resp.text()).replaceAll("(pointer:coarse)", "(min-width:0px)").replaceAll("(pointer: coarse)", "(min-width: 0px)");
+      await r.fulfill({ response: resp, body: css });
+    });
+    await page.goto(`${BASE}/users`);
     await page.waitForSelector("table");
     await page.screenshot({ path: `${out}/users-longname-${name}-light.png`, fullPage: true });
-    // Headless Chromium keeps `(pointer: coarse)` false even with hasTouch, and no emulation flag
-    // changed that. So the touch rules are tested by cascade: re-serve the stylesheet with the
-    // media condition made always-true, and read what the role select computes to.
-    if (mobile) await page.evaluate(async () => {
-      const link = document.querySelector('link[rel="stylesheet"]');
-      const css = (await (await fetch(link.href)).text()).replaceAll("(pointer:coarse)", "(min-width:0px)").replaceAll("(pointer: coarse)", "(min-width: 0px)");
-      const st = document.createElement("style"); st.textContent = css; link.replaceWith(st);
-    });
     const res = await page.evaluate((w) => {
       const p = [];
       const wrap = document.querySelector(".table-wrap");
@@ -101,6 +117,22 @@ let failed = false;
     if (mobile && res.font !== "16px") res.p.push(`role select is ${res.font} with the touch rules applied`);
     console.log("longname", name, res.p.length ? res.p.join("; ") : "ok", mobile ? `select ${res.font}` : "");
     if (res.p.length) failed = true;
+    await ctx.close();
+  }
+  // The fixture-backed pages: no interception, the server answers.
+  for (const scheme of ["light", "dark"]) for (const [name, width] of [["1280", 1280], ["1024", 1024], ["768", 768], ["390", 390]]) {
+    const ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, colorScheme: scheme });
+    for (const [page_, path, ready] of PAGES) {
+      const page = watch(await ctx.newPage(), `${page_} ${name} ${scheme}`);
+      await page.goto(`${BASE}${path}`);
+      await page.waitForSelector(ready);
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({ path: `${out}/${page_}-${name}-${scheme}.png`, fullPage: true });
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      console.log(page_, name, scheme, over > 0 ? `horizontal overflow ${over}px` : "ok");
+      if (over > 0) failed = true;
+      await page.close();
+    }
     await ctx.close();
   }
   await b.close();

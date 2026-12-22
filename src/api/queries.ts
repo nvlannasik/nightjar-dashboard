@@ -1,0 +1,45 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { api, call } from "./client";
+import type { operations } from "./schema";
+
+/** How often a live read asks again, while the tab is visible (TanStack pauses in a hidden tab). */
+export const REFRESH_MS = 60_000;
+
+export type ListQuery = NonNullable<operations["listIncidents"]["parameters"]["query"]>;
+export type Range = NonNullable<operations["getOverview"]["parameters"]["query"]>["range"];
+
+const live = { refetchInterval: REFRESH_MS };
+
+export const useOverview = (range: NonNullable<Range>) =>
+  useQuery({ queryKey: ["overview", range], queryFn: () => call(api.GET("/overview", { params: { query: { range } } })), ...live });
+
+/** Unresolved incidents of any age: the rail's count. */
+export const useOpenCount = () =>
+  useQuery({ queryKey: ["open-count"], queryFn: () => call(api.GET("/incidents/open-count")), ...live });
+
+// The key drops undefined values and defaults the page, so the Overview's recent list and the
+// unfiltered list page ask the same question and share one cache entry.
+export function useIncidents(query: ListQuery, { live: poll }: { live: boolean }) {
+  const params = { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)), page: query.page ?? 1 } as ListQuery;
+  return useQuery({
+    queryKey: ["incidents", params],
+    queryFn: () => call(api.GET("/incidents", { params: { query: params } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: poll ? REFRESH_MS : false,
+  });
+}
+
+export const useIncident = (id: number) =>
+  useQuery({ queryKey: ["incident", id], queryFn: () => call(api.GET("/incidents/{id}", { params: { path: { id } } })) });
+
+// `enabled` is the caller's role check: a read_only user's request would be a 403, and a 403
+// replaces the whole page with Forbidden.
+export const useHarness = (id: number, enabled: boolean) =>
+  useQuery({ queryKey: ["incident", id, "harness"], enabled, queryFn: () => call(api.GET("/incidents/{id}/harness", { params: { path: { id } } })) });
+
+export const usePostmortems = () => useQuery({ queryKey: ["postmortems"], queryFn: () => call(api.GET("/postmortems")) });
+
+export const usePostmortem = (id: number) =>
+  useQuery({ queryKey: ["postmortem", id], queryFn: () => call(api.GET("/incidents/{id}/postmortem", { params: { path: { id } } })) });
+
+export const useDigests = () => useQuery({ queryKey: ["digests"], queryFn: () => call(api.GET("/digests")) });

@@ -46,6 +46,7 @@ export function Users() {
 
   return (
     <div className="doc">
+      <title>Users · Nightjar</title>
       <div className="page-head">
         <div className="page-title">
           <p className="eyebrow">Admin</p>

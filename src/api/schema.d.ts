@@ -138,6 +138,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents/open-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["countOpenIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get: operations["getIncident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents/{id}/harness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** @description The investigation's harness events. Needs the developer role. */
+        get: operations["getIncidentHarness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents/{id}/postmortem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get: operations["getPostmortem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postmortems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPostmortems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/digests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDigests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -190,6 +325,268 @@ export interface components {
             email?: string;
             role?: components["schemas"]["Role"];
             disabled?: boolean;
+        };
+        OpenCount: {
+            count: number;
+            capped: boolean;
+        };
+        IncidentRow: {
+            /** Format: int64 */
+            id: number;
+            alertname: string;
+            namespace: string | null;
+            cluster: string | null;
+            severity: string | null;
+            root_cause: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+        };
+        IncidentPage: {
+            items: components["schemas"]["IncidentRow"][];
+            total: number;
+            capped: boolean;
+            has_more: boolean;
+            /** @description The registry's cluster names; empty when single-cluster */
+            clusters: string[];
+        };
+        Person: {
+            id: string;
+            name: string | null;
+        };
+        TokenLine: {
+            backend: string;
+            model: string;
+            calls: number;
+            /** Format: int64 */
+            input: number;
+            /** Format: int64 */
+            output: number;
+            /** Format: int64 */
+            cache_read: number;
+            /** Format: int64 */
+            cache_creation: number;
+            /**
+             * Format: double
+             * @description null when the model is not priced
+             */
+            cost_usd: number | null;
+        };
+        SeriesPoint: {
+            /**
+             * Format: date-time
+             * @description the bucket's start
+             */
+            at: string;
+            count: number;
+        };
+        SeverityCount: {
+            severity: string;
+            count: number;
+        };
+        RecurringAlert: {
+            alertname: string;
+            namespace: string | null;
+            count: number;
+            /** Format: date-time */
+            last_seen: string;
+        };
+        TokenTotals: {
+            calls: number;
+            /** Format: int64 */
+            input: number;
+            /** Format: int64 */
+            output: number;
+            /** Format: int64 */
+            cache_read: number;
+            /** Format: int64 */
+            cache_creation: number;
+            by_backend: components["schemas"]["TokenLine"][];
+        };
+        Overview: {
+            /** @enum {string} */
+            range: "24h" | "7d" | "30d";
+            /** @enum {string} */
+            bucket: "hour" | "day";
+            series: components["schemas"]["SeriesPoint"][];
+            total: number;
+            resolved: number;
+            /**
+             * Format: double
+             * @description null when nothing resolved
+             */
+            mttr_ms: number | null;
+            /** @description NULL counted as "unknown", largest first */
+            severity: components["schemas"]["SeverityCount"][];
+            remediations: {
+                succeeded: number;
+                failed: number;
+            };
+            verdicts: {
+                recovered: number;
+                unchanged: number;
+                worse: number;
+                inconclusive: number;
+                pending: number;
+            };
+            feedback: {
+                total: number;
+                resolved: number;
+            };
+            recurring: components["schemas"]["RecurringAlert"][];
+            tokens: components["schemas"]["TokenTotals"];
+            previous: {
+                total: number;
+                open: number;
+                /** Format: double */
+                mttr_ms: number | null;
+                feedback_total: number;
+            };
+        };
+        SlackThread: {
+            channel: string;
+            thread_ts: string;
+        };
+        FieldDiff: {
+            field: string;
+            from: string;
+            to: string;
+        };
+        ChangeEntry: {
+            /** @description as the collector wrote it */
+            at: string;
+            kind: string;
+            workload: string;
+            revision: string | null;
+            diff: components["schemas"]["FieldDiff"][];
+        };
+        Commit: {
+            sha: string;
+            at: string;
+            author: string;
+            message: string;
+            url: string;
+        };
+        Changes: {
+            changes: components["schemas"]["ChangeEntry"][];
+            commits: components["schemas"]["Commit"][];
+            unread: string[];
+        };
+        RemediationCheck: {
+            status: string;
+            verdict: string | null;
+            detail: string | null;
+            /** Format: date-time */
+            checked_at: string | null;
+            /** Format: date-time */
+            due_at: string | null;
+        };
+        Remediation: {
+            /** Format: int64 */
+            id: number;
+            action: string;
+            /** @description without backupManifest */
+            params: {
+                [key: string]: unknown;
+            };
+            has_backup: boolean;
+            status: string;
+            approved_by: components["schemas"]["Person"] | null;
+            result: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            executed_at: string | null;
+            check: components["schemas"]["RemediationCheck"] | null;
+        };
+        FeedbackEntry: {
+            from: components["schemas"]["Person"] | null;
+            confirmed_root_cause: string | null;
+            action_taken: string | null;
+            outcome: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ChildIncident: {
+            /** Format: int64 */
+            id: number;
+            alertname: string;
+            subjects: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+        };
+        IncidentDetail: {
+            /** Format: int64 */
+            id: number;
+            alertname: string;
+            namespace: string | null;
+            cluster: string | null;
+            severity: string | null;
+            confidence: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** @description Slack mrkdwn as the model wrote it; "" when none */
+            rca: string;
+            slack: components["schemas"]["SlackThread"] | null;
+            /** Format: int64 */
+            parent_id: number | null;
+            trace_url: string | null;
+            has_postmortem: boolean;
+            changes: components["schemas"]["Changes"] | null;
+            remediations: components["schemas"]["Remediation"][];
+            feedback: components["schemas"]["FeedbackEntry"][];
+            children: components["schemas"]["ChildIncident"][];
+            usage: components["schemas"]["TokenLine"][];
+        };
+        HarnessEvent: {
+            /** Format: int64 */
+            id: number;
+            /** @description "main" or "sub-1" */
+            run: string;
+            kind: string;
+            name: string | null;
+            outcome: string | null;
+            detail: string | null;
+            size: number | null;
+            first_line: string | null;
+            /** Format: double */
+            ms: number | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PostmortemSummary: {
+            /** Format: int64 */
+            incident_id: number;
+            alertname: string;
+            namespace: string | null;
+            severity: string | null;
+            /** Format: date-time */
+            created_at: string;
+            requested_by: components["schemas"]["Person"] | null;
+            backend: string | null;
+            revisions: number;
+        };
+        Postmortem: {
+            /** Format: int64 */
+            incident_id: number;
+            /** Format: date-time */
+            created_at: string;
+            requested_by: components["schemas"]["Person"] | null;
+            backend: string | null;
+            markdown: string;
+        };
+        Digest: {
+            /** @description YYYY-MM-DD */
+            day: string;
+            /** @description Slack mrkdwn */
+            text: string;
+            /** Format: date-time */
+            posted_at: string;
         };
     };
     responses: {
@@ -471,6 +868,222 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getOverview: {
+        parameters: {
+            query?: {
+                range?: "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview of one window */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listIncidents: {
+        parameters: {
+            query?: {
+                /** @description created_at >= from */
+                from?: string;
+                /** @description created_at < to */
+                to?: string;
+                alertname?: string;
+                namespace?: string;
+                /** @description "unknown" matches a NULL severity */
+                severity?: string;
+                state?: "open" | "resolved";
+                verdict?: "recovered" | "unchanged" | "worse" | "inconclusive";
+                cluster?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of incidents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    countOpenIncidents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unresolved incidents of any age */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenCount"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The incident */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getIncidentHarness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events in order, start and end events left out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["HarnessEvent"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPostmortem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Postmortem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPostmortems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Incidents with a draft, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PostmortemSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listDigests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The daily digests, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Digest"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
 }

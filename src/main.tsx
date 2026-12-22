@@ -6,6 +6,8 @@ import { queryClient } from "./api/queryClient";
 import { applyTheme, readTheme } from "./app/theme";
 import { createAppRouter } from "./app/router";
 import "./styles/atlas.css";
+import "./styles/content.css";
+import "./styles/tables.css";
 import "./styles/tailwind.css";
 
 // The CSP forbids an inline script, so the stored theme is applied as the first thing the

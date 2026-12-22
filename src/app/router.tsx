@@ -1,4 +1,4 @@
-import { createBrowserRouter, createMemoryRouter, Navigate, Outlet, useLocation } from "react-router";
+import { createBrowserRouter, createMemoryRouter, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router";
 import type { RouteObject } from "react-router";
 import { setUnauthorizedHandler } from "../api/client";
 import { RequireRole } from "../auth/RequireRole";
@@ -39,18 +39,29 @@ function RequireAuth() {
   return <Navigate replace to={`/sign-in?next=${encodeURIComponent(loc.pathname + loc.search)}`} />;
 }
 
+// A new page starts at its top, and Back returns to where it was. Outside framework mode
+// ScrollRestoration renders no script (it would break the CSP); the browser run checks that too.
+function Root() {
+  return <><Outlet /><ScrollRestoration /></>;
+}
+
 const routes: RouteObject[] = [
-  { path: "/sign-in", element: <SignIn /> },
   {
-    element: <RequireAuth />,
+    element: <Root />,
     children: [
+      { path: "/sign-in", element: <SignIn /> },
       {
-        element: <Shell />,
+        element: <RequireAuth />,
         children: [
-          { index: true, element: <Home /> },
-          { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
-          { path: "account", element: <Account /> },
-          { path: "*", element: <NotFound /> },
+          {
+            element: <Shell />,
+            children: [
+              { index: true, element: <Home /> },
+              { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
+              { path: "account", element: <Account /> },
+              { path: "*", element: <NotFound /> },
+            ],
+          },
         ],
       },
     ],

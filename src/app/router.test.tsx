@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
@@ -54,5 +54,30 @@ describe("sign-out", () => {
     const router = renderApp("/");
     await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
+  });
+});
+
+describe("page plumbing", () => {
+  const signedIn = { "GET /auth/me": () => json(200, meOf()), "GET /users": () => json(200, { items: [] }) };
+
+  it("each page sets its title", async () => {
+    mockApi(signedIn);
+    const router = renderApp("/users");
+    await waitFor(() => expect(document.title).toBe("Users · Nightjar"));
+    await act(() => router.navigate("/account"));
+    await waitFor(() => expect(document.title).toBe("Account · Nightjar"));
+    await act(() => router.navigate("/nowhere"));
+    await waitFor(() => expect(document.title).toBe("Not found · Nightjar"));
+  });
+
+  it("a new page starts at its top, and the router adds no inline script (the CSP forbids one)", async () => {
+    mockApi(signedIn);
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const router = renderApp("/users");
+    await screen.findByRole("heading", { name: "Users" });
+    await act(() => router.navigate("/account"));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(document.querySelectorAll("script")).toHaveLength(0);
   });
 });

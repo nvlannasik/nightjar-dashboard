@@ -1,0 +1,84 @@
+// Ported from the TS dashboard's html.ts and parts.ts. Dates arrive as ISO strings.
+type Iso = string | null | undefined;
+const MISSING = "—";
+
+const parse = (iso: Iso): Date | null => {
+  if (!iso) return null;
+  const t = new Date(iso);
+  return Number.isFinite(t.getTime()) ? t : null;
+};
+
+// Deliberately not Intl.DateTimeFormat: these stamps are read next to kubectl, Prometheus and
+// Loki output, all UTC. The trailing Z is the point: a bare "09:14" read from WIB is seven
+// hours out and says nothing about it.
+export function fmtDate(iso: Iso): string {
+  const t = parse(iso);
+  if (!t) return MISSING;
+  const s = t.toISOString();
+  return `${s.slice(0, 10)} ${s.slice(11, 16)}Z`;
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+// The largest unit that still says something, up to 30 days, where "47d ago" turns into
+// arithmetic and the date is shorter and exact. No weeks: "13d" to "2w" is a rounding a reader
+// has to start trusting. `<When>` keeps the exact instant in datetime= and title=.
+export function fmtAgo(iso: Iso, now: Date): string {
+  const t = parse(iso);
+  if (!t) return MISSING;
+  // Clamped at zero: the browser's clock and Postgres's are two clocks, and skew would print
+  // a negative age on the newest row, the one read first.
+  const delta = Math.max(0, now.getTime() - t.getTime());
+  if (delta < MINUTE) return "just now";
+  if (delta < HOUR) return `${Math.floor(delta / MINUTE)}m ago`;
+  if (delta < DAY) return `${Math.floor(delta / HOUR)}h ago`;
+  if (delta < 30 * DAY) return `${Math.floor(delta / DAY)}d ago`;
+  return t.toISOString().slice(0, 10);
+}
+
+// At most two units: the third is below the precision anything here is measured to. null is not
+// zero: a mean over nothing is "nothing resolved", not an instant.
+export function fmtDuration(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return MISSING;
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d}d ${h % 24}h` : `${d}d`;
+}
+
+/** A call's latency: `420ms`, `4.1s`, `1m 34s` (fmtDuration would print 420ms as `0s`). */
+export function fmtLatency(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return MISSING;
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  if (ms < MINUTE) return `${(ms / 1000).toFixed(1)}s`;
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}m ${s % 60}s`;
+}
+
+export const fmtPct = (n: number, d: number): string => (d ? `${Math.round((n / d) * 100)}%` : MISSING);
+
+export const fmtInt = (n: number): string => n.toLocaleString("en-US");
+
+const UNITS: [number, string][] = [[1e3, "k"], [1e6, "M"], [1e9, "B"], [1e12, "T"]];
+
+// Three significant figures and a unit, for a headline figure only; the exact count sits beside
+// it through fmtInt. The unit is picked AFTER rounding: 999,950 is "1M", not "1000k".
+export function fmtCompact(n: number): string {
+  if (!Number.isFinite(n)) return MISSING;
+  if (Math.abs(n) < 10_000) return fmtInt(Math.round(n));
+  for (const [i, [size, suffix]] of UNITS.entries()) {
+    const v = Math.abs(n) / size;
+    const shown = Number(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2));
+    if (shown < 1000 || i === UNITS.length - 1) return (n < 0 ? "-" : "") + shown + suffix;
+  }
+  return fmtInt(n);
+}
+
+/** Under a cent is "<$0.01", never a rounded "$0.00" that reads as free. */
+export const fmtUsd = (n: number): string => (n > 0 && n < 0.005 ? "<$0.01" : `$${n.toFixed(2)}`);
