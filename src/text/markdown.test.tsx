@@ -1,0 +1,199 @@
+import { render, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { postmortem } from "../test/fixtures";
+import { Markdown, outlineOf } from "./markdown";
+
+const dom = (source: string) => render(<Markdown source={source} />).container.firstElementChild as HTMLElement;
+
+// The constructs the agent's prompt and skills use, in the proportions they use them: one
+// nesting level, `**bold**`, code spans full of underscores, a PromQL comment inside a fence,
+// ordered steps, and a pipe table outside a fence.
+const PROMPT = [
+  "## Core rules",
+  "",
+  "**Always** read `k8s_describe_pod` first; never guess `field_selector=a_b_c`.",
+  "",
+  "- TIMEOUT_MS was lowered, and snake_case stays literal",
+  "  - a nested point with `code`",
+  "- a second point",
+  "",
+  "1. first step",
+  "2. second step",
+  "",
+  "### Loki — LogQL patterns",
+  "",
+  "```logql",
+  "# a comment, not a heading",
+  '{namespace="x"} |= `**not bold**`',
+  "```",
+  "",
+  "## Pod State Awareness",
+  "",
+  "| Pod Status | Meaning |",
+  "|---|---|",
+  "| `CrashLoopBackOff` | restarting, see _logs_ |",
+].join("\n");
+
+describe("<Markdown> never builds markup from the source", () => {
+  const HOSTILE = [`<img src=x onerror="alert(1)">`, "</section>", "&lt;b&gt;", "[x](javascript:alert(1))"];
+  it.each(HOSTILE)("%s, in a heading, an item, bold, code, a fence and a table cell", (h) => {
+    const c = dom([`# ${h}`, "", `- an ${h} item`, "", `**${h}** and \`${h}\``, "", "```", h, "```", "", "| A | B |", "|---|---|", `| ${h} | ok |`].join("\n"));
+    expect(c.querySelector("img, script, b, section")).toBeNull();
+    expect(c.querySelector("a")).toBeNull();
+    expect(c.querySelector("[onerror]")).toBeNull();
+    expect(c.querySelector("h3")).toHaveTextContent(h);
+    expect(c.querySelector("li")).toHaveTextContent(`an ${h} item`);
+    expect(c.querySelector("pre")).toHaveTextContent(h);
+    expect(c.querySelector("td")).toHaveTextContent(h);
+    expect(c.querySelector("strong")).toHaveTextContent(h);
+  });
+  it("has no link syntax: [x](url) stays the characters it is", () => {
+    const c = dom("see [the runbook](https://x.example/r) and <https://x.example>");
+    expect(c.querySelector("a")).toBeNull();
+    expect(c).toHaveTextContent("see [the runbook](https://x.example/r) and <https://x.example>");
+  });
+});
+
+describe("headings", () => {
+  const levels = (src: string) => [...dom(src).querySelectorAll("h1,h2,h3,h4,h5,h6")].map((h) => `${h.tagName.toLowerCase()}#${h.id}`);
+  it("continue the page's hierarchy: the shallowest heading is h3 whatever its source depth", () => {
+    expect(levels("# One")).toEqual(["h3#md-one"]);
+    expect(levels("# One\n## Two")).toEqual(["h3#md-one", "h4#md-two"]);
+    expect(levels("# One\n### Three")).toEqual(["h3#md-one", "h5#md-three"]);
+    expect(levels("## Two\n### Sub")).toEqual(["h3#md-two", "h4#md-sub"]);
+    expect(levels("```\n# comment\n```\n## Two")).toEqual(["h3#md-two"]);
+  });
+  it("numbers a repeated heading, and outlineOf gives the ids the text gets, skipping fenced comments", () => {
+    const src = "## Loki `logs`\n\n```\n# not a heading\n```\n\n## Loki logs\n### Deep";
+    const outline = outlineOf(src);
+    expect(outline.map((h) => [h.level, h.id])).toEqual([[2, "md-loki-logs"], [2, "md-loki-logs-2"], [3, "md-deep"]]);
+    expect(outline[0]!.text).toBe("Loki logs");
+    const c = dom(src);
+    for (const h of outline) expect(c.querySelector(`#${h.id}`)).toBeInTheDocument();
+    expect(c.querySelector("#md-not-a-heading")).toBeNull();
+  });
+});
+
+describe("code", () => {
+  it("shows a fence verbatim, with no inline markup", () => {
+    const pre = dom(["```logql", '{namespace="x"} |= `**not bold**`', "```"].join("\n")).querySelector("pre.md-code")!;
+    expect(pre.querySelector("code")).toHaveAttribute("translate", "no");
+    expect(pre.querySelector("strong")).toBeNull();
+    expect(pre).toHaveTextContent('{namespace="x"} |= `**not bold**`');
+  });
+  it("ends an unclosed fence at the end of the text instead of eating the page", () => {
+    const c = dom("```\nstranded\n");
+    expect(c.querySelector("pre")).toHaveTextContent("stranded");
+  });
+  it("lets inline code win over bold, and leaves an unmatched backtick literal", () => {
+    expect(dom("`a ** b`").querySelector("code")).toHaveTextContent("a ** b");
+    expect(dom("**b**").querySelector("strong")).toHaveTextContent("b");
+    const c = dom("a ` b");
+    expect(c.querySelector("code")).toBeNull();
+    expect(c).toHaveTextContent("a ` b");
+  });
+  it("never swallows a section heading into a code block", () => {
+    const c = dom(PROMPT);
+    for (const pre of c.querySelectorAll("pre.md-code")) expect(pre.textContent).not.toMatch(/^#{2,6} \S/m);
+  });
+});
+
+describe("a line the TS loop never got past", () => {
+  // "```js x" ends a paragraph yet opens no fence: TS looped on it forever.
+  it("is a paragraph, and the rest of the document still renders", () => {
+    const c = dom("before\n```js x\nafter\n\n## Next");
+    expect(c.querySelector("p")).toHaveTextContent("before");
+    expect(c).toHaveTextContent("```js x");
+    expect(c).toHaveTextContent("after");
+    expect(c.querySelector("h3")).toHaveTextContent("Next");
+  });
+});
+
+describe("emphasis", () => {
+  it("reads _x_ and *x* as <em>, including the postmortem draft's own italic lines", () => {
+    expect(dom("_Resolved. Draft generated by the agent at 2026-10-14T10:25:00.000Z; review before sharing._").innerHTML)
+      .toBe("<p><em>Resolved. Draft generated by the agent at 2026-10-14T10:25:00.000Z; review before sharing.</em></p>");
+    expect(dom("_Not drafted — the model returned no text for this section._").querySelector("em")).not.toBeNull();
+    const li = dom("- Add a bound check on TIMEOUT_MS in the chart's values schema. _(draft — needs an owner)_").querySelector("li")!;
+    expect(li.querySelector("em")).toHaveTextContent("(draft — needs an owner)");
+    expect(li.textContent).toContain("TIMEOUT_MS in the chart's");
+    expect(dom("a *word* in prose").querySelector("em")).toHaveTextContent("word");
+  });
+  it("does not fire inside a word: TIMEOUT_MS and snake_case stay literal", () => {
+    for (const t of ["TIMEOUT_MS was lowered", "a snake_case identifier", "field_selector and tail_lines are params"]) {
+      const c = dom(t);
+      expect(c.querySelector("em")).toBeNull();
+      expect(c).toHaveTextContent(t);
+    }
+  });
+  it("never reaches inside a code span", () => {
+    expect(dom("`k8s_describe_pod` is the tool").querySelector("code")!.innerHTML).toBe("k8s_describe_pod");
+    expect(dom("run `field_selector=a_b_c` here").querySelector("code")).toHaveTextContent("field_selector=a_b_c");
+    expect(dom("`_not_italic_`").querySelector("em")).toBeNull();
+  });
+  it("keeps **bold** working next to italics, with no stray asterisk", () => {
+    const c = dom("**bold** and _italic_ together");
+    expect(c.innerHTML).toBe("<p><strong>bold</strong> and <em>italic</em> together</p>");
+  });
+});
+
+describe("lists", () => {
+  it("nest one level, the nested list inside its item", () => {
+    const c = dom(["- one", "   - nested", "- two"].join("\n"));
+    const outer = c.querySelector("ul")!;
+    expect(outer.querySelectorAll(":scope > li")).toHaveLength(2);
+    expect(within(outer.querySelector("li")!).getByRole("list")).toHaveTextContent("nested");
+    expect(c.querySelectorAll("ul")).toHaveLength(2);
+  });
+  it("keeps a numbered list apart from a bullet list", () => {
+    const c = dom(["- bullet", "1. numbered"].join("\n"));
+    expect([...c.children].map((e) => e.tagName.toLowerCase())).toEqual(["ul", "ol"]);
+  });
+  it("flattens deeper indents into the second level instead of opening lists nothing closes", () => {
+    const c = dom(["- a", "  - b", "      - c"].join("\n"));
+    expect(c.querySelectorAll("ul")).toHaveLength(2);
+    expect(c.querySelectorAll("li")).toHaveLength(3);
+  });
+});
+
+describe("pipe tables", () => {
+  it("renders a real table with the phone form, each cell captioned by its header", () => {
+    const c = dom(["## Timeline", "", "| Time (UTC) | Event |", "|---|---|", "| 2026-10-14 10:00 | alert fired |", "| 2026-10-14 10:05 | `<script>` ran |"].join("\n"));
+    const t = within(c).getByRole("table");
+    expect(t).toHaveAttribute("data-stack");
+    expect(within(t).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Time (UTC)", "Event"]);
+    const cells = within(t).getAllByRole("cell");
+    expect(cells.map((x) => x.getAttribute("data-label"))).toEqual(["Time (UTC)", "Event", "Time (UTC)", "Event"]);
+    expect(cells[3]!.querySelector("code")).toHaveTextContent("<script>");
+    expect(c.querySelector("script")).toBeNull();
+  });
+  it("turns an escaped pipe into a literal pipe, not a new column", () => {
+    const c = dom(["| A | B |", "|---|---|", "| one \\| two | three |"].join("\n"));
+    expect(within(c).getAllByRole("cell").map((x) => x.textContent)).toEqual(["one | two", "three"]);
+  });
+  it("keeps a bare pipe in prose a paragraph", () => {
+    const c = dom("a | b is not a table");
+    expect(c.querySelector("table")).toBeNull();
+    expect(c.querySelector("p")).toHaveTextContent("a | b is not a table");
+  });
+});
+
+describe("a prompt-shaped document", () => {
+  it("renders its constructs and nothing swallowed", () => {
+    const c = dom(PROMPT);
+    expect(c).toHaveClass("md");
+    expect([...c.querySelectorAll("h3,h4")].map((h) => h.textContent)).toEqual(["Core rules", "Loki — LogQL patterns", "Pod State Awareness"]);
+    expect(c.querySelector("pre")).toHaveTextContent("# a comment, not a heading");
+    expect(within(c).getByRole("columnheader", { name: "Pod Status" })).toBeInTheDocument();
+    expect(within(c).getByRole("table").querySelector("em")).toHaveTextContent("logs");
+    for (const code of c.querySelectorAll("code")) expect(code.querySelector("em, strong")).toBeNull();
+    expect(c.querySelector("ol")!.querySelectorAll("li")).toHaveLength(2);
+  });
+  it("renders the postmortem draft, its blockquote marker kept as the character it is", () => {
+    const c = dom(postmortem.markdown);
+    expect(c.querySelector("h3")).toHaveTextContent("Postmortem: KubernetesContainerOomKiller in shop");
+    expect(c).toHaveTextContent("> Draft for review.");
+    expect(c.querySelectorAll("h3, h4").length).toBeGreaterThanOrEqual(5);
+    expect(c.querySelector("pre")).toHaveTextContent("max_over_time(");
+  });
+});

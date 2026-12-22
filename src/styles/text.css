@@ -1,0 +1,179 @@
+/* What a model or the agent's digest code wrote, as the Monitor pages read it: the RCA, the
+   postmortem's markdown, the daily digest. Ported from the TS dashboard; class names are TS's. */
+
+/* ---------- the RCA ---------- */
+/* The headings outrank the prose by one step of the scale and nothing else on the page is that
+   size. Space is asymmetric on purpose: a heading belongs to what follows it. No width of its own:
+   the RCA takes the column the page gives it, the same one the section rules take. */
+.rca-head {
+  font-size: var(--fs-lg); font-weight: 600; letter-spacing: -.02em; line-height: 1.25;
+  margin: 0 0 var(--sp-3); text-wrap: balance;
+}
+/* The rule between two sections stands in for Slack's blank line. --sp-8, not a --sp-7: the scale
+   has no 7, and a var() typo reads exactly like one that works. */
+.rca-sec + .rca-sec { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--border); }
+/* A section that opens with a sentence and then tabulates: nothing else separates the two. */
+.rca-sec > .prose + .table-wrap { margin-top: var(--sp-5); }
+/* A GRID, not a wrapping flex row: as flex peers the fields sized themselves from their content
+   and their labels landed nowhere near each other. A field LIST: labels in one column, values in
+   the other. */
+.rca-fields {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0 0 var(--sp-5);
+}
+/* display:contents lets each dt and dd be a grid item of the strip, so the columns align. */
+.rca-fields > div { display: contents; }
+.rca-fields dt {
+  font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 500;
+  color: var(--text-dim); white-space: nowrap;
+  line-height: 1.6; /* the label's box is shorter than a value at --fs-base; this keeps its baseline */
+}
+/* Not --fs-sm: the sentence beside Confidence is the one piece of reasoning the table lacks. */
+.rca-fields dd { margin: 0; font-size: var(--fs-base); max-width: 68ch; min-width: 0; }
+/* The verdicts trail the analysis: the evidence above them is what earns them. */
+.rca-fields.verdicts { margin: var(--sp-6) 0 0; padding-top: var(--sp-5); border-top: 1px solid var(--border); }
+/* Bulleted sections the template does not name keep the browser's disc: the source's own • is
+   stripped when the item is split off its line. A third of a line between items, so a wrapped
+   item is told apart from the next one. */
+.rca-list {
+  font-family: var(--font-ui); font-size: var(--fs-md); line-height: 1.7;
+  margin: 0; padding-left: var(--sp-5);
+}
+.rca-list li { margin-top: var(--sp-3); overflow-wrap: break-word; }
+.rca-list li::marker { color: var(--text-dim); }
+.rca-list li:first-child { margin-top: 0; }
+/* Log excerpts and stack traces: wrapping would destroy the thing read, so above the narrow step
+   they scroll. The scrollbar declarations style a bar where one is drawn; they do not decide. */
+.rca-code {
+  font-family: var(--font-data); font-size: var(--fs-sm); line-height: 1.5;
+  background: var(--surface-2); border-radius: var(--r-sm);
+  padding: var(--sp-3) var(--sp-4); margin: 0; overflow-x: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+}
+.rca-code code { font-size: inherit; }
+/* A Runbook writes one command per fence: joined, the run reads as one terminal session. */
+.rca-code:has(+ .rca-code) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.rca-code + .rca-code { margin-top: 0; padding-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+/* One line of the excerpt, one block; a blank line in a stack trace needs a floor of its height. */
+.rca-code span { display: block; min-height: 1lh; }
+/* On the step where a table stops being a table, a log line stops being scrollable: at 390px the
+   box is 35 characters and a kubelet line is 200. A wrapped line loses where the next begins;
+   the hanging indent keeps that honest. */
+@container page (max-width: 46rem) {
+  .rca-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .rca-code span { padding-left: 2ch; text-indent: -2ch; }
+}
+/* A floor under the leading column, content-box so the cell's padding does not come out of it:
+   Recommended Actions puts one word ("Immediate") there and it printed as "Immedia/te". */
+.rca td.primary { min-width: 12ch; box-sizing: content-box; }
+/* What a cell holds is a metric selector, an image digest, a pod name: one token of 90 characters.
+   `anywhere` (not break-word) also lowers the column's minimum width, so the Source column is not
+   the half that scrolls off the frame. Scoped to .rca: the incident list breaks at CamelCase. */
+.rca td { overflow-wrap: anywhere; }
+/* A tool name is written _italic_ because mrkdwn has no other marker; in a table cell the second
+   face is for it, and weight keeps it apart from the argument beside it. */
+.rca td em { font-family: var(--font-data); font-style: normal; font-weight: 600; font-size: .92em; }
+
+/* One column on a phone: a max-content label column plus a value is two columns of nothing much
+   at 390px, and the sentence beside Confidence needs the whole width. */
+@media (max-width: 46rem) {
+  .rca-sec + .rca-sec { margin-top: var(--sp-6); padding-top: var(--sp-5); }
+  .rca-fields { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
+  .rca-fields dt { margin-top: var(--sp-3); }
+  .rca-fields > div:first-child dt { margin-top: 0; }
+}
+
+/* ---------- prose (the RCA's paragraphs) ---------- */
+.prose { margin: 0; }
+/* The UI face, one step up and an open leading: a paragraph is prose by size and leading. No
+   measure: a 68ch cap leaves the section rule running over nothing. pre-wrap keeps the model's
+   own newlines inside a paragraph; the blank line between paragraphs became a margin. */
+.prose-text {
+  font-family: var(--font-ui); font-size: var(--fs-md); line-height: 1.7;
+  margin: 0; white-space: pre-wrap; overflow-wrap: break-word; text-wrap: pretty;
+}
+.prose > * + * { margin-top: var(--sp-4); }
+
+/* ---------- rendered markdown (the postmortem) ---------- */
+/* No font size: it inherits the page's, so it cannot drift. Only the leading is stated, which a
+   long document earns. */
+.md { line-height: 1.7; color: var(--text); }
+.md > * + * { margin-top: var(--sp-4); }
+.md h3, .md h4, .md h5 { line-height: 1.35; margin-top: var(--sp-6); }
+/* A heading may match its body's size and rank by weight and space; it may never be smaller. */
+.md h3 { font-size: var(--fs-lg); font-weight: 650; }
+.md h4 { font-size: var(--fs-md); font-weight: 650; letter-spacing: -.005em; }
+.md h5 { font-size: var(--fs-sm); color: var(--text-dim); }
+.md > :first-child { margin-top: 0; }
+.md ul, .md ol { margin: 0; padding-left: 1.35em; display: flex; flex-direction: column; gap: var(--sp-2); }
+.md ul ul, .md ol ol, .md ul ol, .md ol ul { margin-top: var(--sp-2); }
+.md li { overflow-wrap: anywhere; }
+/* Inline code is data, marked as a run rather than a box: fifty boxes is confetti. */
+.md code {
+  font-family: var(--font-data); font-size: .9em;
+  background: var(--surface-2); border-radius: 4px; padding: .1em .32em;
+  overflow-wrap: anywhere;
+}
+/* A fenced block is a query someone retypes, so it scrolls rather than wraps. */
+.md pre.md-code {
+  font-family: var(--font-data); font-size: var(--fs-sm); line-height: 1.55;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r);
+  padding: var(--sp-4); margin: 0; overflow-x: auto;
+}
+.md pre.md-code code { background: none; padding: 0; font-size: inherit; }
+.md strong { font-weight: 650; }
+/* The postmortem Timeline's time column holds one fixed-width timestamp. */
+.pm-doc .md .table-wrap td:first-child, .pm-doc .md .table-wrap th:first-child { white-space: nowrap; width: 1%; }
+
+/* ---------- the daily digests ---------- */
+/* Each day is a <details> card whose summary carries the date and the digest's one-line verdict,
+   so a folded day still says how it went; only the newest opens. */
+main > details.digest-day + details.digest-day { margin-top: var(--sp-3); }
+details.digest-day > summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: var(--sp-4); row-gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-5); cursor: pointer; list-style: none;
+  font-weight: inherit; /* the summary is a card head: the title takes its own weight */
+}
+details.digest-day > summary::-webkit-details-marker { display: none; }
+details.digest-day > summary > * { grid-column: 1; min-width: 0; margin-left: 0; }
+/* The disclosure mark, drawn from two borders so it takes the scheme's dim ink. */
+details.digest-day > summary::after {
+  content: ""; grid-column: 2; grid-row: 1 / span 2; width: .5rem; height: .5rem; margin: 0 .25rem;
+  border-right: 2px solid var(--text-dim); border-bottom: 2px solid var(--text-dim); transform: rotate(45deg);
+}
+details.digest-day[open] > summary::after { transform: rotate(-135deg); }
+details.digest-day > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r); }
+.digest-gist { display: block; font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
+.digest { border-top: 1px solid var(--border); padding: var(--sp-5); }
+.digest-sec + .digest-sec, .digest > * + .digest-sec { margin-top: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--border); }
+/* The heading is the display face one step above its rows: never smaller than its body. */
+.digest-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-3); row-gap: var(--sp-1);
+  margin: 0 0 var(--sp-3); font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600;
+  letter-spacing: -.01em; line-height: 1.3; color: var(--text);
+}
+.digest-note { font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 400; letter-spacing: 0; color: var(--text-dim); }
+.digest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.digest-list > li { position: relative; padding-left: var(--sp-5); min-width: 0; overflow-wrap: anywhere; }
+/* A plain row's marker is structure, not signal. A ⚠️ row wears the warning spine the incident
+   rows wear instead, and keeps its emoji: never colour alone. */
+.digest-list > li::before {
+  content: ""; position: absolute; left: var(--sp-1); top: .7em;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--mark-line);
+}
+.digest-list > li[data-tone] { box-shadow: inset var(--spine-w) 0 0 var(--spine); }
+.digest-list > li[data-tone]::before { content: none; }
+.digest-line, .digest-text { margin: 0; line-height: 1.6; }
+.digest-text + .digest-text, .digest-text + .digest-list, .digest-list + .digest-text { margin-top: var(--sp-3); }
+/* A ↳ line hangs under its row: a wrapped line starts under the words, not under the arrow. */
+.digest-sub {
+  margin: var(--sp-1) 0 0; padding-left: 1.25em; text-indent: -1.25em;
+  font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim);
+}
+.digest code, .digest-gist code {
+  font-family: var(--font-data); font-size: .88em; color: var(--text);
+  background: var(--surface-2); border-radius: 4px; padding: .08em .32em;
+}
+.digest-sep { color: var(--text-dim); }
