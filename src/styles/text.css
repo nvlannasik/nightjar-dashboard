@@ -9,6 +9,8 @@
   font-size: var(--fs-lg); font-weight: 600; letter-spacing: -.02em; line-height: 1.25;
   margin: 0 0 var(--sp-3); text-wrap: balance;
 }
+/* The page wraps the RCA in a card: its title sits one step above the first section.*/
+.rca-card > .card-head { margin-bottom: var(--sp-5); }
 /* The rule between two sections stands in for Slack's blank line. --sp-8, not a --sp-7: the scale
    has no 7, and a var() typo reads exactly like one that works. */
 .rca-sec + .rca-sec { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--border); }
@@ -57,9 +59,9 @@
 .rca-code + .rca-code { margin-top: 0; padding-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 /* One line of the excerpt, one block; a blank line in a stack trace needs a floor of its height. */
 .rca-code span { display: block; min-height: 1lh; }
-/* On the step where a table stops being a table, a log line stops being scrollable: at 390px the
-   box is 35 characters and a kubelet line is 200. A wrapped line loses where the next begins;
-   the hanging indent keeps that honest. */
+/* Below 46rem a log line has no chance of fitting: at 390px the box is 35 characters and a kubelet
+   line is 200. (Tables stack earlier here, at 56rem; the excerpt keeps scrolling until this step.)
+   A wrapped line loses where the next begins; the hanging indent keeps that honest. */
 @container page (max-width: 46rem) {
   .rca-code { white-space: pre-wrap; overflow-wrap: anywhere; }
   .rca-code span { padding-left: 2ch; text-indent: -2ch; }

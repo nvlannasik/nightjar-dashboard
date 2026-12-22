@@ -99,13 +99,23 @@ describe("code", () => {
 });
 
 describe("a line the TS loop never got past", () => {
-  // "```js x" ends a paragraph yet opens no fence: TS looped on it forever.
+  // "```a``` x" ends a paragraph yet opens no fence (an info string has no backticks): TS looped on it forever.
   it("is a paragraph, and the rest of the document still renders", () => {
-    const c = dom("before\n```js x\nafter\n\n## Next");
+    const c = dom("before\n```a``` x\nafter\n\n## Next");
     expect(c.querySelector("p")).toHaveTextContent("before");
-    expect(c).toHaveTextContent("```js x");
+    expect(c).toHaveTextContent("after");
     expect(c).toHaveTextContent("after");
     expect(c.querySelector("h3")).toHaveTextContent("Next");
+  });
+});
+
+describe("fences with an info string", () => {
+  it.each(["c++", "yaml title", "js {1,3}", "logql"])("%s opens a fence and the closing line closes it", (info) => {
+    const c = dom(["```" + info, "# not a heading", "key: v", "```", "", "after"].join("\n"));
+    expect(c.querySelector("pre")).toHaveTextContent("# not a heading");
+    expect(c.querySelector("h3")).toBeNull();
+    expect(c.querySelector("p")).toHaveTextContent("after");
+    expect(outlineOf("```" + info + "\n# x\n```")).toEqual([]);
   });
 });
 
@@ -145,6 +155,23 @@ describe("lists", () => {
     expect(within(outer.querySelector("li")!).getByRole("list")).toHaveTextContent("nested");
     expect(c.querySelectorAll("ul")).toHaveLength(2);
   });
+  it("renders every nested item when the marker changes, in both orders", () => {
+    for (const src of [
+      "- fix the chart\n  1. add the check\n  2. test it\n  - owner: TBD",
+      "- fix the chart\n  - owner: TBD\n  1. add the check\n  2. test it",
+    ]) {
+      const c = dom(src);
+      expect(c.querySelectorAll("li")).toHaveLength(4);
+      const subs = [...c.querySelectorAll("li > ul, li > ol")].map((l) => l.tagName.toLowerCase() + ":" + l.querySelectorAll(":scope > li").length);
+      expect(subs.sort()).toEqual(["ol:2", "ul:1"]);
+      for (const t of ["add the check", "test it", "owner: TBD"]) expect(c).toHaveTextContent(t);
+    }
+  });
+  it("gives a list indented from its first item no empty outer item", () => {
+    const c = dom("  - a\n  - b\n- c");
+    expect([...c.querySelectorAll("li")].every((l) => l.textContent !== "")).toBe(true);
+    expect(c.querySelectorAll(":scope > ul > li")).toHaveLength(2);
+  });
   it("keeps a numbered list apart from a bullet list", () => {
     const c = dom(["- bullet", "1. numbered"].join("\n"));
     expect([...c.children].map((e) => e.tagName.toLowerCase())).toEqual(["ul", "ol"]);
@@ -166,6 +193,10 @@ describe("pipe tables", () => {
     expect(cells.map((x) => x.getAttribute("data-label"))).toEqual(["Time (UTC)", "Event", "Time (UTC)", "Event"]);
     expect(cells[3]!.querySelector("code")).toHaveTextContent("<script>");
     expect(c.querySelector("script")).toBeNull();
+  });
+  it("captions a cell with its header's text, not its markup", () => {
+    const c = dom(["| `Pod` | **Why** |", "|---|---|", "| a | b |"].join("\n"));
+    expect(within(c).getAllByRole("cell").map((x) => x.getAttribute("data-label"))).toEqual(["Pod", "Why"]);
   });
   it("turns an escaped pipe into a literal pipe, not a new column", () => {
     const c = dom(["| A | B |", "|---|---|", "| one \\| two | three |"].join("\n"));
@@ -195,5 +226,19 @@ describe("a prompt-shaped document", () => {
     expect(c).toHaveTextContent("> Draft for review.");
     expect(c.querySelectorAll("h3, h4").length).toBeGreaterThanOrEqual(5);
     expect(c.querySelector("pre")).toHaveTextContent("max_over_time(");
+  });
+});
+
+describe("hostile lines at 200 KB", () => {
+  const N = 200_000;
+  const lines: Record<string, string> = {
+    "a run of asterisks": "*".repeat(N),
+    "a bullet with a run of spaces": "- a" + " ".repeat(N) + "b",
+    " _a repeated": " _a".repeat(N / 3),
+  };
+  it.each(Object.entries(lines))("%s renders under 200 ms", (_n, text) => {
+    const t = performance.now();
+    render(<Markdown source={text} />);
+    expect(performance.now() - t).toBeLessThan(200);
   });
 });

@@ -25,17 +25,20 @@ const inline = (text: string): ReactNode =>
     i % 2 === 1 ? <code key={i} translate="no">{part.slice(1, -1)}</code> : <Fragment key={i}>{weave(part, RULES)}</Fragment>,
   );
 
-type Item = { text: string; sub: List | null };
+type Item = { text: string; subs: List[] };
 type List = { tag: "ul" | "ol"; items: Item[] };
 
 function ListView({ list }: { list: List }) {
   const Tag = list.tag;
   return (
     <Tag>
-      {list.items.map((it, i) => <li key={i}>{inline(it.text)}{it.sub && <ListView list={it.sub} />}</li>)}
+      {list.items.map((it, i) => <li key={i}>{inline(it.text)}{it.subs.map((l, k) => <ListView key={k} list={l} />)}</li>)}
     </Tag>
   );
 }
+
+// The info string after an opening fence is anything without a backtick (`c++`, `yaml title`).
+const FENCE_OPEN = /^```[^`]*$/;
 
 /** One `- ` / `1. ` item, or null. `indent` is how deep, counted in leading spaces. */
 function listItem(line: string): { ordered: boolean; indent: number; text: string } | null {
@@ -83,7 +86,7 @@ export function outlineOf(src: string): Array<{ level: number; text: string; id:
   let fenced = false;
   for (const line of src.split("\n")) {
     if (fenced) { if (/^```\s*$/.test(line)) fenced = false; continue; }
-    if (/^```(\w*)\s*$/.test(line)) { fenced = true; continue; }
+    if (FENCE_OPEN.test(line)) { fenced = true; continue; }
     const h = /^(#{1,6})\s+(.*)$/.exec(line);
     if (h) out.push({ level: h[1]!.length, text: h[2]!.replace(/[`*]/g, ""), id: slug(h[2]!) });
   }
@@ -111,7 +114,7 @@ export function Markdown({ source }: { source: string }) {
     const line = lines[i]!;
 
     // Verbatim, with NO inline markup: these hold LogQL and PromQL an operator retypes.
-    if (/^```(\w*)\s*$/.test(line)) {
+    if (FENCE_OPEN.test(line)) {
       closeList();
       const body: string[] = [];
       i++;
@@ -133,7 +136,9 @@ export function Markdown({ source }: { source: string }) {
 
     if (line.includes("|") && i + 1 < lines.length && isTableSeparatorRow(lines[i + 1]!)) {
       closeList();
-      const cell = (c: string): ReactNode => inline(c.replace(/\\\|/g, "|"));
+      const raw = (c: string): string => c.replace(/\\\|/g, "|");
+      const cell = (c: string): ReactNode => inline(raw(c));
+      const caption = (c: string | undefined): string | undefined => c && raw(c).replace(/[`*]/g, "");
       const head = splitTableRow(line);
       i += 2;
       const rows: string[][] = [];
@@ -143,7 +148,7 @@ export function Markdown({ source }: { source: string }) {
           <TableHeader><TableRow>{head.map((c, k) => <TableHead key={k}>{cell(c)}</TableHead>)}</TableRow></TableHeader>
           <TableBody>
             {rows.map((r, k) => (
-              <TableRow key={k}>{r.map((c, j) => <TableCell key={j} label={head[j]}>{cell(c)}</TableCell>)}</TableRow>
+              <TableRow key={k}>{r.map((c, j) => <TableCell key={j} label={caption(head[j])}>{cell(c)}</TableCell>)}</TableRow>
             ))}
           </TableBody>
         </Table>,
@@ -155,15 +160,16 @@ export function Markdown({ source }: { source: string }) {
     if (item) {
       // One nesting level is all the prompts use; deeper indents flatten into it.
       const tag = item.ordered ? "ol" : "ul";
-      if (item.indent === 0) {
+      // A list indented from its first item is still that item's list: nothing to nest under.
+      if (item.indent === 0 || !list) {
         if (list && list.tag !== tag) closeList();
         list ??= { tag, items: [] };
-        list.items.push({ text: item.text, sub: null });
+        list.items.push({ text: item.text, subs: [] });
       } else {
-        list ??= { tag, items: [{ text: "", sub: null }] };
         const parent = list.items[list.items.length - 1]!;
-        if (parent.sub?.tag !== tag) parent.sub = { tag, items: [] };
-        parent.sub.items.push({ text: item.text, sub: null });
+        let sub = parent.subs[parent.subs.length - 1];
+        if (sub?.tag !== tag) parent.subs.push((sub = { tag, items: [] }));
+        sub.items.push({ text: item.text, subs: [] });
       }
       i++;
       continue;

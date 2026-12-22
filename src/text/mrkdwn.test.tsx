@@ -41,22 +41,22 @@ describe("inlineMrkdwn", () => {
 describe("incidentSummary", () => {
   it("takes a causal chain's first step, label and citation dropped", () => {
     const chain =
-      "1. *Symptom:* CrashLoopBackOff on container `api` in `shop/orders-api-c5ccb5f74-w46rd` — evidenced by 5 restarts " +
-      "and Terminated: Error (exit 1) in the pod description — _Kubernetes_ `shop/orders-api-c5ccb5f74-w46rd` / `api` container\n" +
-      "2. *Because:* The application startup failed due to a missing DB_HOST configuration — _Kubernetes logs_ for container `api`\n" +
-      "⛔ *Not visible from here:* The actual DB host value";
+      "1. *Symptom:* CrashLoopBackOff on container `web` in `demo/cart-7d9f8c6b5-abcde` — evidenced by 4 restarts " +
+      "and Terminated: Error (exit 2) in the pod description — _Kubernetes_ `demo/cart-7d9f8c6b5-abcde` / `web` container\n" +
+      "2. *Because:* The startup failed due to a missing CACHE_URL setting — _Kubernetes logs_ for container `web`\n" +
+      "⛔ *Not visible from here:* The actual cache address";
     const el = dom(incidentSummary(chain));
     expect(el.textContent).toBe(
-      "CrashLoopBackOff on container api in shop/orders-api-c5ccb5f74-w46rd — evidenced by 5 restarts and Terminated: Error (exit 1) in the pod description",
+      "CrashLoopBackOff on container web in demo/cart-7d9f8c6b5-abcde — evidenced by 4 restarts and Terminated: Error (exit 2) in the pod description",
     );
     expect(el.querySelectorAll("code")).toHaveLength(2);
   });
   it("reads the unbolded form and a chain flattened onto one line the same way", () => {
     const el = dom(incidentSummary(
-      "1. Symptom: CrashLoop due to OOMKilled in pod `shop/backend-6bf8dbdf65-fjb6r` (container `api-server`) — _k8s_describe_pod_ " +
-      "2. Because: The container memory limit is 128Mi — _prometheus_query_",
+      "1. Symptom: CrashLoop due to OOMKilled in pod `demo/worker-5c7d9b8f4-xyz12` (container `main`) — _k8s_describe_pod_ " +
+      "2. Because: The container memory limit is 64Mi — _prometheus_query_",
     ));
-    expect(el.textContent).toMatch(/^CrashLoop due to OOMKilled in pod shop\//);
+    expect(el.textContent).toMatch(/^CrashLoop due to OOMKilled in pod demo\//);
     expect(el.textContent).not.toMatch(/Because|Symptom|k8s_describe_pod|prometheus_query/);
   });
   it("keeps prose whole, and as text", () => {
@@ -82,4 +82,14 @@ describe("Linkified", () => {
     expect(el.querySelector("a")).toHaveAttribute("href", "https://x.test");
     expect(el.querySelector("b")).toBeNull();
   });
+});
+
+describe("hostile lines at 200 KB", () => {
+  const N = 200_000;
+  it.each([["a run of asterisks", "*".repeat(N)], [" _a repeated", " _a".repeat(N / 3)], ["a run of spaces", "1. a" + " ".repeat(N) + "— _b"]])(
+    "%s, through inlineMrkdwn and incidentSummary, under 200 ms", (_n, line) => {
+      const t = performance.now();
+      render(<div>{inlineMrkdwn(line)}{incidentSummary(line)}</div>);
+      expect(performance.now() - t).toBeLessThan(200);
+    });
 });

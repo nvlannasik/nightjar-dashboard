@@ -30,13 +30,17 @@ const FIELD = /^\*([^*\n]+?):\*\s*(.+)$/;
 // FIELD stays strict, but the model writes Severity in at least five shapes (`🔴 Severity: *Critical*`,
 // `🔴 Severity: Critical`, `*🟡 Severity: Medium*`, ...). Severity and Confidence are the only
 // two labels the template defines as fields, so they are matched by name.
-const VERDICT_FIELD = /^[*_`]*\s*[^\w\s]*\s*(Severity|Confidence)\s*:?\s*[*_`\s]*([^\n]*?)[*_`\s]*$/i;
-const FENCE = /^\s*```/;
+const VERDICT_FIELD = /^[*_`]*(?![*_`])\s*(?!\s)[^\w\s]*(?![^\w\s])\s*(Severity|Confidence)\s*:?\s*[*_`\s]*([^\n]*?)(?<![*_`\s])[*_`\s]*$/i;
+const FENCE = /^\s*```(.*)$/;
+// Three backticks, text, three backticks on one line: a code block of its own, not an opening.
+const ONE_LINE_FENCE = /^\s*```(.+?)```\s*$/;
+const LANGUAGE = /^\w*$/;
+const oneLineFence = (line: string): string | null => ONE_LINE_FENCE.exec(line)?.[1]!.trim() || null;
 // Group 1 is a bullet marker, group 2 an ordinal: which one matched decides whether the section
 // is a set of facts or a sequence of steps. `-` and `*` are not mrkdwn bullets but models use them.
 const MARK = /^\s*(?:([•‣▪·])[ \t]*|([-*+])[ \t]+|(\d+)[.)][ \t]+)/;
 // The separator between a claim and its source. Only the first one in a line splits.
-const SPLIT = /\s+[—–]\s+|\s+--?\s+/;
+const SPLIT = /(?<!\s)\s+[—–]\s+|(?<!\s)\s+--?\s+/;
 // `N. *Immediate:* …`: the label is the horizon, the rest is the action.
 const STEP_LABEL = /^\*([^*\n]+?):?\*\s*(.*)$/;
 
@@ -54,7 +58,7 @@ const COLUMNS: Record<string, [string, string]> = {
 const clean = (s: string): string => s.replace(/^[^\p{L}\p{N}]+/u, "").trim() || s.trim();
 const blank = (s: string): boolean => s.trim() === "";
 
-export function trimBlank(lines: string[]): string[] {
+function trimBlank(lines: string[]): string[] {
   let a = 0;
   let b = lines.length;
   while (a < b && blank(lines[a]!)) a++;
@@ -74,12 +78,22 @@ function toBlocks(lines: string[]): RcaBlock[] {
     buf = [];
   };
   for (const line of lines) {
-    if (FENCE.test(line)) {
-      flush();
-      code = !code;
+    const f = FENCE.exec(line);
+    if (!f) {
+      buf.push(line);
       continue;
     }
-    buf.push(line);
+    flush();
+    const one = code ? null : oneLineFence(line);
+    if (one) {
+      blocks.push({ code: true, text: one });
+      continue;
+    }
+    // Text on a fence line is kept: after a closing fence it is plain text again, and after an
+    // opening one it is the block's first line unless it is only a language word.
+    const rest = f[1]!.trim();
+    code = !code;
+    if (rest && (!code || !LANGUAGE.test(rest))) buf.push(rest);
   }
   flush();
   return blocks;
@@ -120,7 +134,7 @@ function classify(key: string, lines: string[]): RcaBody {
     const m = STEP_LABEL.exec(it);
     return m ? { left: clean(m[1]!), right: m[2]!.trim() } : splitOnce(it);
   });
-  const columns = COLUMNS[key] ?? (ordered ? (["Step", "Action"] as [string, string]) : null);
+  const columns = (Object.hasOwn(COLUMNS, key) ? COLUMNS[key] : undefined) ?? (ordered ? (["Step", "Action"] as [string, string]) : null);
   const leadText = trimBlank(lead).join("\n");
   // A column empty on EVERY row means the split found nothing real: a list beats a dead column.
   const live = (side: (r: RcaRow) => string): boolean => rows.some((r) => side(r) !== "");
@@ -140,7 +154,7 @@ export function parseRca(raw: string): Rca | null {
 
   for (const line of text.split("\n")) {
     if (FENCE.test(line)) {
-      fenced = !fenced;
+      if (fenced || !oneLineFence(line)) fenced = !fenced;
       bufs[bufs.length - 1]!.lines.push(line);
       continue;
     }
@@ -172,7 +186,10 @@ export function parseRca(raw: string): Rca | null {
 
   const sections = bufs
     .map((b) => ({ title: b.title, body: classify(b.title.toLowerCase(), b.lines) }))
-    .filter((s) => !(s.body.kind === "prose" && s.body.blocks.length === 0));
-  if (sections.filter((s) => s.title).length < 2) return null;
+    // An untitled empty preamble is noise; a titled section with nothing under it keeps its title.
+    .filter((s) => s.title || !(s.body.kind === "prose" && s.body.blocks.length === 0));
+  // The threshold counts sections that have a body, as it always did.
+  const withBody = (s: RcaSection) => s.title && !(s.body.kind === "prose" && s.body.blocks.length === 0);
+  if (sections.filter(withBody).length < 2) return null;
   return { fields, sections };
 }

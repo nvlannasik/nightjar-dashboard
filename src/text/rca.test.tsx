@@ -1,6 +1,6 @@
 import { render, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Rca } from "./Rca";
+import { Rca } from "./RcaView";
 import { parseRca } from "./rca";
 
 // The shape the agent's system prompt asks the model for, down to the emoji and the em dashes.
@@ -63,6 +63,14 @@ describe("parseRca", () => {
     if (ev.kind !== "list") throw new Error("not a list");
     expect(ev.items).toEqual(["the pod is not ready", "the endpoint has no addresses"]);
   });
+  it.each(["Constructor", "toString", "__proto__", "hasOwnProperty"])("a section titled %s is a plain section, and its bullets still split", (title) => {
+    const text = ["*Root Cause*", "x", "", `*${title}*`, "• a — b", "• c — d"].join("\n");
+    // sections[1]: clean() strips a leading underscore, so "__proto__" is titled "proto__"
+    const body = parseRca(text)!.sections[1]!.body;
+    expect(body.kind).toBe("list");
+    expect(() => dom(text)).not.toThrow();
+    expect(within(dom(text)).getAllByRole("heading")).toHaveLength(2);
+  });
   it("keeps a wrapped bullet's continuation", () => {
     const rca = parseRca([
       "*Root Cause*", "It broke.", "", "*Evidence*",
@@ -80,6 +88,27 @@ describe("parseRca", () => {
     if (ev.kind !== "prose") throw new Error("a stack trace was tabulated");
     expect(ev.blocks).toHaveLength(1);
     expect(ev.blocks[0]!.code).toBe(true);
+  });
+  it("keeps a titled section with an empty body, and counts the threshold as before", () => {
+    const rca = parseRca(["*Root Cause*", "x", "", "*Evidence*", "• a — b", "", "*Impact*", "", "*Confidence*"].join("\n"))!;
+    expect(rca.sections.map((s) => s.title)).toEqual(["Root Cause", "Evidence", "Impact", "Confidence"]);
+    expect(within(dom(["*Root Cause*", "x", "", "*Evidence*", "• a — b", "", "*Impact*"].join("\n"))).getByRole("heading", { name: "Impact" })).toBeInTheDocument();
+    // two headings of which one is empty is still not a template
+    expect(parseRca("*A*\n*B*\ntext")).toBeNull();
+  });
+  it("reads a fence opened and closed on one line as a code block of its own", () => {
+    const rca = parseRca(["*Root Cause*", "before", "```kubectl get pods```", "after", "", "*Evidence*", "• a — b"].join("\n"))!;
+    const body = sect(rca, "Root Cause");
+    if (body.kind !== "prose") throw new Error("not prose");
+    expect(body.blocks).toEqual([{ code: false, text: "before" }, { code: true, text: "kubectl get pods" }, { code: false, text: "after" }]);
+  });
+  it("keeps text after an opening fence that is not a language word as the block's first line", () => {
+    const body = sect(parseRca(["*Root Cause*", "```error: boom", "second", "```", "", "*Evidence*", "• a — b"].join("\n"))!, "Root Cause");
+    if (body.kind !== "prose") throw new Error("not prose");
+    expect(body.blocks).toEqual([{ code: true, text: "error: boom\nsecond" }]);
+    const lang = sect(parseRca(["*Root Cause*", "```json", "{}", "```", "", "*Evidence*", "• a — b"].join("\n"))!, "Root Cause");
+    if (lang.kind !== "prose") throw new Error("not prose");
+    expect(lang.blocks).toEqual([{ code: true, text: "{}" }]);
   });
   it("refuses text that does not look like the template", () => {
     expect(parseRca("The pods are restarting.\n*This is the important part.*\nNothing else.")).toBeNull();
@@ -201,7 +230,7 @@ describe("<Rca> on a template RCA", () => {
   });
   it("uses a fixed, small tag vocabulary", () => {
     const tags = new Set([...dom(TEMPLATE).querySelectorAll("*")].map((e) => e.tagName.toLowerCase()));
-    const allowed = new Set(["div", "section", "dl", "dt", "dd", "h3", "p", "ul", "li", "pre", "code", "strong", "em", "table", "thead", "tbody", "tr", "th", "td", "span", "a"]);
+    const allowed = new Set(["div", "section", "dl", "dt", "dd", "h3", "p", "ul", "li", "pre", "code", "strong", "em", "table", "thead", "tbody", "tr", "th", "td", "span"]);
     for (const t of tags) expect(allowed.has(t), `unexpected <${t}>`).toBe(true);
   });
 });
@@ -249,7 +278,7 @@ describe("<Rca> on text that is not the template", () => {
 // The RCA is model output built from log lines anyone's workload can print. Every position the
 // parser routes text through must show it as text and build nothing from it.
 const HOSTILE = [`<img src=x onerror="alert(1)">`, "</section>", "&lt;b&gt;", "[x](javascript:alert(1))"];
-const literal = (c: HTMLElement, h: string) => expect(c.textContent).toContain(h);
+const count = (c: HTMLElement, h: string) => c.textContent!.split(h).length - 1;
 const noMarkup = (c: HTMLElement) => {
   expect(c.querySelector("img, script, b")).toBeNull();
   expect(c.querySelector("a")).toBeNull();
@@ -266,7 +295,7 @@ describe("<Rca> never builds markup from the text", () => {
       "*Impact if Unresolved*", "```", h, "```",
     ].join("\n"));
     noMarkup(c);
-    literal(c, h);
+    expect(count(c, h)).toBe(9);
     expect(c.querySelectorAll("section.rca-sec")).toHaveLength(4);
     expect(c.querySelector("[onerror]")).toBeNull();
   });
@@ -287,5 +316,23 @@ describe("<Rca> never builds markup from the text", () => {
     expect(parseRca(raw)).not.toBeNull();
     expect(performance.now() - t).toBeLessThan(200);
     expect(() => dom(raw)).not.toThrow();
+  });
+});
+
+describe("hostile lines at 200 KB", () => {
+  const N = 200_000;
+  const lines: Record<string, string> = {
+    "a run of asterisks": "*".repeat(N),
+    "a bullet with a run of spaces": "• a" + " ".repeat(N) + "— b",
+    " _a repeated": " _a".repeat(N / 3),
+  };
+  it.each(Object.entries(lines))("%s, as a field, a bullet and prose, under 200 ms each", (_n, line) => {
+    const raw = `*Root Cause*\n${line}\n\n*Evidence*\n• ${line} — ${line.slice(0, 1000)}\n\n*Severity:* ${line}`;
+    const t0 = performance.now();
+    parseRca(raw);
+    expect(performance.now() - t0).toBeLessThan(200);
+    const t1 = performance.now();
+    render(<Rca text={raw} />);
+    expect(performance.now() - t1).toBeLessThan(200);
   });
 });

@@ -8,9 +8,9 @@ const TEXT = [
   "2 of 6 hosts need a look · nothing firing",
   "",
   "*🖥️ Hosts* _(lowest available in 24 h)_",
-  "• ⚠️ `worker1-raspi` — low 2033Mi of 3784Mi · disk 81%, full in ~13.1 d",
-  "    ↳ root disk full in ~13.1 days at -209Mi/day",
-  "• `master2-vm` — low 516Mi, last heard <!date^1795223038^{date_short_pretty} {time}|2026-11-20 21:29 UTC>",
+  "• ⚠️ `node-a` — low 1200Mi of 4000Mi · disk 77%, full in ~9.5 d",
+  "    ↳ root disk full in ~9.5 days at -150Mi/day",
+  "• `node-b` — low 480Mi, last heard <!date^1795000000^{date_short_pretty} {time}|2026-11-20 10:00 UTC>",
   "<script>alert(1)</script>",
 ].join("\n");
 
@@ -29,8 +29,8 @@ describe("parseDigest", () => {
     expect(hosts!.blocks[0]).toEqual({
       kind: "list",
       items: [
-        { text: "⚠️ `worker1-raspi` — low 2033Mi of 3784Mi · disk 81%, full in ~13.1 d", warning: true, subs: ["root disk full in ~13.1 days at -209Mi/day"] },
-        { text: "`master2-vm` — low 516Mi, last heard 2026-11-20 21:29 UTC", warning: false, subs: [] },
+        { text: "⚠️ `node-a` — low 1200Mi of 4000Mi · disk 77%, full in ~9.5 d", warning: true, subs: ["root disk full in ~9.5 days at -150Mi/day"] },
+        { text: "`node-b` — low 480Mi, last heard 2026-11-20 10:00 UTC", warning: false, subs: [] },
       ],
     });
     expect(hosts!.blocks[1]).toEqual({ kind: "text", text: "<script>alert(1)</script>" });
@@ -58,12 +58,12 @@ describe("<DigestBody>", () => {
     expect(sec.querySelector(".digest-note")).toHaveTextContent("lowest available in 24 h");
     const [warn, plain] = [...sec.querySelectorAll("ul.digest-list > li")];
     expect(warn).toHaveAttribute("data-tone", "warning");
-    expect(warn!.querySelector("p.digest-line")).toHaveTextContent("⚠️ worker1-raspi — low 2033Mi of 3784Mi · disk 81%, full in ~13.1 d");
+    expect(warn!.querySelector("p.digest-line")).toHaveTextContent("⚠️ node-a — low 1200Mi of 4000Mi · disk 77%, full in ~9.5 d");
     expect(warn!.querySelector("code")).toHaveAttribute("translate", "no");
     expect(warn!.querySelector(".digest-sep")).toHaveTextContent("·");
-    expect(warn!.querySelector("p.digest-sub")).toHaveTextContent("↳ root disk full in ~13.1 days at -209Mi/day");
+    expect(warn!.querySelector("p.digest-sub")).toHaveTextContent("↳ root disk full in ~9.5 days at -150Mi/day");
     expect(plain).not.toHaveAttribute("data-tone");
-    expect(plain).toHaveTextContent("master2-vm — low 516Mi, last heard 2026-11-20 21:29 UTC");
+    expect(plain).toHaveTextContent("node-b — low 480Mi, last heard 2026-11-20 10:00 UTC");
   });
   it("renders the fixture days: a warning on the day that needs a look, none on the others", () => {
     const [bad, ok] = digests.items.map((d) => body(d.text));
@@ -88,5 +88,20 @@ describe("<DigestBody> never builds markup from the text", () => {
     expect(c.querySelector("img, script, b, a, [onerror]")).toBeNull();
     expect(c.querySelectorAll("section.digest-sec")).toHaveLength(1);
     expect(c.textContent!.split(h).length - 1).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("hostile lines at 200 KB", () => {
+  const N = 200_000;
+  const lines: Record<string, string> = {
+    "a run of asterisks": "*".repeat(N),
+    "a bullet with a run of spaces": "•" + " ".repeat(N) + "b",
+    " _a repeated": " _a".repeat(N / 3),
+  };
+  it.each(Object.entries(lines))("%s parses and renders under 200 ms", (_n, line) => {
+    const text = `*Hosts*\n• ${line}\n${line}\n↳ ${line}`;
+    const t = performance.now();
+    render(<DigestBody digest={parseDigest(text)} />);
+    expect(performance.now() - t).toBeLessThan(200);
   });
 });

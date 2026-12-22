@@ -23,6 +23,7 @@ const CodeBlock = ({ text }: { text: string }) => (
 
 function Body({ body }: { body: RcaBody }) {
   if (body.kind === "prose") {
+    if (body.blocks.length === 0) return null;
     return (
       <Card>
         {body.blocks.map((b, i) => (b.code ? <CodeBlock key={i} text={b.text} /> : <Paragraphs key={i} text={b.text} fmt={inlineMrkdwn} />))}

@@ -5,10 +5,22 @@ import type { ReactNode } from "react";
 // print), so nothing becomes a string of HTML: every function returns text nodes and a fixed set
 // of elements. TS's "escape, then add tags" is "split, then map" here.
 
-export type Rule = [re: RegExp, tag: "strong" | "em"];
+export type Rule = [re: RegExp, tag: "strong" | "em", closer?: RegExp];
 const OPEN = { strong: "\u0000", em: "\u0002" };
 const CLOSE = { strong: "\u0001", em: "\u0003" };
 const TAG = ["strong", "strong", "em", "em"] as const;
+
+// A lazy span that may contain its own delimiter (`_([^\n]+?)_`) rescans to the end of the line
+// from every opener that has no closer: quadratic on ` _a _a _a …`. No opener after the line's last
+// valid closer can match, and every one before it does, so marking only up to that closer (plus
+// the one character its lookahead reads) finds the same matches in linear time. A line has no
+// match across a newline, so the string is cut into lines; a line start stands in for the `\n`
+// that was the opener's prefix.
+function markUpToLastCloser(line: string, mark: (t: string) => string, closer: RegExp): string {
+  let last = -1;
+  for (const m of line.matchAll(closer)) last = m.index;
+  return last < 0 ? line : mark(line.slice(0, last + 2)) + line.slice(last + 2);
+}
 
 /**
  * Emphasis as TS applied it: each rule, in order, over the whole string, so an italic may span a
@@ -20,7 +32,10 @@ const TAG = ["strong", "strong", "em", "em"] as const;
 export function weave(text: string, rules: Rule[], leaf: (text: string) => ReactNode = (t) => t): ReactNode {
   // eslint-disable-next-line no-control-regex -- the marks ARE control characters
   let s = text.replace(/[\u0000-\u0003]/g, "�");
-  for (const [re, tag] of rules) s = s.replace(re, (_m, pre: string, body: string) => pre + OPEN[tag] + body + CLOSE[tag]);
+  for (const [re, tag, closer] of rules) {
+    const mark = (t: string): string => t.replace(re, (_m, pre: string, body: string) => pre + OPEN[tag] + body + CLOSE[tag]);
+    s = closer ? s.split("\n").map((line) => markUpToLastCloser(line, mark, closer)).join("\n") : mark(s);
+  }
   type Frame = { tag: "strong" | "em" | null; kids: ReactNode[] };
   const stack: Frame[] = [{ tag: null, kids: [] }];
   const fold = (): void => {
@@ -54,7 +69,7 @@ const isCode = (part: string): boolean => part.length > 2 && part.startsWith("`"
 // because the template italicises a tool name: `_k8s_list_pods_`.
 const MRKDWN: Rule[] = [
   [/()\*([^*\n]+)\*/g, "strong"],
-  [/(^|[\s([])_([^\n]+?)_(?=$|[\s.,;:!?)\]])/g, "em"],
+  [/(^|[\s([])_([^\n]+?)_(?=$|[\s.,;:!?)\]])/g, "em", /_(?=$|[\s.,;:!?)\]])/g],
 ];
 
 /** Slack mrkdwn on one line: `*bold*`, `_italic_`, `code`. Code spans come out before emphasis. */
@@ -75,7 +90,7 @@ export function incidentSummary(rootCause: string): ReactNode {
     .split(/\n|\s(?=\d+\.\s)/)[0]!
     .replace(/^1\.\s*/, "")
     .replace(/^\*?(?:Symptom|Because):\*?\s*/i, "")
-    .replace(/\s+[—–]\s+_[^\n]*$/, "");
+    .replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "");
   return inlineMrkdwn(step.trim());
 }
 
