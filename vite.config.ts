@@ -7,7 +7,8 @@ import tailwindcss from "@tailwindcss/vite";
 // (they stub fetch) and production is nginx's job.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { "/api/v1": "http://localhost:3000" } },
+  // Not the string form: it rewrites Host, and the agent then refuses sign-in (Origin must match Host).
+  server: { proxy: { "/api/v1": { target: "http://localhost:3000", changeOrigin: false } } },
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
