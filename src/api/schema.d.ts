@@ -233,6 +233,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            413: components["responses"]["Error"];
             /** @description Throttled (code throttled) */
             429: {
                 headers: {
@@ -306,6 +307,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Error"];
+            413: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -358,6 +360,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -414,6 +417,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -442,6 +446,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
