@@ -3,6 +3,10 @@ server {
   root /usr/share/nginx/html;
   # For 400/414/494 and anything a location does not cover; locations with their own add_header replace these (no duplicates).
   include /etc/nginx/snippets/security.conf;
+  client_max_body_size 16k; # the agent's own cap
+
+  # The browser reached Cloudflare over plain http. Without the header (LAN, port-forward) nothing redirects.
+  if ($http_cf_visitor ~ '"scheme":"http"') { return 301 https://$host$request_uri; }
 
   # An encoded dot, slash or backslash in the path: nginx would decode and collapse it for matching, but proxy_pass
   # sends the raw URI on, so /vm/actions/..%2F..%2Fapi%2Fv1%2Fx would reach the agent's /vm/ routes.

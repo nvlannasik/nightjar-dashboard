@@ -24,6 +24,7 @@ class H(BaseHTTPRequestHandler):
         out = json.dumps(body).encode()
         log.write(out.decode() + "\n"); all_log.write(out.decode() + "\n")
         self.send_response(200); self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "public, max-age=60")  # nginx must replace this, not add to it
         self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
     do_GET = do_POST = do_PUT = do_DELETE = do_PATCH = handle_any
     def log_message(self, *a): pass
@@ -90,14 +91,48 @@ for p in '/vm/actions/..%2F..%2Fapi%2Fv1%2Fx/result' '/api/v1/%2e%2e/vm/x' '/api
 done
 curl -sI --path-as-is 'http://127.0.0.1:8080/vm/actions/..%2Fx' | grep -qi '^content-security-policy' && pass "CSP on 400" || bad "CSP missing on 400"
 
-# Security headers on the SPA, and exactly one CSP wherever a location and the server both add headers.
+# Unencoded ../: nginx collapses it to match /api/v1/, but the raw path is what would go upstream.
+: > "$WORK/seen.log"
+for p in '/vm/actions/../../api/v1/x' '/vm/../api/v1/incidents/1/events' '//api/v1/x'; do
+  c=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "http://127.0.0.1:8080$p")
+  [ "$c" = 400 ] && pass "GET $p -> 400" || bad "GET $p -> $c"
+done
+[ ! -s "$WORK/seen.log" ] && pass "no unencoded traversal reached the upstream" || bad "upstream saw: $(cat "$WORK/seen.log")"
+
+# Bodies: 16k, the agent's own cap.
+post() { head -c "$1" /dev/zero | tr '\0' x | curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary @- http://127.0.0.1:8080/api/v1/auth/login; }
+c=$(post 16384); [ "$c" = 200 ] && pass "a 16k body passes" || bad "16k body -> $c"
+: > "$WORK/seen.log"
+c=$(post 16385); [ "$c" = 413 ] && [ ! -s "$WORK/seen.log" ] && pass "a body over 16k -> 413, never upstream" || bad "body over 16k -> $c"
+
+# Cloudflare reached over plain http: the same URL on https. Every other request is served as is.
+to_https() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H "Host: $HOST" "$@"; }
+: > "$WORK/seen.log"
+r=$(to_https -H 'CF-Visitor: {"scheme":"http"}' 'http://127.0.0.1:8080/incidents/42?tab=rca')
+[ "$r" = "301 https://$HOST/incidents/42?tab=rca" ] && pass "CF-Visitor http -> the same URL on https" || bad "CF-Visitor http -> $r"
+r=$(to_https -H 'CF-Visitor: {"scheme":"http"}' 'http://127.0.0.1:8080/api/v1/x')
+[ "$r" = "301 https://$HOST/api/v1/x" ] && [ ! -s "$WORK/seen.log" ] && pass "the API redirects too, before the upstream" || bad "API with CF-Visitor http -> $r"
+r=$(to_https -H 'CF-Visitor: {"scheme":"https"}' http://127.0.0.1:8080/users); [ "$r" = "200 " ] && pass "CF-Visitor https is served" || bad "CF-Visitor https -> $r"
+r=$(to_https http://127.0.0.1:8080/users); [ "$r" = "200 " ] && pass "no CF-Visitor (LAN, port-forward) is served" || bad "no CF-Visitor -> $r"
+
+# API answers are never cached: the upstream's own Cache-Control is replaced.
+for u in /api/v1/x /api/v1/incidents/1/events; do
+  h=$(curl -s -D - -o /dev/null "http://127.0.0.1:8080$u" | tr -d '\r' | grep -i '^cache-control:')
+  [ "${h,,}" = "cache-control: no-store" ] && pass "one Cache-Control, no-store, on $u" || bad "cache headers on $u: $h"
+done
+
+# Security headers on the SPA, and exactly one CSP and HSTS wherever a location and the server both add headers.
 H=$(curl -sI http://127.0.0.1:8080/)
 for h in 'x-content-type-options: nosniff' 'referrer-policy: same-origin' 'permissions-policy: camera=(), microphone=(), geolocation=()'; do
   grep -qi "^$h" <<<"$H" && pass "$h on /" || bad "$h missing on /"
 done
 for u in / /api/v1/x /api/v2/x /assets/nope.js '/vm/actions/..%2Fx'; do
-  n=$(curl -sI --path-as-is -H 'CF-Connecting-IP: 203.0.113.7' "http://127.0.0.1:8080$u" | grep -ci '^content-security-policy')
+  H=$(curl -sI --path-as-is -H 'CF-Connecting-IP: 203.0.113.7' "http://127.0.0.1:8080$u" | tr -d '\r')
+  n=$(grep -ci '^content-security-policy' <<<"$H") || true
   [ "$n" = 1 ] && pass "one CSP header on $u" || bad "$n CSP headers on $u"
+  # This host only, 180 days: no includeSubDomains, no preload.
+  h=$(grep -i '^strict-transport-security' <<<"$H") || true
+  [ "${h,,}" = "strict-transport-security: max-age=15552000" ] && pass "HSTS on $u" || bad "HSTS on $u: $h"
 done
 
 # A missing asset must not be cached as immutable (the 404 would stick for a year).
