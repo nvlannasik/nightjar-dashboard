@@ -34,6 +34,10 @@
 .badge[data-done]::before { background: var(--border-strong); }
 
 /* ---------- cells ---------- */
+/* A figure or a timestamp is data: mono, tabular, and a timestamp is dim. atlas.css's td.when
+   already sets the face and the nowrap. */
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.when { color: var(--text-dim); font-variant-numeric: tabular-nums; }
 td .sub, p.sub { color: var(--text-dim); font-size: var(--fs-sm); margin-top: 2px; overflow-wrap: anywhere; }
 /* A row's summary is a preview, not the finding: two lines, then the row ends. Unclamped, one
    causal chain made a row 300px tall. */
@@ -68,8 +72,9 @@ td.primary a { color: var(--text); font-weight: 600; padding-block: 3px; text-de
 /* Five columns do not fit a phone, and a sideways scroll hides severity and state, the two
    things a reader triages by. Under 46rem the row becomes a card: timestamp and badges, then
    the alert name and its cause across the full width, then the namespace. Scoped to
-   [data-cards] because the placement is by cell NAME, and a table with other columns would come
-   apart under it. */
+   [data-cards] because the placement is by cell NAME (td.when, .sev, .status, .primary, .ns,
+   .cluster), and a table with other columns would come apart under it. The state cell is
+   .status, not the TS .state: atlas.css's .state is the dot-and-word of the users table. */
 @container page (max-width: 46rem) {
   table[data-cards] thead { display: none; }
   table[data-cards] tbody tr {
@@ -85,7 +90,7 @@ td.primary a { color: var(--text); font-weight: 600; padding-block: 3px; text-de
      nowrap: the badges are max-content, and a nowrap timestamp would print under CRITICAL. */
   table[data-cards] td.when  { grid-column: 1; grid-row: 1; white-space: normal; }
   table[data-cards] td.sev   { grid-column: 2; grid-row: 1; }
-  table[data-cards] td.state { grid-column: 3; grid-row: 1; }
+  table[data-cards] td.status { grid-column: 3; grid-row: 1; }
   /* overflow-wrap: anywhere, not break-word: only it lowers the cell's min-content width, and
      an alert name is one unbreakable identifier. */
   table[data-cards] td.primary { grid-column: 1 / -1; grid-row: 2; min-width: 0; overflow-wrap: anywhere; }
