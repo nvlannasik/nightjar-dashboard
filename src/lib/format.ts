@@ -55,8 +55,10 @@ export function fmtDuration(ms: number | null | undefined): string {
 /** A call's latency: `420ms`, `4.1s`, `1m 34s` (fmtDuration would print 420ms as `0s`). */
 export function fmtLatency(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return MISSING;
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  if (ms < MINUTE) return `${(ms / 1000).toFixed(1)}s`;
+  // Decide the unit from the ROUNDED figure: 999.6 is "1.0s", and 59.96 s is "1m 0s", not "60.0s".
+  if (Math.round(ms) < 1000) return `${Math.round(ms)}ms`;
+  const tenths = Math.round(ms / 100) / 10;
+  if (tenths < 60) return `${tenths.toFixed(1)}s`;
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}m ${s % 60}s`;
 }
@@ -71,7 +73,7 @@ const UNITS: [number, string][] = [[1e3, "k"], [1e6, "M"], [1e9, "B"], [1e12, "T
 // it through fmtInt. The unit is picked AFTER rounding: 999,950 is "1M", not "1000k".
 export function fmtCompact(n: number): string {
   if (!Number.isFinite(n)) return MISSING;
-  if (Math.abs(n) < 10_000) return fmtInt(Math.round(n));
+  if (Math.round(Math.abs(n)) < 10_000) return fmtInt(Math.round(n));
   for (const [i, [size, suffix]] of UNITS.entries()) {
     const v = Math.abs(n) / size;
     const shown = Number(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2));
@@ -81,4 +83,4 @@ export function fmtCompact(n: number): string {
 }
 
 /** Under a cent is "<$0.01", never a rounded "$0.00" that reads as free. */
-export const fmtUsd = (n: number): string => (n > 0 && n < 0.005 ? "<$0.01" : `$${n.toFixed(2)}`);
+export const fmtUsd = (n: number): string => !Number.isFinite(n) ? MISSING : (n > 0 && n < 0.005 ? "<$0.01" : `$${n.toFixed(2)}`);

@@ -26,6 +26,9 @@ describe("tone", () => {
     expect(tone("executing")).toBe("warning");
     expect(tone("proposed")).toBe("info");
   });
+  it("does not leak Object.prototype: severity text is not trusted", () => {
+    for (const s of ["constructor", "toString", "__proto__", "hasOwnProperty"]) expect(tone(s)).toBe("");
+  });
   it("is silent on what it does not know, and ignores case", () => {
     expect(tone("whatever")).toBe("");
     expect(tone(null)).toBe("");

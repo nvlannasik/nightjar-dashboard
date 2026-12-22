@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -47,6 +47,28 @@ it("with older data and an error, keeps the data under a note that says how old 
   expect(note).toHaveTextContent("Could not refresh. Showing data from 3m ago.");
   expect(screen.getByText("data: old")).toBeInTheDocument();
   expect(screen.queryByText("Could not load this.")).not.toBeInTheDocument();
+});
+
+it("a later successful refetch clears the 'Could not refresh' note", async () => {
+  const qc = client();
+  qc.setQueryData(KEY, "old", { updatedAt: Date.now() - 3 * 60_000 });
+  const fn = vi.fn<() => Promise<string>>()
+    .mockRejectedValueOnce(new ApiError(503, "unavailable", "x"))
+    .mockResolvedValueOnce("fresh");
+  show(fn, undefined, qc);
+  expect(await screen.findByRole("status")).toHaveTextContent("Could not refresh");
+  await act(async () => { await qc.refetchQueries({ queryKey: KEY }); });
+  expect(await screen.findByText("data: fresh")).toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+it("a disabled query draws nothing: it is not loading", () => {
+  function Off() {
+    const q = useQuery({ queryKey: ["off"], queryFn: async () => "x", enabled: false });
+    return <QueryView query={q}>{(d) => <p>{d}</p>}</QueryView>;
+  }
+  const { container } = render(<QueryClientProvider client={client()}><Off /></QueryClientProvider>);
+  expect(container).toBeEmptyDOMElement();
 });
 
 it("renders notFound for a 404 when the caller gave one", async () => {

@@ -86,7 +86,8 @@ const httpsOrHttp = (u) => (u.protocol === "https:" ? httpsRequest : httpRequest
 
 function file(req, res) {
   const url = new URL(req.url, "http://x");
-  let path = join(dist, normalize(decodeURIComponent(url.pathname)));
+  let path;
+  try { path = join(dist, normalize(decodeURIComponent(url.pathname))); } catch { res.writeHead(400); return res.end("bad path"); } // a malformed %-escape
   if (!path.startsWith(dist + sep) || !existsSync(path) || !statSync(path).isFile()) path = join(dist, "index.html");
   res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", ...Object.fromEntries(headers) });
   res.end(readFileSync(path));

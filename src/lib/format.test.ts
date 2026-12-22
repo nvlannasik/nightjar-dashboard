@@ -52,6 +52,10 @@ describe("fmtLatency", () => {
     expect(fmtLatency(null)).toBe("—");
     expect(fmtLatency(-1)).toBe("—");
   });
+  it("rolls over a unit boundary instead of printing the old unit at its limit", () => {
+    expect(fmtLatency(999.6)).toBe("1.0s");
+    expect(fmtLatency(59_960)).toBe("1m 0s");
+  });
 });
 
 describe("fmtPct, fmtInt", () => {
@@ -79,6 +83,7 @@ describe("fmtCompact", () => {
   });
   it("rounds across a unit onto the next unit, never 1000k", () => {
     expect(fmtCompact(999_950)).toBe("1M");
+    expect(fmtCompact(9_999.6)).toBe("10k");
   });
 });
 
@@ -87,5 +92,6 @@ describe("fmtUsd", () => {
     expect(fmtUsd(1.214)).toBe("$1.21");
     expect(fmtUsd(0.003)).toBe("<$0.01");
     expect(fmtUsd(0)).toBe("$0.00");
+    expect(fmtUsd(Number.NaN)).toBe("—");
   });
 });

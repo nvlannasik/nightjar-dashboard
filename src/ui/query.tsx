@@ -42,5 +42,7 @@ export function QueryView<T>({ query, notFound, children }: {
       </div>
     );
   }
+  // A disabled query is not loading: it was never asked (the caller's role check said no).
+  if (query.fetchStatus === "idle") return null;
   return <p role="status" className="note">Loading…</p>;
 }

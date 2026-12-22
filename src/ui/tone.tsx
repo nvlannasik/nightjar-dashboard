@@ -15,7 +15,11 @@ const TONE: Record<string, Tone> = {
   executing: "warning", proposed: "info",
   recovered: "ok", unchanged: "warning", worse: "critical",
 };
-export const tone = (s: unknown): Tone => TONE[String(s ?? "").toLowerCase()] ?? "";
+// Own keys only: the text is not trusted, and "constructor" must not come back as a function.
+export const tone = (s: unknown): Tone => {
+  const k = String(s ?? "").toLowerCase();
+  return Object.hasOwn(TONE, k) ? TONE[k]! : "";
+};
 
 export function ToneBadge({ label, tone: t = tone(label) }: { label: string; tone?: Tone }) {
   return <span className="badge" data-tone={t || undefined}>{label}</span>;

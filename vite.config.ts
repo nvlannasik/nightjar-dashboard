@@ -13,5 +13,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
     css: false,
+    // userEvent typing in the page tests is slow on a loaded Pi or runner: 5 s was missed once in six runs under load.
+    testTimeout: 20_000,
   },
 });

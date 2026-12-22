@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiError, json, mockApi } from "../test/harness";
@@ -13,6 +13,16 @@ function setup() {
 const q = (seen: { path: string }[], p: string) => seen.filter((s) => s.path === p).length;
 
 afterEach(() => vi.useRealTimers());
+
+// Under fake setInterval, RTL's waitFor (which polls with setInterval) would never tick; this
+// polls with the real setTimeout, which the tests below leave alone.
+async function until(check: () => boolean) {
+  for (let i = 0; i < 400; i++) {
+    if (check()) return;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw new Error("condition not reached");
+}
 
 describe("useIncidents", () => {
   it("keys on the query with undefined dropped and the page defaulted, so equal asks share an entry", async () => {
@@ -57,35 +67,52 @@ describe("useIncidents", () => {
   });
 
   it("live refetches every REFRESH_MS, and not live does not", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }); // waitFor keeps the real setTimeout
     const seen = mockApi({ "GET /incidents": () => page(1) });
     const { wrapper } = setup();
     const live = renderHook(() => useIncidents({}, { live: true }), { wrapper });
-    await waitFor(() => expect(live.result.current.isSuccess).toBe(true));
-    await act(async () => { await vi.advanceTimersByTimeAsync(REFRESH_MS + 100); });
-    expect(q(seen, "/incidents")).toBe(2);
+    await until(() => live.result.current.isSuccess === true);
+    act(() => { vi.advanceTimersByTime(REFRESH_MS); });
+    await until(() => q(seen, "/incidents") === 2);
     live.unmount();
 
     const calm = setup();
     const before = q(seen, "/incidents");
     const still = renderHook(() => useIncidents({ namespace: "other" }, { live: false }), { wrapper: calm.wrapper });
-    await waitFor(() => expect(still.result.current.isSuccess).toBe(true));
-    await act(async () => { await vi.advanceTimersByTimeAsync(REFRESH_MS * 3); });
+    await until(() => still.result.current.isSuccess === true);
+    act(() => { vi.advanceTimersByTime(REFRESH_MS * 3); });
+    await new Promise((r) => setTimeout(r, 30));
     expect(q(seen, "/incidents")).toBe(before + 1);
+  });
+});
+
+describe("a hidden tab", () => {
+  it("stops polling, so a tab nobody looks at costs the agent nothing", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const seen = mockApi({ "GET /incidents": () => page(1) });
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useIncidents({}, { live: true }), { wrapper });
+    await until(() => result.current.isSuccess === true);
+    focusManager.setFocused(false);
+    try {
+      act(() => { vi.advanceTimersByTime(REFRESH_MS * 3); });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(q(seen, "/incidents")).toBe(1);
+    } finally { focusManager.setFocused(undefined); }
   });
 });
 
 describe("the other reads", () => {
   it("useOverview and useOpenCount are live", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }); // waitFor keeps the real setTimeout
     const seen = mockApi({ "GET /overview": () => json(200, {}), "GET /incidents/open-count": () => json(200, { count: 3, capped: false }) });
     const { wrapper } = setup();
     renderHook(() => useOverview("7d"), { wrapper });
     renderHook(() => useOpenCount(), { wrapper });
-    await waitFor(() => expect(seen).toHaveLength(2));
-    await act(async () => { await vi.advanceTimersByTimeAsync(REFRESH_MS + 100); });
-    expect(q(seen, "/overview")).toBe(2);
-    expect(q(seen, "/incidents/open-count")).toBe(2);
+    await until(() => seen.length === 2);
+    act(() => { vi.advanceTimersByTime(REFRESH_MS); });
+    await until(() => q(seen, "/overview") === 2);
+    await until(() => q(seen, "/incidents/open-count") === 2);
   });
 
   it("useIncident, usePostmortem, usePostmortems and useDigests read once", async () => {

@@ -77,7 +77,7 @@ describe("page plumbing", () => {
     const router = renderApp("/users");
     await screen.findByRole("heading", { name: "Users" });
     await act(() => router.navigate("/account"));
-    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0));
     expect(document.querySelectorAll("script")).toHaveLength(0);
   });
 });
