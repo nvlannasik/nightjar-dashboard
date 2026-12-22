@@ -51,7 +51,7 @@ export function SignIn() {
           )}
           <form onSubmit={(e) => void submit(e)} className="signin-form">
             <Label htmlFor="username">Username</Label>
-            <Input id="username" name="username" autoComplete="username" required autoFocus />
+            <Input id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoFocus />
             <Label htmlFor="password">Password</Label>
             <Input id="password" name="password" type="password" autoComplete="current-password" required />
             <Button type="submit" disabled={busy} className="mt-4 w-full h-11">

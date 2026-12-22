@@ -1,5 +1,8 @@
 import { ApiError } from "./client";
 
+const UNREACHABLE = "The agent is not reachable right now. Try again in a minute.";
+const TOO_LARGE = "That is too long to send. Shorten it and try again.";
+
 // The UI owns its copy: the API's `message` is for logs and curl users, written lowercase and
 // terse. These are the sentences a person reads. A code not listed falls back to the API's
 // message with its first letter capitalised, so a new server error is still shown, not lost.
@@ -10,7 +13,9 @@ const COPY: Record<string, (e: ApiError) => string> = {
   last_admin: () => "At least one active admin must remain.",
   username_taken: () => "That username is already taken.",
   email_taken: () => "That email address is already in use.",
-  invalid_username: () => "That username is not valid.",
+  unavailable: () => UNREACHABLE,
+  too_large: () => TOO_LARGE,
+  invalid_username: () => "A username is 3–32 characters: lower-case letters, digits, “.”, “_” or “-”, starting with a letter or digit.",
   invalid_email: () => "That email address is not valid.",
   invalid_role: () => "That role is not valid.",
   weak_password: () => "Use a password of 12 to 128 characters.",
@@ -18,10 +23,13 @@ const COPY: Record<string, (e: ApiError) => string> = {
   forbidden: () => "You don’t have access to do that.",
 };
 
+// nginx's own error pages carry no API code (client.ts calls that "error"): the status says what happened.
+const NO_CODE: Record<number, string> = { 413: TOO_LARGE, 502: UNREACHABLE, 503: UNREACHABLE, 504: UNREACHABLE };
+
 const capitalise = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 /** What to show for a failed call. `override` maps a code to context-specific copy. */
 export function describe(e: unknown, override: Record<string, string> = {}): string {
   if (!(e instanceof ApiError)) return "Cannot reach the agent.";
-  return override[e.code] ?? COPY[e.code]?.(e) ?? capitalise(e.message);
+  return override[e.code] ?? COPY[e.code]?.(e) ?? (e.code === "error" ? NO_CODE[e.status] : undefined) ?? capitalise(e.message);
 }

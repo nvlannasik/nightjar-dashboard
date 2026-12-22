@@ -164,7 +164,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   return (
     <form onSubmit={(e) => void submit(e)}>
         {error && <p className="formerror" role="alert">{error}</p>}
-        <div className="field"><Label htmlFor="c-username">Username</Label><Input id="c-username" name="username" autoComplete="off" required /></div>
+        <div className="field"><Label htmlFor="c-username">Username</Label><Input id="c-username" name="username" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} required /></div>
         <div className="field"><Label htmlFor="c-name">Display name</Label><Input id="c-name" name="display_name" autoComplete="off" /></div>
         <div className="field"><Label htmlFor="c-email">Email</Label><Input id="c-email" name="email" type="email" autoComplete="off" /></div>
         <div className="field">

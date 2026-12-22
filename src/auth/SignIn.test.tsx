@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
+import { apiError, expectPlainTyping, json, meOf, mockApi, renderApp } from "../test/harness";
 
 async function signIn() {
   await userEvent.type(await screen.findByLabelText("Username"), "alice");
@@ -37,6 +37,22 @@ describe("sign-in", () => {
       expect(router.state.location.search).toBe("");
     },
   );
+
+  it("the username field takes what is typed", async () => {
+    mockApi({ "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first") });
+    renderApp("/sign-in");
+    expectPlainTyping(await screen.findByLabelText("Username"));
+  });
+
+  it("a gateway error page says the agent is not reachable", async () => {
+    mockApi({
+      "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
+      "POST /auth/login": () => new Response("<html>502 Bad Gateway</html>", { status: 502, headers: { "content-type": "text/html" } }),
+    });
+    renderApp("/sign-in");
+    await signIn();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The agent is not reachable right now. Try again in a minute.");
+  });
 
   it("shows Retry-After when throttled", async () => {
     mockApi({

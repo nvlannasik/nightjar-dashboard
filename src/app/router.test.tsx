@@ -41,7 +41,7 @@ describe("sign-out", () => {
     });
     const router = renderApp("/");
     await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not sign out. Service unavailable");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not sign out. The agent is not reachable right now.");
     expect(router.state.location.pathname).toBe("/");
     expect(screen.getByRole("heading", { name: "Overview" })).toBeInTheDocument();
   });

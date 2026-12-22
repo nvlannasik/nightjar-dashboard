@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router/dom";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { queryClient } from "../api/queryClient";
 import { createAppRouter } from "../app/router";
 import type { components } from "../api/schema";
@@ -48,4 +48,11 @@ export function renderApp(path: string) {
     </QueryClientProvider>,
   );
   return router;
+}
+
+/** A phone keyboard must not capitalise or correct a username: the API takes lower case only. */
+export function expectPlainTyping(el: HTMLElement) {
+  expect(el).toHaveAttribute("autocapitalize", "none");
+  expect(el).toHaveAttribute("autocorrect", "off");
+  expect(el).toHaveAttribute("spellcheck", "false");
 }

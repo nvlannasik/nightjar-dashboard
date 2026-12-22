@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { apiError, json, meOf, mockApi, renderApp, user } from "../test/harness";
+import { apiError, expectPlainTyping, json, meOf, mockApi, renderApp, user } from "../test/harness";
 
 describe("Users", () => {
   it("lists users with state as a dot and a word", async () => {
@@ -66,6 +66,7 @@ describe("Users", () => {
     // Native modal, and nothing injected: a <style> is what the CSP refuses (ruling R13).
     expect(document.querySelector("dialog[open]")).toBe(dlg);
     expect(document.querySelectorAll("style").length).toBe(styles);
+    expectPlainTyping(within(dlg).getByLabelText("Username"));
     await userEvent.type(within(dlg).getByLabelText("Username"), "carol");
     await userEvent.type(within(dlg).getByLabelText("Password"), "a long enough passphrase");
     await userEvent.click(within(dlg).getByRole("button", { name: "Create" }));
