@@ -1,4 +1,5 @@
-import { createBrowserRouter, createMemoryRouter, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { createBrowserRouter, createMemoryRouter, Navigate, Outlet, ScrollRestoration, useLocation, useRouteError } from "react-router";
+import { useEffect } from "react";
 import type { RouteObject } from "react-router";
 import { setUnauthorizedHandler } from "../api/client";
 import { RequireRole } from "../auth/RequireRole";
@@ -7,10 +8,11 @@ import { useMe } from "../auth/useMe";
 import { Button } from "../ui/button";
 import { useBare } from "./useBare";
 import { Account } from "../pages/Account";
-import { Home } from "../pages/Home";
+import { Overview } from "../pages/Overview";
 import { NotFound } from "../pages/NotFound";
 import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
+import { Empty } from "../ui/blocks";
 
 /** /auth/me failed for a reason that is not "signed out": say so, never show sign-in for it. */
 function Unreachable({ retry, busy }: { retry: () => void; busy: boolean }) {
@@ -39,6 +41,21 @@ function RequireAuth() {
   return <Navigate replace to={`/sign-in?next=${encodeURIComponent(loc.pathname + loc.search)}`} />;
 }
 
+// A render error in a page lands here, inside the shell: the rail stays, and only the page area
+// is replaced. Without it the router's default would blank the whole app.
+function PageError() {
+  const error = useRouteError();
+  useEffect(() => { console.error("page failed to render", error); }, [error]);
+  return (
+    <div role="alert">
+      <Empty headline="This page could not be drawn." next="Reloading may fix it. The rest of the dashboard still works." />
+      <div className="actions justify-center mt-3">
+        <Button variant="outline" onClick={() => window.location.reload()}>Reload this page</Button>
+      </div>
+    </div>
+  );
+}
+
 // A new page starts at its top, and Back returns to where it was. Outside framework mode
 // ScrollRestoration renders no script (it would break the CSP); the browser run checks that too.
 function Root() {
@@ -55,12 +72,17 @@ const routes: RouteObject[] = [
         children: [
           {
             element: <Shell />,
-            children: [
-              { index: true, element: <Home /> },
-              { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
-              { path: "account", element: <Account /> },
-              { path: "*", element: <NotFound /> },
-            ],
+            // Pathless, so the boundary sits UNDER the shell: an errorElement on the shell's own
+            // route would replace the rail too.
+            children: [{
+              errorElement: <PageError />,
+              children: [
+                { index: true, element: <Overview /> },
+                { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
+                { path: "account", element: <Account /> },
+                { path: "*", element: <NotFound /> },
+              ],
+            }],
           },
         ],
       },

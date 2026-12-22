@@ -1,7 +1,11 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { incidents, overview } from "../test/fixtures";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
+
+// What the Overview (the landing page) reads, so a test about the shell sees one alert, not three.
+const monitor = { "GET /overview": () => json(200, overview), "GET /incidents": () => json(200, incidents) };
 
 describe("session handling", () => {
   it("a 401 sends you to sign-in with next", async () => {
@@ -36,6 +40,7 @@ describe("when /auth/me fails", () => {
 describe("sign-out", () => {
   it("a refused sign-out shows an error and stays signed in", async () => {
     mockApi({
+      ...monitor,
       "GET /auth/me": () => json(200, meOf()),
       "POST /auth/logout": () => apiError(503, "unavailable", "service unavailable"),
     });
@@ -48,6 +53,7 @@ describe("sign-out", () => {
 
   it("a signed-out reply (401) still leaves for sign-in", async () => {
     mockApi({
+      ...monitor,
       "GET /auth/me": () => json(200, meOf()),
       "POST /auth/logout": () => apiError(401, "unauthenticated", "session ended"),
     });
@@ -79,5 +85,29 @@ describe("page plumbing", () => {
     await act(() => router.navigate("/account"));
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0));
     expect(document.querySelectorAll("script")).toHaveLength(0);
+  });
+});
+
+describe("a page that fails to render", () => {
+  it("is replaced inside the shell: the rail stays, the page says so, and Reload reloads", async () => {
+    // severity null is a response the generated types forbid; a page that trusts them throws.
+    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /overview": () => json(200, { ...overview, severity: null }) });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    renderApp("/");
+    expect(await screen.findByText("This page could not be drawn.")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+    expect(logged).toHaveBeenCalledWith("page failed to render", expect.any(TypeError));
+    await userEvent.click(screen.getByRole("button", { name: "Reload this page" }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+  it("another page of the same shell still opens", async () => {
+    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /overview": () => json(200, { ...overview, severity: null }) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const router = renderApp("/");
+    await screen.findByText("This page could not be drawn.");
+    await act(() => router.navigate("/account"));
+    expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
   });
 });

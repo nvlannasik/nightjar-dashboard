@@ -1,0 +1,202 @@
+/* The Overview's charts and panels, ported from the TS dashboard's styles/{charts,panels}.ts.
+   The measured reasons are kept in short form; tokens, .stats, .card and .empty are the other
+   sheets'. Never hard-code a colour here. */
+
+/* ---------- line chart ---------- */
+/* An SVG line over an HTML grid: the SVG holds the line and nothing else, so the type is type
+   (at the page's own sizes) and the plot's height is a clamp instead of a ratio frozen into a
+   viewBox. */
+.chart { margin: 0; display: flex; flex-direction: column; gap: var(--sp-3); container: chart / inline-size; }
+/* The plot and the axis share their tracks through --n, so every tick sits under its own point.
+   NO column gap here: a vertex is a percentage of the plot, and a px gap would move every track
+   centre by an amount that percentage cannot know, so the dots would drift off their own line.
+   The axis keeps its gap: a label only has to sit under its column. padding-top leaves room for
+   the value labels above the topmost dot; the SVG is inset into the same padding box. */
+.chart-plot {
+  position: relative;
+  display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr));
+  height: clamp(7rem, 30cqi, 14rem);
+  padding-top: 1.15rem;
+  border-bottom: 1px solid var(--border);
+  background-image: repeating-linear-gradient(to right, var(--border) 0 2px, transparent 2px 6px);
+  background-size: 100% 1px; background-position: 0 50%; background-repeat: no-repeat;
+}
+/* The box is stated, not auto: an SVG with a viewBox has an intrinsic ratio, and height:auto
+   hands the sizing back to it (the unit square drew itself square: 407px adrift at 768). */
+.chart-line { position: absolute; inset: 1.15rem 0 0; width: 100%; height: calc(100% - 1.15rem); }
+/* The stretch is non-uniform: vector-effect keeps the stroke 2px instead of a wedge. */
+.chart-stroke {
+  fill: none; stroke: var(--accent); stroke-width: 2;
+  stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke;
+}
+.chart-area { fill: var(--accent); opacity: .09; stroke: none; }
+.chart-col { position: relative; min-width: 0; height: 100%; }
+/* Positioned from bottom and left, so half its size is pulled back on those edges (a negative
+   margin-top is unused there and floated the dot 4.5px above the line). */
+.chart-dot {
+  position: absolute; bottom: var(--h, 0%); left: 50%;
+  width: 7px; height: 7px; margin: 0 0 -3.5px -3.5px;
+  border-radius: 50%; background: var(--accent);
+}
+/* The period in progress is a ring: a hollow mark is a count still being filled in, and without
+   it the last vertex always reads as a collapse. */
+.chart-col[data-current] .chart-dot {
+  background: var(--surface); border: 2px solid var(--accent);
+  width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px;
+}
+.chart-value {
+  position: absolute; bottom: var(--h, 0%); left: 50%; transform: translateX(-50%);
+  margin-bottom: .5rem; line-height: 1;
+  font-family: var(--font-data); font-size: var(--fs-2xs); font-weight: 600; color: var(--text-dim);
+}
+/* Only the peak and the period in progress carry their number: thirty-one of them buried the
+   spike. The rest are clipped, not removed (the column's title and the figure's name keep them). */
+.chart-col:not([data-peak]):not([data-current]) .chart-value { clip-path: inset(50%); white-space: nowrap; }
+.chart-col[data-peak] .chart-value { color: var(--text); }
+.chart-axis {
+  display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr));
+  gap: clamp(2px, 1.4cqi, 10px);
+}
+.chart-tick {
+  font-family: var(--font-data); font-size: var(--fs-2xs); color: var(--text-dim);
+  text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip;
+}
+.chart-caption { font-family: var(--font-data); font-size: var(--fs-2xs); color: var(--text-dim); }
+/* The blank keeps a populated plot's height, so the first incident does not reflow the page. */
+.chart-blank {
+  grid-template-columns: minmax(0, 1fr); place-items: center; padding-top: 0;
+  background-image: none; border-bottom-style: dashed;
+  margin: 0; color: var(--text-dim); font-size: var(--fs-sm);
+}
+/* Thinning, in the order a reader can afford to lose things: the per-point counts, then every
+   second label. visibility, not display: a hidden tick keeps its track so the rest stay under
+   their own points. */
+@container chart (max-width: 34rem) { .chart-value { display: none; } }
+@container chart (max-width: 26rem) {
+  .chart-tick[data-thin] { visibility: hidden; }
+  /* Each survivor has a hidden neighbour either side: let it spill, or it clips to half a date. */
+  .chart-tick { overflow: visible; }
+}
+/* A dense series (31 days) cannot name every period even at full width. */
+.chart-axis[data-dense] .chart-tick[data-thin] { visibility: hidden; }
+.chart-axis[data-dense] .chart-tick { overflow: visible; }
+@container chart (max-width: 26rem) { .chart-axis[data-dense] .chart-tick[data-thin4] { visibility: hidden; } }
+
+/* ---------- share bar ---------- */
+/* Parts of a whole as one bar, legend under it. A segment's --w is its value (flex-grow), and
+   the 3px floor keeps one critical among two hundred from rounding to nothing. */
+.share { margin: 0; display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.share-bar {
+  display: flex; gap: 2px; height: .625rem;
+  border-radius: var(--r-pill); overflow: hidden; background: var(--surface-2);
+}
+.share-bar > span { flex-grow: var(--w, 0); flex-basis: 0; min-width: 3px; background: var(--spine, var(--border-strong)); }
+.share-bar > span[data-lead] { background: var(--accent); }
+.share-legend {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm);
+}
+/* The whole row is the target; its padding is pulled back so the swatches line up under the bar. */
+.share-legend li > a, .share-item {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2); margin-left: calc(var(--sp-2) * -1); border-radius: var(--r-sm);
+}
+.share-legend li > a { color: inherit; text-decoration: none; }
+.share-swatch { width: .625rem; height: .625rem; border-radius: 3px; flex: 0 0 auto; background: var(--spine, var(--border-strong)); }
+li[data-lead] .share-swatch { background: var(--accent); }
+.share-n { font-family: var(--font-data); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-dim); }
+.share-blank, .donut-blank { margin: 0; padding: var(--sp-6) 0; text-align: center; color: var(--text-dim); font-size: var(--fs-sm); }
+
+/* ---------- donut ---------- */
+/* The legend is capped and grouped to the ring: with a 1fr track the count ended up hundreds of
+   pixels from its name. On a narrow panel the legend goes under the ring instead of the ring
+   shrinking. */
+.donut {
+  margin: 0; display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 24rem); justify-content: start;
+  gap: clamp(var(--sp-4), 3cqi, var(--sp-6)); align-items: center;
+  container: donut / inline-size;
+}
+@container page (max-width: 40rem) {
+  .donut { grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: center; }
+}
+.donut-ring { position: relative; width: clamp(7rem, 34cqi, 10rem); aspect-ratio: 1; }
+/* Arcs are drawn from three o'clock; a quarter turn back puts the first at the top. */
+.donut-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.donut-track { fill: none; stroke: var(--surface-2); stroke-width: 4.4; }
+/* Butt caps: a round cap on a 4.4-unit stroke overhangs a small slice past its own share. */
+.donut-arc { fill: none; stroke: var(--spine, var(--border-strong)); stroke-width: 4.4; }
+.donut-total {
+  position: absolute; inset: 0; margin: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  line-height: 1.1; pointer-events: none;
+}
+.donut-total b { font-size: var(--fs-lg); font-weight: 640; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.donut-total span { font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 500; color: var(--text-dim); }
+.donut-legend { list-style: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
+.donut-legend li { font-size: var(--fs-sm); }
+/* The grid sits on the anchor when there is one and on the <li> when there is not, so a linked
+   and an inert row lay out the same. */
+.donut-legend li > a, .donut-legend li:not(:has(> a)) {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+}
+.donut-legend li > a {
+  color: inherit; text-decoration: none;
+  margin: calc(var(--sp-1) * -1) calc(var(--sp-2) * -1); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm);
+}
+.donut-swatch { width: .625rem; height: .625rem; border-radius: 3px; background: var(--spine, var(--border-strong)); }
+.donut-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.donut-n { font-family: var(--font-data); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-dim); }
+.donut-blank { grid-column: 1 / -1; padding: var(--sp-8) 0; }
+
+/* ---------- the Overview's cards ---------- */
+/* The window's count over its series, stacked: side by side, the count's column took the width
+   the chart needed to read twelve periods. */
+.chart-card { max-width: none; display: flex; flex-direction: column; gap: var(--sp-5); padding: clamp(var(--sp-5), 2.4cqi, var(--sp-6)); }
+.chart-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-2) var(--sp-5); }
+.figure { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.figure b {
+  font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600;
+  letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums;
+}
+.figure span { font-size: var(--fs-xs); color: var(--text-dim); }
+.chart-head .figure { flex-direction: row; align-items: baseline; gap: var(--sp-3); }
+.chart-head .figure b { font-size: clamp(2rem, 1.5rem + 2cqi, 2.75rem); line-height: 1; }
+.chart-head .figure span { font-size: var(--fs-sm); }
+.chart-window { font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 500; color: var(--text-dim); }
+
+/* Not three abreast: a row is as tall as its tallest card, and the recurring list is two or
+   three times the others. The two short panels stack on the left and the list takes the right
+   column at their combined height, scrolling inside it. One column in markup order below 38rem. */
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+.panels > :nth-child(1) { grid-column: 1; grid-row: 1; }
+.panels > :nth-child(2) { grid-column: 1; grid-row: 2; }
+.panels > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+.panels > .card { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; max-width: none; padding: var(--sp-5); }
+/* height 0 + flex-grow: the list adds nothing to the row's height, then fills what the left
+   column gave it. */
+.panels > :nth-child(3) .rank { flex: 1 1 0; height: 0; min-height: 10rem; max-height: none; }
+.panels > :nth-child(3) > .empty { margin-block: auto; }
+@container page (max-width: 38rem) {
+  .panels { grid-template-columns: minmax(0, 1fr); }
+  .panels > :nth-child(n) { grid-column: auto; grid-row: auto; }
+  /* A scroller inside a scrolling phone page is a trap for a thumb. */
+  .panels > :nth-child(3) .rank { flex: none; height: auto; min-height: 0; }
+}
+.panels .meta { margin: 0; }
+.panels .stats.pair { padding-top: var(--sp-4); border-top: 1px solid var(--border); }
+
+/* What recurred, most first: three facts a row, and the count stands alone at the end. Every
+   row holds a link, so the scrolled region is reachable from a keyboard. */
+.rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); max-height: 17.5rem; overflow-y: auto; }
+.rank li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-sm); background: var(--surface-2);
+}
+.rank a { font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.rank-sub { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--text-dim); }
+.rank-n { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) {
+  .rank a:hover, a.standalone:hover { text-decoration: underline; }
+}

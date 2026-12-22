@@ -15,9 +15,12 @@ const items = [me.user,
 const sizes = [["desktop", 1280, 800], ["390", 390, 844], ["800", 800, 900], ["950", 950, 900], ["740", 740, 900]];
 const BASE = process.env.BASE || "http://localhost:4173";
 // [name, path, a selector that means the page has drawn]
-const PAGES = [["overview", "/", "h1"], ["account", "/account", "form.card"]];
+// The overview is ready when its recent-incidents table has rows (the last thing to arrive).
+const PAGES = [["overview", "/", "table tbody tr"], ["account", "/account", "form.card"]];
 let failed = false;
-// Any console error covers a CSP refusal too: Chromium reports "Refused to ..." there.
+// Fails the run on a console error, a page error or a CSP violation (the violation EVENTS are
+// recorded as well: a refusal is not always a console message). A navigation throws the recorded
+// violations away, so call `await page.csp()` before a second goto on the same page.
 const watch = async (page, tag) => {
   const bad = (what) => { console.log(`FAIL ${tag}: ${what}`); failed = true; };
   // The 401 of /auth/me before sign-in is the one answer here that is expected to be an error.
@@ -30,6 +33,32 @@ const watch = async (page, tag) => {
   page.csp = async () => { const v = await page.evaluate(() => window.__csp || []).catch(() => []); v.forEach((x) => bad(`CSP violation: ${x}`)); };
   return page;
 };
+// The overview's chart: every dot sits on its own vertex (the line and the dots are two renderers
+// of one number; a viewBox that drew itself square once left them 407px apart), no card's text
+// spills out of it, and the line chart has the width of the page column.
+function overviewChecks() {
+  const p = [];
+  const svg = document.querySelector(".chart-line");
+  const r = svg && svg.getBoundingClientRect();
+  const verts = svg ? svg.querySelector(".chart-stroke").getAttribute("points").split(" ").map((v) => v.split(",").map(Number)) : [];
+  document.querySelectorAll(".chart-col").forEach((col, i) => {
+    const d = col.querySelector(".chart-dot").getBoundingClientRect();
+    const [x, y] = verts[i];
+    const dx = Math.abs(d.left + d.width / 2 - (r.left + (x / 100) * r.width));
+    const dy = Math.abs(d.top + d.height / 2 - (r.top + (y / 100) * r.height));
+    if (dx > 1.5 || dy > 1.5) p.push(`dot ${i} is ${dx.toFixed(1)}px/${dy.toFixed(1)}px off its vertex`);
+  });
+  document.querySelectorAll(".panels > .card, .stat").forEach((el) => {
+    if (el.scrollWidth > el.clientWidth + 1) p.push(`${el.className} overflows its frame`);
+  });
+  // A shown axis label may spill into its hidden neighbours' room, but not out of the card.
+  const card = document.querySelector(".chart-card").getBoundingClientRect();
+  document.querySelectorAll(".chart-tick").forEach((t) => {
+    const b = t.getBoundingClientRect();
+    if (getComputedStyle(t).visibility !== "hidden" && (b.right > card.right || b.left < card.left)) p.push(`axis label ${t.textContent} leaves the card`);
+  });
+  return p.slice(0, 5);
+}
 (async () => {
   const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   for (const scheme of ["light", "dark"]) for (const [name, width, height] of sizes) {
@@ -49,6 +78,7 @@ const watch = async (page, tag) => {
       await page.screenshot({ path: `${out}/signin-${name}-${scheme}.png` });
     }
     signedIn = true;
+    await page.csp();
     await page.goto(`${BASE}/users`);
     await page.waitForSelector("table");
     await page.screenshot({ path: `${out}/users-${name}-${scheme}.png`, fullPage: true });
@@ -136,8 +166,10 @@ const watch = async (page, tag) => {
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: `${out}/${page_}-${name}-${scheme}.png`, fullPage: true });
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      console.log(page_, name, scheme, over > 0 ? `horizontal overflow ${over}px` : "ok");
-      if (over > 0) failed = true;
+      const problems = over > 0 ? [`horizontal overflow ${over}px`] : [];
+      if (page_ === "overview") problems.push(...await page.evaluate(overviewChecks));
+      console.log(page_, name, scheme, problems.length ? problems.join("; ") : "ok");
+      if (problems.length) failed = true;
       await page.csp();
       await page.close();
     }
