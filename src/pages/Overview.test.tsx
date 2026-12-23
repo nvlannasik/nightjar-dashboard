@@ -157,10 +157,23 @@ describe("the range", () => {
     expect(await screen.findByText(/in the last 7 days/)).toBeInTheDocument();
     expect(asked).toEqual(["30d", "7d"]);
   });
-  it("says it refreshes itself", async () => {
+  it("says it refreshes itself, while the last refresh of what it shows worked", async () => {
     await page();
     expect(screen.getByText("updates every 60s")).toBeInTheDocument();
   });
+  it.each([["overview", "GET /overview", ["overview"]], ["recent incidents", "GET /incidents", ["incidents"]]])(
+    "stops saying it when the %s could not be refreshed", async (_n, route, key) => {
+      let ok = true;
+      api(overview, { [route]: () => (ok ? json(200, route === "GET /overview" ? overview : incidents) : apiError(503, "unavailable", "down")) });
+      renderApp("/");
+      await screen.findByText("incidents investigated");
+      await screen.findByRole("link", { name: "KubernetesContainerOomKiller" });
+      expect(screen.getByText("updates every 60s")).toBeInTheDocument();
+      ok = false;
+      void queryClient.refetchQueries({ queryKey: key });
+      await screen.findByText(/Could not refresh/);
+      expect(screen.queryByText("updates every 60s")).toBeNull();
+    });
 });
 
 describe("the chart", () => {
@@ -291,7 +304,7 @@ describe("when the read fails", () => {
     renderApp("/");
     await screen.findByText("incidents investigated");
     await act(() => queryClient.refetchQueries({ queryKey: ["overview"] }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/Could not refresh\. Showing data from/));
+    await waitFor(() => expect(screen.getByRole("status").closest("p")).toHaveTextContent(/Could not refresh\. Showing data from/));
     expect(screen.getByText("incidents investigated")).toBeInTheDocument();
     expect(tile("Open")).toHaveTextContent(String(open(overview)));
   });

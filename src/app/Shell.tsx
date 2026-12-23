@@ -58,6 +58,8 @@ export function Shell() {
   // Nothing for zero, while loading or when the read failed: a stale or missing count must not read as "all quiet".
   const open = useOpenCount();
   const firing = open.data && !open.isError && open.data.count > 0 ? fmtOpen(open.data) : null;
+  // A failed read is shown as unread, not as zero: a quiet "?" with no tone.
+  const unread = open.isError;
 
   // The drawer is a checkbox (the TS dashboard's script-free disclosure); in an SPA nothing
   // reloads, so picking a destination has to close it by hand (and a shared 403 clears with the page).
@@ -97,9 +99,10 @@ export function Shell() {
           <li key={n.to}>
             {/* The count is part of the link's name, not a second thing to announce. */}
             <Link to={n.to} aria-current={current(n, pathname) ? "page" : undefined}
-              aria-label={n.firing && firing ? `${n.label}, ${firing} firing now` : undefined}>
+              aria-label={n.firing ? (firing ? `${n.label}, ${firing} firing now` : unread ? `${n.label}, the number firing could not be read` : undefined) : undefined}>
               {n.icon}<span className="lbl">{n.label}</span>
               {n.firing && firing && <span className="rail-count" aria-hidden="true">{firing}</span>}
+              {n.firing && unread && <span className="rail-count" data-unread="" aria-hidden="true">?</span>}
             </Link>
           </li>
         ))}

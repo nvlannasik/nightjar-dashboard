@@ -12,12 +12,18 @@ suite("error copy", () => {
     expect(describe(e(503, "busy", "x", 1))).toBe("The server is busy, try again in 1 s.");
     expect(describe(e(401, "invalid_credentials", "x"))).toBe("Wrong username or password.");
   });
-  it("502, 503 unavailable and 504 say the agent is not reachable, API body or not", () => {
+  it("502, 504 and a 503 with no API code say the agent is not reachable", () => {
     const want = "The agent is not reachable right now. Try again in a minute.";
-    expect(describe(e(503, "unavailable", "try again shortly"))).toBe(want);
     // nginx's own pages carry no API code: client.ts names those "error".
     for (const status of [502, 503, 504]) expect(describe(e(status, "error", `Request failed (${status})`))).toBe(want);
-    // A 503 the API explains keeps its explanation.
+  });
+  it("the API's own 503 unavailable means the agent answered and could not read a source", () => {
+    expect(describe(e(503, "unavailable", "try again shortly"))).toBe("The agent is running but could not read this. Try again in a minute.");
+  });
+  it("a 403 without the API's error is something in front of the agent", () => {
+    expect(describe(e(403, "error", "Request failed (403)"))).toBe("Something in front of the agent refused this request. Reload the page.");
+  });
+  it("a 503 the API explains keeps its explanation", () => {
     expect(describe(e(503, "no_database", "the dashboard API needs Postgres"))).toBe("The dashboard API needs Postgres");
   });
   it("413 has its own sentence, from the agent or from nginx", () => {

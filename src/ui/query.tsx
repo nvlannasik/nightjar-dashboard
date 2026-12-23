@@ -23,8 +23,9 @@ export function QueryView<T>({ query, notFound, children }: {
     return (
       <>
         {query.isError && (
-          <p role="status" className="note">
-            Could not refresh. Showing data from {fmtAgo(new Date(query.dataUpdatedAt).toISOString(), now)}.
+          // Only the fact is the live region: the age changes every minute and would be read out again.
+          <p className="note">
+            <span role="status">Could not refresh.</span> Showing data from {fmtAgo(new Date(query.dataUpdatedAt).toISOString(), now)}.
           </p>
         )}
         {children(query.data)}

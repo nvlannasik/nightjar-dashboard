@@ -48,9 +48,11 @@ const middleware: Middleware = {
     const code = body?.error?.code;
     if (response.status === 403) {
       // A stale CSRF token is not a permission problem: refetch `me` (it carries the token) and
-      // let the caller show "try again". Any other 403 is shared: the page area shows Forbidden.
+      // let the caller show "try again". A 403 with the API's own code is shared: the page area
+      // shows Forbidden. One without it (an HTML challenge page from in front of the agent) is not
+      // a permission: describe() says what it is.
       if (code === "csrf") void queryClient.invalidateQueries({ queryKey: ME_KEY });
-      else setForbidden(true);
+      else if (code) setForbidden(true);
       return;
     }
     if (OWN_401.has(path)) return;
@@ -62,11 +64,23 @@ const middleware: Middleware = {
   },
 };
 
+/** The API's own longest budget is 30 s; a read with no answer by then is not coming. */
+export const READ_TIMEOUT_MS = 45_000;
+
 // A relative baseUrl would break outside a browser (Request needs an absolute URL), and fetch is
-// looked up at call time so tests can stub it.
+// looked up at call time so tests can stub it. A dropped Wi-Fi leaves a request open for minutes,
+// and a page would show old data under "updates every 60s" all that time: a read is aborted after
+// READ_TIMEOUT_MS and fails like any other. A write is not: whether it ran is not for a timer to
+// decide. The timer is left to fire after the answer: aborting a finished request does nothing,
+// and one still reading its body stops.
 export const api = createClient<paths>({
   baseUrl: new URL("/api/v1", globalThis.location.origin).href,
-  fetch: (req) => globalThis.fetch(req),
+  fetch: (req) => {
+    if (!SAFE.has(req.method)) return globalThis.fetch(req);
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(new DOMException("The request timed out.", "TimeoutError")), READ_TIMEOUT_MS);
+    return globalThis.fetch(new Request(req, { signal: AbortSignal.any([req.signal, stop.signal]) }));
+  },
 });
 api.use(middleware);
 

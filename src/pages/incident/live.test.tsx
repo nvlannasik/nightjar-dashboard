@@ -45,7 +45,8 @@ describe("an open page keeps up with the incident", () => {
     renderApp("/incidents/112");
     await settle(); await settle();
     await settle(61_000); await settle();
-    expect(screen.getByRole("status")).toHaveTextContent(/^Could not refresh\. Showing data from/);
+    expect(screen.getByRole("status")).toHaveTextContent(/^Could not refresh\.$/);
+    expect(screen.getByRole("status").closest("p")).toHaveTextContent(/^Could not refresh\. Showing data from/);
     expect(screen.getByRole("heading", { level: 1, name: incident.alertname })).toBeInTheDocument();
     expect(screen.getByText("Still firing")).toBeInTheDocument();
   });

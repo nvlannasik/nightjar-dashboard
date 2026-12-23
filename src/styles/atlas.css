@@ -446,6 +446,8 @@ details > summary { min-height: 1.5rem; }
   font-family: var(--font-data); font-size: var(--fs-2xs); font-weight: 700;
   font-variant-numeric: tabular-nums; line-height: 1.6;
 }
+/* A count that could not be read: no fill, no tone, only a mark that the number is missing. */
+.rail-count[data-unread] { background: transparent; color: var(--text-dim); font-weight: 500; }
 /* The badge is the rail's accent with ink figures (7.65:1), not the critical tint it used to
    be: that tint is a pale wash made for a white page and reads as a hole in an ink column,
    and the one saturated mark the rail has is enough to make a count findable. What the count

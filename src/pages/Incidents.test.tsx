@@ -117,11 +117,13 @@ describe("asking the API", () => {
     expect(screen.queryByText("No incidents match these filters.")).toBeNull();
     expect(screen.getByRole("button", { name: "Apply filters" })).toBeInTheDocument();
   });
-  it("only unfiltered page 1 refetches by itself", async () => {
+  it("page 1 refetches by itself, with any filter; a later page does not", async () => {
     api();
-    for (const [path, live] of [["/incidents", true], ["/incidents?page=2", false], ["/incidents?severity=critical", false], ["/incidents?verdict=worse", false]] as const) {
+    for (const [path, live] of [["/incidents", true], ["/incidents?severity=critical", true], ["/incidents?verdict=worse", true],
+      ["/incidents?page=2", false], ["/incidents?severity=critical&page=2", false]] as const) {
       await withRows(path);
-      expect(refreshes(), path).toEqual([live ? 60_000 : false]);
+      // Not live: only the client's default, which asks again just after a failure.
+      expect(refreshes(), path).toEqual([live ? 60_000 : expect.any(Function)]);
       cleanup();
     }
   });
@@ -347,5 +349,39 @@ describe("a read that fails", () => {
     up = true;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findAllByRole("row")).toHaveLength(11);
+  });
+});
+
+describe("when the list cannot be refreshed or the count cannot be read", () => {
+  const flip = (ok: boolean) => ok ? json(200, incidents) : apiError(503, "unavailable", "down");
+  it("'updates every 60s' is shown only while the last refresh worked", async () => {
+    let ok = true;
+    api(() => flip(ok));
+    await withRows("/incidents");
+    expect(screen.getByText("updates every 60s")).toBeInTheDocument();
+    ok = false;
+    void queryClient.refetchQueries({ queryKey: ["incidents"] });
+    expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
+    expect(screen.queryByText("updates every 60s")).toBeNull();
+  });
+  it("a firing count that could not be read is not shown as none: the lede says so", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()), "GET /incidents": () => json(200, incidents),
+      "GET /incidents/open-count": () => apiError(503, "unavailable", "down"),
+    });
+    renderApp("/incidents");
+    await screen.findAllByRole("row");
+    expect(await screen.findByText(/the number firing now could not be read/)).toBeInTheDocument();
+    expect(screen.queryByText(/firing now$/)).toBeNull();
+  });
+  it("while the count loads for the first time the lede says nothing about it", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()), "GET /incidents": () => json(200, incidents),
+      "GET /incidents/open-count": () => new Promise<Response>(() => {}),
+    });
+    renderApp("/incidents");
+    await screen.findAllByRole("row");
+    expect(screen.queryByText(/firing now/)).toBeNull();
+    expect(screen.queryByText(/could not be read/)).toBeNull();
   });
 });

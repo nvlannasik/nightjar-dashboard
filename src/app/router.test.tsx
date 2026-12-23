@@ -20,20 +20,44 @@ describe("session handling", () => {
 });
 
 describe("when /auth/me fails", () => {
-  it("a 5xx shows Cannot reach the agent with a retry, not sign-in", async () => {
-    let up = false;
-    mockApi({ "GET /auth/me": () => (up ? json(200, meOf()) : apiError(503, "unavailable", "down")) });
+  const reloads = () => { const reload = vi.fn(); vi.stubGlobal("location", { ...window.location, reload }); return reload; };
+  it("a 5xx says why, keeps the session out of it, and its button reloads the page (only a reload lets a challenge run)", async () => {
+    mockApi({ "GET /auth/me": () => apiError(503, "unavailable", "down") });
+    const reload = reloads();
     const router = renderApp("/");
-    expect(await screen.findByRole("heading", { name: "Cannot reach the agent" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cannot open the dashboard" })).toBeInTheDocument();
+    expect(screen.getByText(/The agent is running but could not read this\./)).toBeInTheDocument();
+    expect(screen.getByText(/Your session is not affected\./)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
-    up = true;
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Reload this page" }));
+    expect(reload).toHaveBeenCalledOnce();
   });
   it("a network failure is the same", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
     renderApp("/");
-    expect(await screen.findByRole("heading", { name: "Cannot reach the agent" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cannot open the dashboard" })).toBeInTheDocument();
+    expect(screen.getByText(/Cannot reach the agent\./)).toBeInTheDocument();
+  });
+  it("a challenge page in front of the agent is named, not blamed on the agent", async () => {
+    mockApi({ "GET /auth/me": () => new Response("<html>Just a moment</html>", { status: 403, headers: { "content-type": "text/html" } }) });
+    renderApp("/");
+    expect(await screen.findByText(/Something in front of the agent refused this request\. Reload the page\./)).toBeInTheDocument();
+  });
+});
+
+describe("a 403", () => {
+  const open = (r: () => Response) => {
+    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /postmortems": r, "GET /incidents/open-count": () => json(200, openCount) });
+    renderApp("/postmortems");
+  };
+  it("without the API's own error (a challenge page) is not Forbidden", async () => {
+    open(() => new Response("<html>Just a moment</html>", { status: 403, headers: { "content-type": "text/html" } }));
+    expect(await screen.findByText("Something in front of the agent refused this request. Reload the page.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /don.t have access/i })).toBeNull();
+  });
+  it("with the API's own code is Forbidden", async () => {
+    open(() => apiError(403, "forbidden", "forbidden"));
+    expect(await screen.findByRole("heading", { name: /don.t have access/i })).toBeInTheDocument();
   });
 });
 
@@ -46,7 +70,7 @@ describe("sign-out", () => {
     });
     const router = renderApp("/");
     await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not sign out. The agent is not reachable right now.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not sign out. The agent is running but could not read this.");
     expect(router.state.location.pathname).toBe("/");
     expect(screen.getByRole("heading", { name: "Overview" })).toBeInTheDocument();
   });
@@ -113,7 +137,7 @@ describe("a page that fails to render", () => {
 });
 
 describe("the rail's Incidents entry", () => {
-  const rail = async (count: () => Response) => {
+  const rail = async (count: () => Response | Promise<Response>) => {
     mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /incidents/open-count": count });
     renderApp("/");
     return within(await screen.findByRole("navigation", { name: "Primary" }));
@@ -135,11 +159,16 @@ describe("the rail's Incidents entry", () => {
     const r = await rail(() => json(200, { count: 0, capped: false }));
     expect(await link(r, "Incidents")).toHaveTextContent(/^Incidents$/);
   });
-  it("has no badge when the count could not be read, or while it is loading", async () => {
+  it("a count that could not be read is a quiet ? in the badge's place, and the link's name says so", async () => {
     const r = await rail(() => apiError(503, "unavailable", "down"));
-    const l = await link(r, "Incidents");
-    expect(l).toHaveTextContent(/^Incidents$/);
-    await waitFor(() => expect(r.queryByText("3")).toBeNull());
+    const l = await link(r, "Incidents, the number firing could not be read");
+    expect(l).toHaveTextContent("Incidents?");
+    expect(l.querySelector(".rail-count")).toHaveAttribute("data-unread");
+    expect(r.queryByText("0")).toBeNull();
+  });
+  it("has no badge while the count is loading for the first time", async () => {
+    const r = await rail(() => new Promise<Response>(() => {}));
+    expect(await link(r, "Incidents")).toHaveTextContent(/^Incidents$/);
   });
   it("is current on a list and on an incident under it", async () => {
     mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /incidents/open-count": () => json(200, openCount) });

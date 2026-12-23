@@ -1,6 +1,7 @@
 import { createBrowserRouter, createMemoryRouter, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router";
 import type { RouteObject } from "react-router";
 import { setUnauthorizedHandler } from "../api/client";
+import { describe } from "../api/messages";
 import { RequireRole } from "../auth/RequireRole";
 import { SignIn } from "../auth/SignIn";
 import { useMe } from "../auth/useMe";
@@ -17,16 +18,17 @@ import { Postmortems } from "../pages/Postmortems";
 import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
 
-/** /auth/me failed for a reason that is not "signed out": say so, never show sign-in for it. */
-function Unreachable({ retry, busy }: { retry: () => void; busy: boolean }) {
+/** /auth/me failed for a reason that is not "signed out": say why, never show sign-in for it. */
+function Unreachable({ error }: { error: unknown }) {
   useBare();
   return (
     <div className="pane">
       <main id="main">
         <section className="signin">
-          <h1>Cannot reach the agent</h1>
-          <p className="signin-lede">The dashboard could not get an answer from the API. Your session is not affected.</p>
-          <Button className="w-full" disabled={busy} onClick={retry}>Try again</Button>
+          <h1>Cannot open the dashboard</h1>
+          <p className="signin-lede">{describe(error)} Your session is not affected.</p>
+          {/* A reload, not a refetch: a challenge in front of the agent can only run in a page load. */}
+          <Button className="w-full" onClick={() => window.location.reload()}>Reload this page</Button>
         </section>
       </main>
     </div>
@@ -35,12 +37,12 @@ function Unreachable({ retry, busy }: { retry: () => void; busy: boolean }) {
 
 /** Everything inside needs a session: no `me` means sign in, and come back to this path. */
 function RequireAuth() {
-  const { data: me, isPending, isError, refetch, isFetching } = useMe();
+  const { data: me, isPending, isError, error } = useMe();
   const loc = useLocation();
   if (isPending) return null;
   if (me) return <Outlet />;
   // A 5xx or a network failure is not a 401: it must not look like being signed out.
-  if (isError) return <Unreachable retry={() => void refetch()} busy={isFetching} />;
+  if (isError) return <Unreachable error={error} />;
   return <Navigate replace to={`/sign-in?next=${encodeURIComponent(loc.pathname + loc.search)}`} />;
 }
 

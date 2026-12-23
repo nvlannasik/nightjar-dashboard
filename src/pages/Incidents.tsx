@@ -29,13 +29,17 @@ function Chips({ f }: { f: Filters }) {
 export function Incidents() {
   const f = parseFilters(useSearchParams()[0]);
   const filtered = Object.entries(f).some(([k, v]) => k !== "page" && v !== null);
-  // Unfiltered page 1 is the watch view. Anything else is a query someone is working on, and a
-  // list that reloads under them mid-row is worse than a stale one.
-  const live = !filtered && f.page === 1;
+  // Page 1 is live, with any filter: the Overview's tiles lead here with a filter ("Open"), and a
+  // list of "firing" rows that ages without the new ones is the worse fault. A background refetch
+  // swaps rows in place (placeholderData keeps them while it runs), it is not a page reload.
+  // Later pages are not: a reader paging through is working on a fixed query.
+  const live = f.page === 1;
   const q = useIncidents(toApi(f), { live });
   const open = useOpenCount();
   const now = useNow();
   const firing = open.data && !open.isError && open.data.count > 0 ? open.data : null;
+  // A count that could not be read must not look like none.
+  const unread = open.isError;
   const p = q.data;
   // The rows and the total on screen answer the PREVIOUS request while this one loads: the
   // figures about them are withheld, and an old empty answer is not claimed for new filters.
@@ -50,9 +54,10 @@ export function Incidents() {
         lede={p && <>
           {pending ? "Loading…" : <>{fmtInt(p.total)}{p.capped ? "+" : ""} incident{plural(p.total)}{filtered ? " match these filters" : ""}</>}
           {firing && <> · <strong>{fmtOpen(firing)} firing now</strong></>}
+          {unread && <> · the number firing now could not be read</>}
         </>}
         tools={<>
-          {live && <span className="page-note live">updates every {REFRESH_MS / 1000}s</span>}
+          {live && !q.isError && <span className="page-note live">updates every {REFRESH_MS / 1000}s</span>}
           <Seg label="Incident state" items={states.map(([label, resolved]) => ({
             label, to: link({ resolved }), current: f.resolved === resolved, count: label === "Firing" && firing ? fmtOpen(firing) : undefined,
           }))} />

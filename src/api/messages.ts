@@ -13,7 +13,8 @@ const COPY: Record<string, (e: ApiError) => string> = {
   last_admin: () => "At least one active admin must remain.",
   username_taken: () => "That username is already taken.",
   email_taken: () => "That email address is already in use.",
-  unavailable: () => UNREACHABLE,
+  // The API's own 503: the agent answered, and a source it reads (the database) did not.
+  unavailable: () => "The agent is running but could not read this. Try again in a minute.",
   too_large: () => TOO_LARGE,
   invalid_username: () => "A username is 3–32 characters: lower-case letters, digits, “.”, “_” or “-”, starting with a letter or digit.",
   invalid_email: () => "That email address is not valid.",
@@ -24,7 +25,8 @@ const COPY: Record<string, (e: ApiError) => string> = {
 };
 
 // nginx's own error pages carry no API code (client.ts calls that "error"): the status says what happened.
-const NO_CODE: Record<number, string> = { 413: TOO_LARGE, 502: UNREACHABLE, 503: UNREACHABLE, 504: UNREACHABLE };
+// A 403 with no code is not the agent's: the site is behind Cloudflare, which can answer a background request with a challenge page.
+const NO_CODE: Record<number, string> = { 403: "Something in front of the agent refused this request. Reload the page.", 413: TOO_LARGE, 502: UNREACHABLE, 503: UNREACHABLE, 504: UNREACHABLE };
 
 const capitalise = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 

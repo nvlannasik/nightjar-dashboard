@@ -25,7 +25,8 @@ export function useIncidents(query: ListQuery, { live: poll }: { live: boolean }
     queryKey: ["incidents", params],
     queryFn: () => call(api.GET("/incidents", { params: { query: params } })),
     placeholderData: keepPreviousData,
-    refetchInterval: poll ? REFRESH_MS : false,
+    // Not live: say nothing, so the client's default (retry a failed read every minute) stands.
+    ...(poll ? live : {}),
   });
 }
 

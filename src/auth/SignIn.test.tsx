@@ -1,6 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { ME_KEY } from "../api/client";
+import { queryClient } from "../api/queryClient";
 import { apiError, expectPlainTyping, json, meOf, mockApi, renderApp } from "../test/harness";
 
 async function signIn() {
@@ -22,6 +24,18 @@ describe("sign-in", () => {
     await signIn();
     await waitFor(() => expect(router.state.location.pathname).toBe("/incidents/42"));
     expect(router.state.location.search).toBe("?tab=rca");
+  });
+
+  it("starts from an empty cache: the next user of this browser may have a lower role", async () => {
+    mockApi({
+      "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
+      "POST /auth/login": () => json(200, meOf()),
+    });
+    renderApp("/sign-in");
+    queryClient.setQueryData(["users"], [{ username: "someone-else" }]);
+    await signIn();
+    await waitFor(() => expect(queryClient.getQueryData(ME_KEY)).toBeDefined());
+    expect(queryClient.getQueryData(["users"])).toBeUndefined();
   });
 
   it.each(["//evil.example", "https://evil.example", "/\\evil.example"])(

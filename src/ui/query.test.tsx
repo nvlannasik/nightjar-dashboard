@@ -32,7 +32,7 @@ it("with no data and an error, says so, says why, and Try again refetches", asyn
     .mockResolvedValueOnce("back");
   show(fn);
   expect(await screen.findByText("Could not load this.")).toBeInTheDocument();
-  expect(screen.getByText("The agent is not reachable right now. Try again in a minute.")).toBeInTheDocument();
+  expect(screen.getByText("The agent is running but could not read this. Try again in a minute.")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("data: back")).toBeInTheDocument();
   expect(fn).toHaveBeenCalledTimes(2);
@@ -44,7 +44,9 @@ it("with older data and an error, keeps the data under a note that says how old 
   show(() => Promise.reject(new ApiError(503, "unavailable", "store down")), undefined, qc);
   expect(screen.getByText("data: old")).toBeInTheDocument();
   const note = await screen.findByRole("status");
-  expect(note).toHaveTextContent("Could not refresh. Showing data from 3m ago.");
+  // Only the fact is announced: the age moves every minute and would be read out again each time.
+  expect(note).toHaveTextContent(/^Could not refresh\.$/);
+  expect(note.closest("p")).toHaveTextContent("Could not refresh. Showing data from 3m ago.");
   expect(screen.getByText("data: old")).toBeInTheDocument();
   expect(screen.queryByText("Could not load this.")).not.toBeInTheDocument();
 });

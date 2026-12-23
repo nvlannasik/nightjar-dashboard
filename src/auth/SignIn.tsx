@@ -30,6 +30,8 @@ export function SignIn() {
           body: { username: String(f.get("username")), password: String(f.get("password")) },
         }),
       );
+      // Entries now live for an hour, and the next user of this browser may have a lower role.
+      qc.clear();
       qc.setQueryData(ME_KEY, me);
       void navigate(safeNext(params.get("next")), { replace: true });
     } catch (err) {
