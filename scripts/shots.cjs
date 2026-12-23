@@ -6,6 +6,11 @@
 // error, page error or CSP refusal, on horizontal overflow, and when a control the user must
 // reach is covered by another element (elementFromPoint), at any width.
 // A page added to PAGES is shot at four widths in both schemes and held to the same checks.
+// Four checks of behaviour at the end (the drawer, an hour offline, Back after ten minutes, a hash
+// link under the bar) move the page's own clock with the browser's clock control (page.clock) and
+// never wait. They fail on the faults of e0c44ed. To run only those: ONLY=behaviour as well:
+//   ONLY=behaviour PW=... CHROME=... node scripts/shots.cjs <outdir>
+// BASE=http://host:port points the run at another server (the default is localhost:4173).
 const { chromium } = require(process.env.PW || "playwright");
 const out = process.argv[2];
 const me = { user: { id: 1, username: "alice", display_name: "Alice Admin", email: null, role: "admin", disabled: false, created_at: "2026-12-01T00:00:00Z", last_login_at: "2026-12-21T01:00:00Z" }, csrf_token: "t" };
@@ -155,6 +160,13 @@ function monitorChecks() {
 }
 (async () => {
   const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  if (process.env.ONLY !== "behaviour") await visual(b);
+  await behaviour(b);
+  await b.close();
+  process.exit(failed ? 1 : 0);
+})();
+
+async function visual(b) {
   for (const scheme of ["light", "dark"]) for (const [name, width, height] of sizes) {
     const ctx = await b.newContext({ viewport: { width, height }, colorScheme: scheme });
     const page = await watch(await ctx.newPage(), `users ${name} ${scheme}`);
@@ -435,6 +447,89 @@ function monitorChecks() {
     await page.csp();
     await ctx.close();
   }
-  await b.close();
-  process.exit(failed ? 1 : 0);
-})();
+}
+
+
+// What the pages DO, not how they look. The browser's own clock moves time (page.clock): an hour
+// offline and ten minutes away are a fastForward, and nothing here waits for them.
+async function behaviour(b) {
+  const check = async (name, scheme, width, height, fn) => {
+    const ctx = await b.newContext({ viewport: { width, height }, colorScheme: scheme });
+    const page = await watch(await ctx.newPage(), `${name} ${width}x${height} ${scheme}`);
+    // Going offline is a failed fetch, which the browser logs as a console error: it is the point.
+    page.removeAllListeners("console");
+    const bad = [];
+    try { await fn(page, ctx, bad); } catch (e) { bad.push(`threw: ${String(e.message).split("\n")[0]}`); }
+    console.log(name, `${width}x${height}`, scheme, bad.length ? bad.join("; ") : "ok");
+    if (bad.length) failed = true;
+    await page.csp();
+    await ctx.close();
+  };
+  // The drawer slides for .22s: read it once it has stopped.
+  const burger = async (page) => { await page.click("label.nav-toggle"); await page.waitForTimeout(400); };
+  const rail = async (page) => { await page.waitForTimeout(400); return page.evaluate(() => { const r = document.querySelector(".rail"); const b = r.getBoundingClientRect(), c = getComputedStyle(r); return c.visibility === "visible" && b.left >= 0 && b.right > 0; }); };
+  for (const scheme of ["light", "dark"]) {
+    // 1. The phone's drawer opens, closes, and closes when the destination is the page it is on.
+    await check("drawer", scheme, 390, 844, async (page, _c, bad) => {
+      await page.goto(`${BASE}/incidents?severity=critical`);
+      await page.waitForSelector("table tbody tr");
+      if (await rail(page)) bad.push("the drawer is open before it was asked");
+      await burger(page);
+      if (!(await rail(page))) bad.push("the burger did not open the drawer");
+      await page.screenshot({ path: `${out}/drawer-open-390-${scheme}.png` });
+      await burger(page);
+      if (await rail(page)) bad.push("the burger did not close the drawer");
+      await burger(page);
+      await page.click('.rail nav a[href="/incidents"]'); // the path it is on, without the filter
+      await page.waitForFunction(() => location.search === "");
+      if (await rail(page)) bad.push("the drawer stayed open after a link to the path it is on");
+      await burger(page);
+      await page.click('.rail nav a[href="/postmortems"]');
+      await page.waitForSelector("h1:has-text('Postmortems')");
+      if (await rail(page)) bad.push("the drawer stayed open after a link to another page");
+    });
+    // 2. An hour offline: the page keeps its data under the note, and a page opened meanwhile says it could not load.
+    await check("an hour offline", scheme, 1280, 800, async (page, ctx, bad) => {
+      await page.clock.install();
+      await page.goto(`${BASE}/incidents/112`);
+      await page.waitForSelector("#harness tbody tr");
+      await ctx.setOffline(true);
+      await page.clock.fastForward("01:00:00");
+      await page.waitForSelector("p.note:has-text('Could not refresh')", { timeout: 5000 }).catch(() => bad.push("an open page shows no 'Could not refresh' note after an hour offline"));
+      if (await page.locator("#harness tbody tr").count() === 0) bad.push("the open page lost its data");
+      await page.click('.rail nav a[href="/postmortems"]');
+      await page.waitForSelector("text=Could not load this.", { timeout: 5000 }).catch(() => bad.push("a page opened offline does not say it could not load"));
+      if (await page.locator("text=Loading…").count()) bad.push("'Loading…' is still on the page");
+      await page.screenshot({ path: `${out}/offline-${scheme}.png` });
+      // Back online, it comes back by itself within the minute the failed read waits.
+      await ctx.setOffline(false);
+      await page.clock.fastForward("01:00");
+      await page.waitForSelector("table tbody tr", { timeout: 5000 }).catch(() => bad.push("a page that failed does not come back by itself"));
+    });
+    // 3. Back after ten minutes on another page lands where the reader was.
+    await check("back after ten minutes", scheme, 390, 844, async (page, _c, bad) => {
+      await page.clock.install();
+      await page.goto(`${BASE}/incidents/112`);
+      await page.waitForSelector("#harness tbody tr");
+      await page.evaluate(() => scrollTo(0, 2000));
+      const was = await page.evaluate(() => scrollY);
+      if (was < 1000) bad.push(`the page is too short to test (${was}px)`);
+      await page.evaluate(() => document.querySelector('a[href="/postmortems"]').click());
+      await page.waitForSelector("h1:has-text('Postmortems')");
+      await page.clock.fastForward("10:00");
+      await page.goBack();
+      await page.waitForSelector("#harness tbody tr", { timeout: 5000 }).catch(() => bad.push("Back did not bring the incident page back whole"));
+      await page.waitForTimeout(500);
+      const now = await page.evaluate(() => scrollY);
+      if (Math.abs(now - was) > 40) bad.push(`Back landed at ${now}px, the reader was at ${was}px`);
+    });
+    // 4. A link to a panel lands below the bar, not under it.
+    await check("hash link under the bar", scheme, 390, 844, async (page, _c, bad) => {
+      await page.goto(`${BASE}/incidents/112#remediation`);
+      await page.waitForSelector("#harness tbody tr");
+      await page.waitForTimeout(500);
+      const r = await page.evaluate(() => ({ top: document.getElementById("remediation").getBoundingClientRect().top, bar: document.querySelector(".topbar").getBoundingClientRect().bottom }));
+      if (r.top < r.bar) bad.push(`the panel starts at ${r.top.toFixed(0)}px, under the bar that ends at ${r.bar.toFixed(0)}px`);
+    });
+  }
+}
