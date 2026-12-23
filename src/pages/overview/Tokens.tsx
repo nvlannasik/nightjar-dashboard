@@ -9,7 +9,7 @@ type Tokens = components["schemas"]["TokenTotals"];
 type Line = components["schemas"]["TokenLine"];
 
 // Only the priced backends add up (an unpriced one is not $0), so the total says what it covers.
-function pricedTotal(lines: Line[]): string {
+export function pricedTotal(lines: Line[]): string {
   const priced = lines.flatMap((l) => (l.cost_usd === null ? [] : [l.cost_usd]));
   return priced.length ? `${fmtUsd(priced.reduce((a, b) => a + b, 0))} on priced backends` : "";
 }
@@ -43,7 +43,7 @@ function TokenFigures({ t }: { t: Tokens }) {
   );
 }
 
-function Cost({ line: l }: { line: Line }) {
+export function Cost({ line: l }: { line: Line }) {
   if (l.input + l.output === 0) return <span className="meta">not reported</span>;
   return l.cost_usd === null ? <span className="meta">not priced</span> : <>{fmtUsd(l.cost_usd)}</>;
 }

@@ -74,7 +74,7 @@ function fixtureApi(method, url) {
     case path === "/incidents": return [200, incidents(url.searchParams)];
     case path === "/incidents/open-count": return [200, fx.openCount];
     case /^\/incidents\/\d+$/.test(path): return id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : [404, NOT_FOUND];
-    case /^\/incidents\/\d+\/harness$/.test(path): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : id === fx.incident.id ? [200, fx.harness] : [404, NOT_FOUND];
+    case /^\/incidents\/\d+\/harness$/.test(path): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : id === fx.incident.id ? [200, fx.harness] : id === fx.incidentEmpty.id ? [200, { items: [] }] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/postmortem$/.test(path): return id === fx.postmortem.incident_id ? [200, fx.postmortem] : [404, NOT_FOUND];
     case path === "/postmortems": return [200, fx.postmortems];
     case path === "/digests": return [200, fx.digests];

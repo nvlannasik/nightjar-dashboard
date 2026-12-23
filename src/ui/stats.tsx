@@ -16,6 +16,8 @@ export type Stat = {
   hrefLabel?: string;
   /** The one figure the page is ABOUT; at most one per shelf. */
   lead?: boolean;
+  /** The value is an identifier (a namespace): the browser must not translate it. */
+  ident?: boolean;
 };
 
 // `facts` is a shelf of identity (a namespace, a timestamp) rather than measurement; `pair` is
@@ -34,7 +36,7 @@ export function StatList({ items, variant }: { items: Stat[]; variant?: "facts" 
               : <span className="lbl">{s.label}</span>}
             {s.delta}
           </dt>
-          <dd>{s.value}{s.sub && <span>{s.sub}</span>}</dd>
+          <dd translate={s.ident ? "no" : undefined}>{s.value}{s.sub && <span>{s.sub}</span>}</dd>
         </div>
       ))}
     </dl>

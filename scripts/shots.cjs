@@ -17,7 +17,9 @@ const BASE = process.env.BASE || "http://localhost:4173";
 // [name, path, a selector that means the page has drawn]
 // The overview is ready when its recent-incidents table has rows (the last thing to arrive).
 const PAGES = [["overview", "/", "table tbody tr"], ["account", "/account", "form.card"],
-  ["incidents", "/incidents", "table tbody tr"], ["incidents-filtered", "/incidents?severity=critical&verdict=worse", "table tbody tr"]];
+  ["incidents", "/incidents", "table tbody tr"], ["incidents-filtered", "/incidents?severity=critical&verdict=worse", "table tbody tr"],
+  // The incident page: the full fixture (ready when the harness, its last panel, has rows) and the TS-agent row (id 106).
+  ["incident", "/incidents/112", "#harness tbody tr"], ["incident-empty", "/incidents/106", ".lifecycle"]];
 let failed = false;
 // Fails the run on a console error, a page error or a CSP violation (the violation EVENTS are
 // recorded as well: a refusal is not always a console message). A navigation throws the recorded
@@ -85,6 +87,34 @@ function listChecks() {
   if (wrap && wrap.scrollWidth > wrap.clientWidth + 1) p.push(`table frame scrolls sideways (${wrap.scrollWidth} > ${wrap.clientWidth})`);
   const card = document.querySelector(".card.flush");
   if (card && card.scrollWidth > card.clientWidth + 1) p.push("the list card overflows its frame");
+  return p.slice(0, 6);
+}
+// The incident page: the lifecycle fits its frame, the facts and the table of contents sit BESIDE
+// the analysis exactly where the table of contents is shown (and above it where it is not), no
+// table scrolls sideways in its frame, and every entry of the contents is a target of 24px or more.
+function incidentChecks() {
+  const p = [];
+  const side = document.querySelector(".detail-side"), main = document.querySelector(".detail-main");
+  const toc = document.querySelector(".toc");
+  const beside = side.getBoundingClientRect().left >= main.getBoundingClientRect().right - 1;
+  const shown = getComputedStyle(toc).display !== "none";
+  if (beside !== shown) p.push(`the contents are ${shown ? "shown" : "hidden"} but the facts are ${beside ? "beside" : "above"} the analysis`);
+  if (!beside && side.getBoundingClientRect().bottom > main.getBoundingClientRect().top + 1) p.push("the facts overlap the analysis");
+  const lc = document.querySelector(".lifecycle");
+  if (lc.scrollWidth > lc.clientWidth + 1) p.push("the lifecycle overflows its frame");
+  document.querySelectorAll(".table-wrap").forEach((w, i) => {
+    if (w.scrollWidth > w.clientWidth + 1) p.push(`table ${i} scrolls sideways (${w.scrollWidth} > ${w.clientWidth})`);
+  });
+  document.querySelectorAll(".card, .stat").forEach((el) => {
+    if (el.scrollWidth > el.clientWidth + 1) p.push(`${el.className} overflows its frame`);
+  });
+  if (shown) document.querySelectorAll(".toc a").forEach((a) => {
+    const r = a.getBoundingClientRect();
+    if (r.height < 24) p.push(`contents entry ${a.textContent} is ${r.height.toFixed(0)}px tall`);
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (hit && !a.contains(hit)) p.push(`contents entry ${a.textContent} is covered`);
+  });
+  document.querySelectorAll(".page-actions a").forEach((a) => { if (a.getBoundingClientRect().height < 24) p.push(`action ${a.textContent} is under 24px`); });
   return p.slice(0, 6);
 }
 (async () => {
@@ -199,11 +229,35 @@ function listChecks() {
       const problems = over > 0 ? [`horizontal overflow ${over}px`] : [];
       if (page_ === "overview") problems.push(...await page.evaluate(overviewChecks));
       if (page_.startsWith("incidents")) problems.push(...await page.evaluate(listChecks));
+      if (page_.startsWith("incident") && !page_.startsWith("incidents")) {
+        problems.push(...await page.evaluate(incidentChecks));
+        // Following "On this page" moves the scroll, not the address, and not to the top.
+        if (page_ === "incident" && await page.evaluate(() => getComputedStyle(document.querySelector(".toc")).display !== "none")) {
+          await page.click('.toc a[href="#remediation"]');
+          const after = await page.evaluate(() => [location.pathname + location.search, scrollY]);
+          if (after[0] !== "/incidents/112") problems.push(`the contents link changed the address to ${after[0]}`);
+          if (after[1] <= 0) problems.push("the contents link scrolled nowhere");
+        }
+      }
       console.log(page_, name, scheme, problems.length ? problems.join("; ") : "ok");
       if (problems.length) failed = true;
       await page.csp();
       await page.close();
     }
+    await ctx.close();
+  }
+  // 900px: between the table forms (the tables stack at 56rem of page here, 46rem in the TS dashboard).
+  for (const scheme of ["light", "dark"]) {
+    const ctx = await b.newContext({ viewport: { width: 900, height: 900 }, colorScheme: scheme });
+    const page = await watch(await ctx.newPage(), `incident 900 ${scheme}`);
+    await page.goto(`${BASE}/incidents/112`);
+    await page.waitForSelector("#harness tbody tr");
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: `${out}/incident-900-${scheme}.png`, fullPage: true });
+    const problems = await page.evaluate(incidentChecks);
+    console.log("incident 900", scheme, problems.length ? problems.join("; ") : "ok");
+    if (problems.length) failed = true;
+    await page.csp();
     await ctx.close();
   }
   // The Overview's other states, answered by interception over the fixtures: an empty window, a

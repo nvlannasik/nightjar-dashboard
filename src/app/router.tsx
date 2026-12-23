@@ -7,6 +7,7 @@ import { useMe } from "../auth/useMe";
 import { Button } from "../ui/button";
 import { useBare } from "./useBare";
 import { Account } from "../pages/Account";
+import { Incident } from "../pages/Incident";
 import { Incidents } from "../pages/Incidents";
 import { Overview } from "../pages/Overview";
 import { NotFound } from "../pages/NotFound";
@@ -76,6 +77,7 @@ const routes: RouteObject[] = [
               children: [
                 { index: true, element: <Overview /> },
                 { path: "incidents", element: <Incidents /> },
+                { path: "incidents/:id", element: <Incident /> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "*", element: <NotFound /> },

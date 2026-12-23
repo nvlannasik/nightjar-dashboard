@@ -13,7 +13,7 @@ export function PageHead({ eyebrow, title, lede, tools, code }: {
     <header className="page-head">
       <div className="page-title">
         <p className="eyebrow">{eyebrow}</p>
-        <h1 translate={code ? "no" : undefined}>{title}</h1>
+        <h1 translate={code ? "no" : undefined}>{code ? <Breakable name={title} /> : title}</h1>
         {lede && <p className="meta">{lede}</p>}
       </div>
       {tools && <div className="page-tools">{tools}</div>}
