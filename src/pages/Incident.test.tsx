@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { queryClient } from "../api/queryClient";
@@ -42,7 +42,7 @@ describe("the page", () => {
     expect(within(screen.getByRole("list", { name: "Incident lifecycle" })).getAllByRole("listitem")).toHaveLength(5);
     const facts = screen.getByLabelText("Incident facts");
     expect(within(facts).getByText("Open for").closest(".stat")).toHaveAttribute("data-tone", "warning");
-    expect(within(facts).getByText("Open for").closest(".stat")).toHaveTextContent("40mstill firing");
+    expect(within(facts).getByText("Open for").closest(".stat")).toHaveTextContent("1h 5mstill firing");
     expect(within(facts).getByText("Namespace").closest(".stat")).toHaveTextContent("shopcluster dev");
     expect(within(facts).getByText("Confidence").closest(".stat")).not.toHaveAttribute("data-tone");
     expect(within(facts).getByText("Investigation").closest(".stat")).toHaveTextContent("11 calls243k tokens");
@@ -50,8 +50,15 @@ describe("the page", () => {
   it("a resolved incident states its time to resolve, untoned", async () => {
     await open({ ...incident, resolved_at: ago(10 * MIN) });
     const t = screen.getByText("Time to resolve").closest(".stat")!;
-    expect(t).toHaveTextContent("30mfired to resolved");
+    expect(t).toHaveTextContent("55mfired to resolved");
     expect(t).not.toHaveAttribute("data-tone");
+  });
+  it("with no recorded alert start, the figures say they run from when it was recorded", async () => {
+    await open({ ...incident, fired_at: null });
+    expect(screen.getByText("Open for").closest(".stat")).toHaveTextContent("40msince it was recorded");
+    cleanup();
+    await open({ ...incident, fired_at: null, resolved_at: ago(10 * MIN) });
+    expect(screen.getByText("Time to resolve").closest(".stat")).toHaveTextContent("30mrecorded to resolved");
   });
   it("shows the RCA by section, beside the facts in the markup", async () => {
     await open();

@@ -273,6 +273,358 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every host that reports, grouped by cluster, with each Kubernetes node's live half. One model, read at most every 15 s. */
+        get: operations["listHosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{name}/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listClusterHosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hosts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description One host by its id (or, for a standalone host, its name), with its 7-day history read outside the cache. */
+        get: operations["getHost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topology": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the agent is wired to. No secret is ever emitted; a secret is "set" or "not set". */
+        get: operations["getTopology"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{name}/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getClusterInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{name}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getClusterModel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memory/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The alert keys the agent remembers, most confirmed first. Needs the developer role. */
+        get: operations["listMemoryKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memory/alerts/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One key's sources and the text recall puts in front of the model. A missing ns is the NULL-namespace key. Needs the developer role. */
+        get: operations["getMemoryKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memory/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The Slack threads that still hold a conversation, newest first, at most 100. Needs the developer role. */
+        get: operations["listThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memory/threads/{ts}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ts: string;
+            };
+            cookie?: never;
+        };
+        /** @description One thread's conversation. A tool result is its size and first line, never more. A thread that holds none any more is held false. Needs the developer role. */
+        get: operations["getThread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the model is given besides the conversation. Needs the developer role. */
+        get: operations["getAgentContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The core system prompt. Needs the developer role. */
+        get: operations["getAgentPrompt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/skills/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** @description One playbook. Needs the developer role. */
+        get: operations["getAgentSkill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/harness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How often each gate fired and how long the model calls took. Needs the developer role. */
+        get: operations["getHarness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/harness/gates/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** @description One gate's days and recent events. Needs the developer role. */
+        get: operations["getHarnessGate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/traces/{ts}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ts: string;
+            };
+            cookie?: never;
+        };
+        /** @description The stored events of one thread, whole. Refused with 413 trace_too_large past 16 MB. Needs the developer role. */
+        get: operations["getTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/replay/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Incidents worth replaying. Needs the developer role. */
+        get: operations["listReplayCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bench/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The benchmark runs and what they say by case and by configuration. Needs the developer role. */
+        get: operations["getBenchHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Who may approve, who may mention the agent and who is paged, with what each did. Needs the admin role. */
+        get: operations["getPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -338,8 +690,16 @@ export interface components {
             cluster: string | null;
             severity: string | null;
             root_cause: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the agent stored the incident
+             */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description When Alertmanager says the alert started; null when that is not recorded
+             */
+            fired_at: string | null;
             /** Format: date-time */
             resolved_at: string | null;
         };
@@ -376,7 +736,7 @@ export interface components {
         SeriesPoint: {
             /**
              * Format: date-time
-             * @description the bucket's start
+             * @description the bucket's START
              */
             at: string;
             count: number;
@@ -414,7 +774,7 @@ export interface components {
             resolved: number;
             /**
              * Format: double
-             * @description null when nothing resolved
+             * @description Mean of resolved_at minus the alert start (fired_at), over the incidents that have both; one with no recorded start is left out. null when there is none
              */
             mttr_ms: number | null;
             /** @description NULL counted as "unknown", largest first */
@@ -439,7 +799,10 @@ export interface components {
             previous: {
                 total: number;
                 open: number;
-                /** Format: double */
+                /**
+                 * Format: double
+                 * @description The previous window's
+                 */
                 mttr_ms: number | null;
                 feedback_total: number;
             };
@@ -513,8 +876,16 @@ export interface components {
             id: number;
             alertname: string;
             subjects: string[];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the agent stored the incident
+             */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description When Alertmanager says the alert started; null when that is not recorded
+             */
+            fired_at: string | null;
             /** Format: date-time */
             resolved_at: string | null;
         };
@@ -526,8 +897,16 @@ export interface components {
             cluster: string | null;
             severity: string | null;
             confidence: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the agent stored the incident
+             */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description When Alertmanager says the alert started; null when that is not recorded
+             */
+            fired_at: string | null;
             /** Format: date-time */
             resolved_at: string | null;
             /** @description Slack mrkdwn as the model wrote it; "" when none */
@@ -588,9 +967,627 @@ export interface components {
             /** Format: date-time */
             posted_at: string;
         };
+        /** @enum {string} */
+        Tone: "" | "ok" | "warning" | "critical";
+        Fleet: {
+            clusters: components["schemas"]["HostGroup"][];
+            standalone: components["schemas"]["HostCard"][];
+            actions: components["schemas"]["HostAction"][];
+            unread: string[];
+            summary: components["schemas"]["FleetSummary"];
+        };
+        FleetSummary: {
+            hosts: number;
+            clusters: number;
+            standalone: number;
+            reporting: number;
+            need_look: string[];
+            unreachable: string[];
+        };
+        HostGroup: {
+            name: string;
+            reachable: boolean;
+            /** @description Why the Kubernetes half is missing */
+            note: string | null;
+            holders: components["schemas"]["HostHolder"][];
+            cards: components["schemas"]["HostCard"][];
+        };
+        /** @description A leader Lease and the node holding it */
+        HostHolder: {
+            label: string;
+            node: string;
+        };
+        HostCard: {
+            /** @description The host's agent name when one reports */
+            id: string;
+            name: string;
+            cluster: string | null;
+            roles: string[];
+            control_plane: boolean;
+            holds: string[];
+            k8s: components["schemas"]["HostK8s"] | null;
+            pods: components["schemas"]["HostPods"] | null;
+            agent: components["schemas"]["HostAgent"] | null;
+            host: components["schemas"]["HostMachine"] | null;
+            budget: components["schemas"]["HostBudget"] | null;
+            last_action: components["schemas"]["HostAction"] | null;
+            /** @description What on this card deserves a look, worst first */
+            flags: components["schemas"]["HostFlag"][];
+        };
+        HostK8s: {
+            ready: string | null;
+            pressure: string[];
+            cordoned: boolean;
+            taints: string[];
+        };
+        /** @description The pods' working set against allocatable, the kubelet's pod-allocatable MemoryPressure signal */
+        HostPods: {
+            count: number;
+            working_set_mi: number;
+            allocatable_mi: number;
+            headroom_mi: number;
+            tone: components["schemas"]["Tone"];
+        };
+        HostAgent: {
+            version: string | null;
+            last_seen_seconds: number;
+            units: string[];
+        };
+        HostMachine: {
+            age_seconds: number;
+            stale: boolean;
+            total_mi: number;
+            available_mi: number;
+            anon_mi: number;
+            cache_mi: number;
+            swap: string;
+            all_pods_mi: number | null;
+            load: number[];
+            /** Format: double */
+            uptime_hours: number | null;
+            disk: components["schemas"]["HostDisk"] | null;
+            services: components["schemas"]["HostService"][];
+            processes: components["schemas"]["HostProcess"][];
+        };
+        HostDisk: {
+            /** Format: double */
+            total_gi: number;
+            /** Format: double */
+            available_gi: number;
+            used_pct: number;
+            tone: components["schemas"]["Tone"];
+        };
+        HostService: {
+            unit: string;
+            mi: number;
+        };
+        HostProcess: {
+            name: string;
+            pid: number;
+            mi: number;
+            where: string;
+        };
+        /** @description A control plane's whole memory as one budget, bottom (pods) to top (available) */
+        HostBudget: {
+            parts: components["schemas"]["BudgetPart"][];
+            total_mi: number;
+            allocatable_mi: number;
+        };
+        BudgetPart: {
+            key: string;
+            label: string;
+            mi: number;
+        };
+        HostFlag: {
+            text: string;
+            tone: components["schemas"]["Tone"];
+        };
+        HostAction: {
+            /** Format: int64 */
+            id: number;
+            host: string;
+            unit: string;
+            action: string;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            exit_code: number | null;
+        };
+        HostHistory: {
+            /** @description The lowest available memory per 6 h bucket over 7 days, oldest first; mi is null for a bucket with no report. Empty when the host has no history points at all */
+            lowest: components["schemas"]["LowestBucket"][];
+            /** @description Services and processes that moved by 10Mi or more in 24 h */
+            moved: components["schemas"]["MovedRow"][];
+            root_disk: components["schemas"]["RootDisk"] | null;
+            gaps: string[];
+        };
+        LowestBucket: {
+            /**
+             * Format: date-time
+             * @description The END of the bucket (an overview bucket's at is its start)
+             */
+            at: string;
+            mi: number | null;
+        };
+        MovedRow: {
+            name: string;
+            start: string;
+            end: string;
+            change: string;
+        };
+        RootDisk: {
+            /** Format: double */
+            used_percent: number;
+            change_per_day: string | null;
+            /** Format: double */
+            days_to_full: number | null;
+            forecast: string | null;
+        };
+        Topology: {
+            inbound: components["schemas"]["TopologyNode"][];
+            outbound: components["schemas"]["TopologyNode"][];
+            provider: string;
+            registry_error: string | null;
+            /** @description The tool list could not be read; capabilities is then empty and this says why */
+            tools_error: string | null;
+            active_client: components["schemas"]["TopologyNode"] | null;
+            backends: components["schemas"]["TopologyBackend"][];
+            capabilities: components["schemas"]["Capability"][];
+        };
+        TopologyBackend: {
+            name: string;
+            kind: string;
+            model: string;
+            endpoint: string;
+            /** @description The lanes the backend serves, in lane order; empty when it serves none */
+            route: ("heavy" | "light")[];
+            via_worker: boolean;
+        };
+        Capability: {
+            name: string;
+            tools: components["schemas"]["CapabilityTool"][];
+        };
+        CapabilityTool: {
+            name: string;
+            write: boolean;
+            summary: string | null;
+        };
+        TopologyNode: {
+            id: string | null;
+            label: string;
+            detail: string;
+            meta: string;
+            configured: boolean;
+            icon: string | null;
+            children: components["schemas"]["TopologyChild"][];
+        };
+        TopologyChild: {
+            id: string | null;
+            label: string;
+            detail: string;
+        };
+        ClusterList: {
+            items: components["schemas"]["ClusterRef"][];
+        };
+        ClusterRef: {
+            name: string;
+            local: boolean;
+        };
+        Inventory: {
+            scanned: components["schemas"]["InventoryScanned"];
+            namespaces: components["schemas"]["InventoryNamespace"][];
+        };
+        InventoryScanned: {
+            namespaces: number;
+            complete: boolean;
+        };
+        InventoryNamespace: {
+            name: string;
+            system: boolean;
+            workloads: components["schemas"]["InventoryWorkload"][];
+            services: components["schemas"]["InventoryService"][];
+            ingresses: components["schemas"]["InventoryIngress"][];
+        };
+        InventoryWorkload: {
+            kind: string;
+            name: string;
+            ready: number | null;
+            desired: number | null;
+            images: string[];
+            managed_by: components["schemas"]["ManagedBy"];
+            schedule: string | null;
+        };
+        ManagedBy: {
+            /** @enum {string} */
+            type: "helmrelease" | "kustomization" | "helm" | "unmanaged";
+            name: string | null;
+            namespace: string | null;
+            chart: string | null;
+            path: string | null;
+        };
+        InventoryService: {
+            name: string;
+            type: string;
+            ports: string[];
+            serves: string[];
+        };
+        InventoryIngress: {
+            name: string;
+            hosts: string[];
+            backends: components["schemas"]["IngressBackend"][];
+        };
+        IngressBackend: {
+            host: string;
+            service: string;
+        };
+        GitKey: {
+            path: string;
+            line: number;
+            key: string;
+            git_value: string;
+            drift: boolean;
+        };
+        ClusterModelAnswer: {
+            model: components["schemas"]["ClusterModel"] | null;
+        };
+        ClusterModel: {
+            snapshot: components["schemas"]["ModelSnapshot"];
+            nodes: components["schemas"]["ModelNode"][];
+            edges: components["schemas"]["ModelEdge"][];
+            external: components["schemas"]["ExternalHost"][];
+            unknowns: string[];
+            /** @description Where each workload's image and replicas are set in Git, by node id */
+            change_at: {
+                [key: string]: components["schemas"]["ModelChange"];
+            };
+        };
+        ModelSnapshot: {
+            /** Format: date-time */
+            at: string;
+            applied_revision: string | null;
+            repo_revision: string | null;
+        };
+        ModelNode: {
+            id: string;
+            kind: string;
+            namespace: string;
+            host: string | null;
+            name: string | null;
+            workload_kind: string | null;
+        };
+        ModelEdge: {
+            from: string;
+            to: string;
+            kind: string;
+            certainty: string;
+            role: string | null;
+            evidence: components["schemas"]["Evidence"][];
+        };
+        Evidence: {
+            type: string;
+            ref: string | null;
+            query: string | null;
+            workload: string | null;
+            via: string | null;
+        };
+        ExternalHost: {
+            workload: string;
+            host: string;
+            via: string;
+        };
+        ModelChange: {
+            image: components["schemas"]["GitKey"] | null;
+            replicas: components["schemas"]["GitKey"] | null;
+        };
+        MemoryKey: {
+            alertname: string;
+            namespace: string | null;
+            rcas: number;
+            learned: number;
+            remediations: number;
+            recovered: number;
+            worse: number;
+            /** Format: date-time */
+            last_seen: string;
+        };
+        MemoryRecall: {
+            /** @description for a key without a namespace the agent's own recall reads incidents of any namespace, so this text can hold a cause that is not among the key's own rows */
+            incidents: string;
+            remediations: string;
+        };
+        LearnedRow: {
+            /** Format: int64 */
+            incident_id: number;
+            by: components["schemas"]["Person"] | null;
+            confirmed_root_cause: string | null;
+            action_taken: string | null;
+            outcome: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        RcaRow: {
+            /** Format: int64 */
+            incident_id: number;
+            /** Format: date-time */
+            created_at: string;
+            severity: string | null;
+            confidence: string | null;
+            root_cause: string | null;
+        };
+        KeyRemediation: {
+            /** Format: int64 */
+            incident_id: number;
+            summary: string;
+            status: string;
+            verdict: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        MemoryKeyDetail: {
+            alertname: string;
+            namespace: string | null;
+            /** @description null when recall could not be read */
+            recall: components["schemas"]["MemoryRecall"] | null;
+            learned: components["schemas"]["LearnedRow"][];
+            rcas: components["schemas"]["RcaRow"][];
+            remediations: components["schemas"]["KeyRemediation"][];
+        };
+        ThreadIncident: {
+            /** Format: int64 */
+            id: number;
+            alertname: string;
+            severity: string | null;
+            resolved: boolean;
+        };
+        ThreadSummary: {
+            thread_ts: string;
+            messages: number;
+            /** Format: int64 */
+            ttl_seconds: number | null;
+            rca_sent: boolean;
+            skills: string[];
+            incident: components["schemas"]["ThreadIncident"] | null;
+        };
+        ThreadCall: {
+            name: string;
+            /** @description the arguments as JSON text */
+            input: string;
+        };
+        ThreadResult: {
+            /** @description characters */
+            size: number;
+            /** @description cut to 160 characters */
+            first_line: string;
+        };
+        ThreadMessage: {
+            /**
+             * @description who wrote it: the person, the model, a tool result (any user turn that carries one), or the harness, the code around the model (a gate's notice to the model, or the note that follows an approved remediation)
+             * @enum {string}
+             */
+            role: "user" | "agent" | "tool" | "harness";
+            texts: string[];
+            calls: components["schemas"]["ThreadCall"][];
+            results: components["schemas"]["ThreadResult"][];
+            /** @description the types of the blocks that are none of these */
+            other: string[];
+        };
+        Thread: {
+            thread_ts: string;
+            held: boolean;
+            incident: components["schemas"]["ThreadIncident"] | null;
+            /** Format: int64 */
+            ttl_seconds: number | null;
+            rca_sent: boolean;
+            skills: string[];
+            messages: components["schemas"]["ThreadMessage"][];
+        };
+        SkillSummary: {
+            name: string;
+            description: string;
+            when: string;
+            always: boolean;
+            chars: number;
+        };
+        Skill: {
+            name: string;
+            description: string;
+            when: string;
+            always: boolean;
+            chars: number;
+            body: string;
+            max_chars: number;
+        };
+        CoreBudget: {
+            lines: number;
+            chars: number;
+            tokens: number;
+            sections: string[];
+        };
+        BackendBudget: {
+            name: string;
+            model: string;
+            window: number;
+            reserve: number;
+            core: number;
+            tools: number;
+            available: number;
+        };
+        EffectiveBudget: {
+            backend: string;
+            available: number;
+        };
+        AgentContext: {
+            core: components["schemas"]["CoreBudget"];
+            skills: components["schemas"]["SkillSummary"][];
+            skill_max_chars: number;
+            backends: components["schemas"]["BackendBudget"][];
+            effective: components["schemas"]["EffectiveBudget"];
+            /** @description why the tool list could not be read; the tool share is then unknown */
+            tools_error: string | null;
+        };
+        GateRow: {
+            name: string;
+            outcome: string;
+            d7: number;
+            d30: number;
+        };
+        LlmLatency: {
+            backend: string;
+            calls: number;
+            p50_ms: number;
+            p95_ms: number;
+        };
+        Harness: {
+            runs_7d: number;
+            runs_30d: number;
+            gates: components["schemas"]["GateRow"][];
+            llm: components["schemas"]["LlmLatency"][];
+        };
+        GateDay: {
+            day: string;
+            count: number;
+        };
+        GateEvent: {
+            thread_ts: string;
+            outcome: string;
+            detail: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            incident_id: number | null;
+        };
+        HarnessGate: {
+            name: string;
+            daily: components["schemas"]["GateDay"][];
+            events: components["schemas"]["GateEvent"][];
+        };
+        TraceEvent: {
+            thread_ts: string;
+            seq: number;
+            kind: string;
+            name: string | null;
+            outcome: string | null;
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        TraceFeedback: {
+            confirmed_root_cause: string | null;
+            action_taken: string | null;
+            outcome: string | null;
+        };
+        Trace: {
+            thread_ts: string;
+            events: components["schemas"]["TraceEvent"][];
+            feedback: components["schemas"]["TraceFeedback"][];
+        };
+        ReplayCandidate: {
+            /** Format: int64 */
+            incident_id: number;
+            thread_ts: string;
+            alertname: string;
+            namespace: string | null;
+            /** Format: date-time */
+            created_at: string;
+            confirmed: boolean;
+            rejected: boolean;
+            not_fixed: boolean;
+            gates: string[];
+        };
+        BenchAxis: {
+            name: string;
+            passed: number;
+            seen: number;
+        };
+        BenchFailure: {
+            case: string;
+            attempt: number;
+            reasons: string[];
+            thrown: boolean;
+        };
+        BenchRun: {
+            at: string;
+            sha: string | null;
+            provider: string | null;
+            backends: string | null;
+            max_tokens: number | null;
+            cases: number;
+            attempts: number;
+            /** Format: double */
+            pass_1: number;
+            /** Format: double */
+            pass_k: number;
+            /** Format: double */
+            pass_hat_k: number;
+            axes: components["schemas"]["BenchAxis"][];
+            /** @description case to mark */
+            marks: {
+                [key: string]: string;
+            };
+            failures: components["schemas"]["BenchFailure"][];
+            filter: string | null;
+        };
+        BenchCase: {
+            id: string;
+            passed: number;
+            attempts: number;
+            runs: number;
+            excluded: number;
+        };
+        BenchConfig: {
+            backends: string;
+            provider: string | null;
+            runs: number;
+            passed: number;
+            attempts: number;
+            clean_runs: number;
+            last_at: string;
+        };
+        BenchHistory: {
+            runs: components["schemas"]["BenchRun"][];
+            by_case: components["schemas"]["BenchCase"][];
+            by_config: components["schemas"]["BenchConfig"][];
+        };
+        Rule: {
+            /** @description approve and mention - anyone may; paged - nobody is paged */
+            open: boolean;
+            count: number;
+            via_on_call: boolean;
+            /** @description the environment variable that closes it */
+            setting: string;
+        };
+        PeoplePolicy: {
+            approve: components["schemas"]["Rule"];
+            mention: components["schemas"]["Rule"];
+            paged: components["schemas"]["Rule"];
+        };
+        Member: {
+            id: string;
+            name: string | null;
+            handle: string | null;
+            title: string | null;
+            deactivated: boolean;
+            on_call: boolean;
+            approver: boolean;
+            allowed: boolean;
+            listed: boolean;
+            approved: number;
+            rejected: number;
+            /** Format: date-time */
+            last_approval: string | null;
+        };
+        People: {
+            policy: components["schemas"]["PeoplePolicy"];
+            names_error: string | null;
+            members: components["schemas"]["Member"][];
+        };
     };
     responses: {
-        /** @description An error (status and code per operation) */
+        /** @description An error (status and code per operation; 400 is a query value that is not of its type, e.g. page=abc) */
         Error: {
             headers: {
                 [name: string]: unknown;
@@ -890,6 +1887,7 @@ export interface operations {
                     "application/json": components["schemas"]["Overview"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             422: components["responses"]["Error"];
@@ -927,6 +1925,7 @@ export interface operations {
                     "application/json": components["schemas"]["IncidentPage"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             422: components["responses"]["Error"];
@@ -993,7 +1992,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Events in order, start and end events left out */
+            /** @description Events in order, start and end events left out. The first 2000, and the list does not say when it was cut */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1045,7 +2044,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Incidents with a draft, newest first */
+            /** @description Incidents with a draft, newest first. The newest 100, and the list does not say when it was cut */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1070,7 +2069,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The daily digests, newest first */
+            /** @description The daily digests, newest first. The newest 30, and the list does not say when it was cut */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1079,6 +2078,530 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["Digest"][];
                     };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listHosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fleet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fleet"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listClusterHosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One cluster's hosts and the host actions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        group: components["schemas"]["HostGroup"];
+                        actions: components["schemas"]["HostAction"][];
+                        unread: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The host */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        host: components["schemas"]["HostCard"];
+                        history: components["schemas"]["HostHistory"] | null;
+                        actions: components["schemas"]["HostAction"][];
+                        unread: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getTopology: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wiring */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Topology"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clusters the agent can read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getClusterInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the cluster runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inventory"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getClusterModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cluster's dependency model */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterModelAnswer"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMemoryKeys: {
+        parameters: {
+            query?: {
+                alertname?: string;
+                namespace?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MemoryKey"][];
+                        total: number;
+                        has_more: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMemoryKey: {
+        parameters: {
+            query: {
+                name: string;
+                ns?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryKeyDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The threads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ThreadSummary"][];
+                        /** @description the conversations live in this process */
+                        in_memory: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ts: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAgentContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The context */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentContext"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAgentPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prompt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        body: string;
+                        lines: number;
+                        chars: number;
+                        tokens: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAgentSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skill */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHarness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The harness */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Harness"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHarnessGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessGate"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ts: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trace"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listReplayCandidates: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The candidates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        days: number;
+                        items: components["schemas"]["ReplayCandidate"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBenchHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchHistory"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The people */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["People"];
                 };
             };
             401: components["responses"]["Error"];

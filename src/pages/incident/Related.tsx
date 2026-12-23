@@ -17,7 +17,7 @@ export function Related({ rows, now }: { rows: components["schemas"]["ChildIncid
             <TableRow key={c.id}>
               <TableCell label="Alertname" className="primary"><Link to={`/incidents/${c.id}`}><Breakable name={c.alertname} /></Link></TableCell>
               <TableCell label="Subjects" translate="no">{c.subjects.length ? c.subjects.join(", ") : "—"}</TableCell>
-              <TableCell label="Started" className="when"><When at={c.created_at} now={now} /></TableCell>
+              <TableCell label="Started" className="when">{c.fired_at ? <When at={c.fired_at} now={now} /> : <><span className="meta">recorded</span> <When at={c.created_at} now={now} /></>}</TableCell>
               <TableCell label="Status"><StateBadge resolvedAt={c.resolved_at} /></TableCell>
             </TableRow>
           ))}

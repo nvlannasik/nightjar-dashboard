@@ -16,7 +16,7 @@ import { Rca } from "../text/RcaView";
 import { Changes } from "./incident/Changes";
 import { Feedback } from "./incident/Feedback";
 import { Harness, harnessEvents } from "./incident/Harness";
-import { lifecycle } from "./incident/lifecycle";
+import { lifecycle, startOf } from "./incident/lifecycle";
 import { Lifecycle } from "./incident/Lifecycle";
 import { Related } from "./incident/Related";
 import { Remediations } from "./incident/Remediations";
@@ -57,13 +57,14 @@ function Actions({ d }: { d: D }) {
 
 function facts(d: D, now: Date): Stat[] {
   const end = d.resolved_at ? Date.parse(d.resolved_at) : now.getTime();
+  const start = startOf(d);
   const calls = d.usage.reduce((a, b) => a + b.calls, 0);
   const tokens = d.usage.reduce((a, b) => a + b.input + b.output, 0);
   return [
     { label: "Namespace", value: d.namespace ?? "—", sub: d.cluster ? `cluster ${d.cluster}` : "where it fired", ident: true },
     // Still firing is not a duration of zero: the incident has been open this long and is not finished.
-    { label: d.resolved_at ? "Time to resolve" : "Open for", value: fmtDuration(end - Date.parse(d.created_at)),
-      sub: d.resolved_at ? "fired to resolved" : "still firing", tone: d.resolved_at ? undefined : "warning" },
+    { label: d.resolved_at ? "Time to resolve" : "Open for", value: fmtDuration(end - Date.parse(start.at)),
+      sub: d.resolved_at ? (start.fired ? "fired to resolved" : "recorded to resolved") : (start.fired ? "still firing" : "since it was recorded"), tone: d.resolved_at ? undefined : "warning" },
     // No tone: "high" here is the agent's confidence, and the tone map reads it as a severity.
     { label: "Confidence", value: d.confidence ?? "—", sub: d.confidence ? "the agent's own rating" : "unrated" },
     { label: "Investigation", value: calls ? `${fmtInt(calls)} calls` : "—", sub: calls ? `${fmtCompact(tokens)} tokens` : "no model calls recorded" },

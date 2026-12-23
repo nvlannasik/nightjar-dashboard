@@ -40,6 +40,13 @@ describe("related alerts, feedback and usage", () => {
     expect(within(p).getByText("firing")).toBeInTheDocument();
     expect(within(p).getByText("resolved")).toBeInTheDocument();
   });
+  it("'Started' is when the alert fired; a child with no recorded start says 'recorded' beside the time it was", async () => {
+    await open();
+    const cells = [...panel("Related alerts").querySelectorAll<HTMLElement>('td[data-label="Started"]')];
+    expect(cells[0]).toHaveTextContent(/^33m ago$/);
+    expect(cells[1]).toHaveTextContent(/^recorded 36m ago$/);
+    expect(cells[0]!.querySelector("time")).toHaveAttribute("datetime", new Date(incident.children[0]!.fired_at!).toISOString());
+  });
   it("feedback is a row toned by its outcome", async () => {
     await open();
     expect(within(panel("On-call feedback")).getByText("Rolled back to 1.8.0")).toBeInTheDocument();

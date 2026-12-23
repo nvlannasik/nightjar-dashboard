@@ -66,7 +66,9 @@ const chain = [
 ].join("\n");
 
 const row = (id: number, alertname: string, namespace: string | null, severity: string | null, createdAgo: number,
-  resolvedAgo: number | null, root_cause: string | null): S["IncidentRow"] => ({ id, alertname, namespace, cluster: "dev", severity, root_cause, created_at: ago(createdAgo), resolved_at: agoOrNull(resolvedAgo) });
+  resolvedAgo: number | null, root_cause: string | null): S["IncidentRow"] => ({ id, alertname, namespace, cluster: "dev", severity, root_cause, created_at: ago(createdAgo),
+  // The alert fired before the agent recorded the incident: the gap is what the dashboard must not hide.
+  fired_at: ago(createdAgo + 25 * MIN), resolved_at: agoOrNull(resolvedAgo) });
 
 export const incidentRows: S["IncidentRow"][] = [
   row(112, "KubernetesContainerOomKiller", "shop", "critical", 40 * MIN, null, chain),
@@ -184,8 +186,8 @@ export const incident: S["IncidentDetail"] = {
   },
   remediations,
   feedback: [{ from: alice, confirmed_root_cause: "The unbounded order cache of 1.9.0", action_taken: "Rolled back to 1.8.0", outcome: "resolved", created_at: ago(5 * MIN) }],
-  children: [{ id: 114, alertname: "HighErrorRate", subjects: ["checkout-gateway"], created_at: ago(30 * MIN), resolved_at: null },
-    { id: 113, alertname: "PodNotReady", subjects: [], created_at: ago(36 * MIN), resolved_at: ago(10 * MIN) }],
+  children: [{ id: 114, alertname: "HighErrorRate", subjects: ["checkout-gateway"], created_at: ago(30 * MIN), fired_at: ago(33 * MIN), resolved_at: null },
+    { id: 113, alertname: "PodNotReady", subjects: [], created_at: ago(36 * MIN), fired_at: null, resolved_at: ago(10 * MIN) }],
   usage: [line("heavy-a", "large-1", 7, 212_404, 9_120, 120_000, 0, 0.42), line("light-b", "small-2", 3, 20_118, 1_412, 0, 0, null),
     line("light-c", "small-3", 1, 0, 0, 0, 0, null)],
 };
@@ -193,7 +195,7 @@ export const incident: S["IncidentDetail"] = {
 // A row written by the TypeScript agent: no namespace, cluster, severity, thread or RCA.
 export const incidentEmpty: S["IncidentDetail"] = {
   ...incidentRows[6]!,
-  namespace: null, cluster: null, severity: null, confidence: null, rca: "", slack: null, parent_id: 112,
+  namespace: null, cluster: null, severity: null, fired_at: null, confidence: null, rca: "", slack: null, parent_id: 112,
   trace_url: null, has_postmortem: false, changes: null, remediations: [], feedback: [], children: [], usage: [],
 };
 

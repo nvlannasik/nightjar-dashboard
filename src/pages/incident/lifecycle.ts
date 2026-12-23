@@ -58,6 +58,15 @@ function verified(last: R | undefined, now: Date): Step {
 }
 
 /**
+ * When the incident began. `fired_at` is when the alert started; `created_at` is only when the
+ * agent stored the incident, usually minutes (sometimes hours) later. Every duration and the first
+ * step use the first when there is one, and say "recorded" when they fall back to the second.
+ */
+export function startOf(d: { fired_at: string | null; created_at: string }): { at: string; fired: boolean } {
+  return d.fired_at ? { at: d.fired_at, fired: true } : { at: d.created_at, fired: false };
+}
+
+/**
  * The incident's life as five steps read off what was recorded: fired, remediated, verified,
  * confirmed by a human, resolved. Every step states its value in words; the dot only repeats it.
  * Remediation and Verified both read the SAME remediation: the last one that ran, else the last one.
@@ -65,16 +74,17 @@ function verified(last: R | undefined, now: Date): Step {
 export function lifecycle(d: D, now: Date): Step[] {
   const last = d.remediations.findLast((r) => r.executed_at) ?? d.remediations.at(-1);
   const reply = d.feedback.at(-1);
-  const created = Date.parse(d.created_at);
+  const start = startOf(d);
+  const from = Date.parse(start.at);
   return [
-    { label: "Fired", state: "done", value: fmtAgo(d.created_at, now), sub: fmtDate(d.created_at) },
+    { label: start.fired ? "Fired" : "Recorded", state: "done", value: fmtAgo(start.at, now), sub: fmtDate(start.at) },
     remediation(last, now),
     verified(last, now),
     reply
       ? { label: "On-call", state: "done", value: reply.outcome ?? "replied", sub: fmtAgo(reply.created_at, now) }
       : { label: "On-call", state: "none", value: "No reply yet", sub: "reply in the Slack thread" },
     d.resolved_at
-      ? { label: "Resolved", state: "done", value: fmtAgo(d.resolved_at, now), sub: `after ${fmtDuration(Date.parse(d.resolved_at) - created)}` }
-      : { label: "Resolved", state: "warn", value: "Still firing", sub: `open ${fmtDuration(now.getTime() - created)}` },
+      ? { label: "Resolved", state: "done", value: fmtAgo(d.resolved_at, now), sub: start.fired ? `after ${fmtDuration(Date.parse(d.resolved_at) - from)}` : `${fmtDuration(Date.parse(d.resolved_at) - from)}, recorded to resolved` }
+      : { label: "Resolved", state: "warn", value: "Still firing", sub: `open ${fmtDuration(now.getTime() - from)}${start.fired ? "" : " since it was recorded"}` },
   ];
 }

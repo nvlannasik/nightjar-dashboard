@@ -32,7 +32,8 @@ export function Shelf({ o }: { o: O }) {
         href: "/incidents?resolved=true", hrefLabel: `Resolved — see the ${fmtInt(o.resolved)} incidents that closed`,
       },
       {
-        label: "Mean time to resolve", value: fmtDuration(o.mttr_ms), sub: `over ${fmtInt(o.resolved)} resolved`,
+        label: "Mean time to resolve", value: fmtDuration(o.mttr_ms), // The API measures from the alert's start (fired_at), not from when the agent stored the incident.
+        sub: `fired to resolved · ${fmtInt(o.resolved)} resolved`,
         delta: <Delta current={o.mttr_ms} previous={o.previous.mttr_ms} better="lower" unit="duration" vs={vs} />,
       },
       {

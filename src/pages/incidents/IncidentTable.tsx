@@ -31,6 +31,9 @@ export function IncidentTable({ rows, now, showCluster = false, empty }: {
       <TableBody>
         {rows.map((r) => (
           <TableRow key={r.id} data-tone={tone(r.severity) || undefined}>
+            {/* "When" is created_at on purpose, not fired_at: the list, its order, its paging and its date
+                filter are all about when the agent recorded the incident, and a column that showed
+                another time would disagree with the order it sits in. The incident's own page says when it fired. */}
             <TableCell className="when" label="When"><When at={r.created_at} now={now} /></TableCell>
             <TableCell className="primary" label="Alert">
               <Link to={`/incidents/${r.id}`}><Breakable name={r.alertname} /></Link>

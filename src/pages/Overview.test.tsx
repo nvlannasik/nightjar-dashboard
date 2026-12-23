@@ -63,13 +63,15 @@ describe("the shelf", () => {
   });
   it("mttr_ms null shows a dash and no delta", async () => {
     await page({ ...overview, mttr_ms: null });
-    expect(tile("Mean time to resolve")).toHaveTextContent("—over");
+    expect(tile("Mean time to resolve")).toHaveTextContent("—fired to resolved");
     expect(tile("Mean time to resolve").querySelector(".delta")).toBeNull();
   });
   it("a time to resolve shows its duration and how it moved: shorter is good news", async () => {
     await page();
     const t = tile("Mean time to resolve");
     expect(t).toHaveTextContent("47m");
+    // The API measures it from the alert's start now, and the line says so.
+    expect(t).toHaveTextContent(`fired to resolved · ${overview.resolved} resolved`);
     expect(t.querySelector(".delta")).toHaveAttribute("data-dir", "down");
     expect(t.querySelector(".delta")).toHaveAttribute("data-tone", "ok");
     expect(t.querySelector(".delta")).toHaveTextContent("15mvs prev 30d");

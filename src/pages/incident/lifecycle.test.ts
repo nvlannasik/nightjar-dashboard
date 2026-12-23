@@ -8,7 +8,7 @@ type R = components["schemas"]["Remediation"];
 const now = new Date(NOW);
 const MIN = 60_000;
 const at = (ms: number) => new Date(now.getTime() - ms).toISOString();
-const base: D = { ...incident, created_at: at(40 * MIN), resolved_at: null, remediations: [], feedback: [], usage: [] };
+const base: D = { ...incident, created_at: at(40 * MIN), fired_at: at(65 * MIN), resolved_at: null, remediations: [], feedback: [], usage: [] };
 const rem = (o: Partial<R> = {}): R => ({ id: 1, action: "k8s_rollout_restart", params: {}, has_backup: false, status: "succeeded",
   approved_by: null, result: null, created_at: at(10 * MIN), executed_at: at(9 * MIN), check: null, ...o });
 const check = (o: Partial<NonNullable<R["check"]>>) => ({ status: "done", verdict: null, detail: null, checked_at: null, due_at: null, ...o });
@@ -18,7 +18,8 @@ describe("lifecycle", () => {
   it("is five steps, fired first, with the exact instant under the age", () => {
     const s = lifecycle(base, now);
     expect(s.map((x) => x.label)).toEqual(["Fired", "Remediation", "Verified", "On-call", "Resolved"]);
-    expect(s[0]).toMatchObject({ state: "done", value: "40m ago", sub: "2026-12-22 08:20Z" });
+    // The alert fired 25 minutes before the agent recorded the incident: the step says when it FIRED.
+    expect(s[0]).toMatchObject({ state: "done", value: "1h ago", sub: "2026-12-22 07:55Z" });
   });
   it("none proposed: the RCA is the whole answer, and nothing is verified", () => {
     expect(step(base, "Remediation")).toMatchObject({ state: "none", value: "None proposed" });
@@ -52,8 +53,18 @@ describe("lifecycle", () => {
     expect(step(base, "On-call")).toMatchObject({ state: "none", value: "No reply yet" });
   });
   it("still firing warns and says how long it has been open; resolved says how long it took", () => {
-    expect(step(base, "Resolved")).toMatchObject({ state: "warn", value: "Still firing", sub: "open 40m" });
-    expect(step({ ...base, resolved_at: at(10 * MIN) }, "Resolved")).toMatchObject({ state: "done", value: "10m ago", sub: "after 30m" });
+    expect(step(base, "Resolved")).toMatchObject({ state: "warn", value: "Still firing", sub: "open 1h 5m" });
+    expect(step({ ...base, resolved_at: at(10 * MIN) }, "Resolved")).toMatchObject({ state: "done", value: "10m ago", sub: "after 55m" });
+  });
+  describe("an incident with no recorded alert start", () => {
+    const rec: D = { ...base, fired_at: null };
+    it("is Recorded, not Fired, at the time the agent stored it", () => {
+      expect(lifecycle(rec, now)[0]).toMatchObject({ label: "Recorded", state: "done", value: "40m ago", sub: "2026-12-22 08:20Z" });
+    });
+    it("measures from then, and says so", () => {
+      expect(step(rec, "Resolved")).toMatchObject({ state: "warn", sub: "open 40m since it was recorded" });
+      expect(step({ ...rec, resolved_at: at(10 * MIN) }, "Resolved")).toMatchObject({ value: "10m ago", sub: "30m, recorded to resolved" });
+    });
   });
 });
 
