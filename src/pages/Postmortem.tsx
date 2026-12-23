@@ -1,4 +1,4 @@
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams } from "react-router";
 import { IconPostmortem } from "../app/icons";
 import { usePostmortem } from "../api/queries";
 import { downloadText } from "../lib/download";
@@ -36,7 +36,7 @@ function Draft({ id }: { id: number }) {
           <h1>Postmortem draft</h1>
           <div className="title-meta">
             <span className="meta">
-              Generated <When at={pm.created_at} now={now} /> by {pm.requested_by ? <Who p={pm.requested_by} /> : "unknown"} · backend <span translate="no">{pm.backend ?? "unknown"}</span>
+              Generated <When at={pm.created_at} now={now} />{pm.requested_by ? <> by <Who p={pm.requested_by} /></> : ", automatically"} · backend <span translate="no">{pm.backend ?? "unknown"}</span>
             </span>
             <span className="page-actions">
               <Link className="standalone" to="/postmortems">← All postmortems</Link>
@@ -54,7 +54,10 @@ function Draft({ id }: { id: number }) {
 }
 
 /** The old address of the download: the file is made in the browser now (nginx forwards only /api/v1/). */
-export const DraftFile = () => <Navigate replace to={`/incidents/${useParams().id ?? ""}/postmortem`} />;
+export function DraftFile() {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={`/incidents/${useParams().id ?? ""}/postmortem${search}${hash}`} />;
+}
 
 export function Postmortem() {
   const raw = useParams().id ?? "";

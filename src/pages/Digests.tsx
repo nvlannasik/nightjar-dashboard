@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { IconRepeat } from "../app/icons";
 import { useDigests } from "../api/queries";
@@ -17,6 +17,9 @@ function Day({ row, first }: { row: Row; first: boolean }) {
   const id = `digest-${row.day}`;
   const d = parseDigest(row.text);
   const el = useRef<HTMLDetailsElement>(null);
+  // Where the day STARTS: a newer day arriving makes this one no longer the first, and React
+  // would then shut it under the reader. After mount only the reader and the hash change it.
+  const [start] = useState(first);
   // A link to a folded day opens it, on the DOM element itself: the browser owns the open state
   // (the reader's own clicks), and `first` only sets where it starts. The hash is followed on
   // the open page too; a day the reader folded stays folded until a navigation names it again.
@@ -27,7 +30,7 @@ function Day({ row, first }: { row: Row; first: boolean }) {
     if (h === id && el.current) el.current.open = true;
   }, [hash, key, id]);
   return (
-    <details ref={el} className="card flush digest-day" id={id} open={first}>
+    <details ref={el} className="card flush digest-day" id={id} open={start}>
       <summary>
         <h2 className="card-title"><time dateTime={row.day}>{fmtDay(row.day)}</time></h2>
         {d.summary && <span className="digest-gist">{digestInline(d.summary)}</span>}

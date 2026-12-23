@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "../api/queryClient";
 import { digests, NOW, openCount } from "../test/fixtures";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
@@ -121,5 +122,21 @@ describe("the states", () => {
     api(() => json(200, { items: digests.items.slice(0, 1) }));
     renderApp("/digests");
     expect(await screen.findByText(/^1 day ·/)).toBeInTheDocument();
+  });
+});
+
+describe("a refetch while the page is open", () => {
+  it("a newer day arriving leaves the day the reader has open open, and starts itself open", async () => {
+    let items = digests.items;
+    api(() => json(200, { items }));
+    await open();
+    await userEvent.click(day("2026-12-21").querySelector("summary")!);
+    items = [{ day: "2026-12-23", text: digests.items[0]!.text, posted_at: "2026-12-23T01:00:00Z" }, ...digests.items];
+    await act(() => queryClient.invalidateQueries({ queryKey: ["digests"] }));
+    await screen.findByText("Wed 23 Dec 2026");
+    expect(day("2026-12-23").open).toBe(true);
+    expect(day("2026-12-22").open).toBe(true);
+    expect(day("2026-12-21").open).toBe(true);
+    expect(day("2026-12-20").open).toBe(false);
   });
 });

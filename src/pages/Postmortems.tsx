@@ -42,7 +42,7 @@ export function Postmortems() {
                   </TableCell>
                   <TableCell className="ns mono" label="Namespace" translate="no">{r.namespace ?? "—"}</TableCell>
                   <TableCell className="sev" label="Severity"><SeverityBadge severity={r.severity} /></TableCell>
-                  <TableCell label="Requested by">{r.requested_by ? <Who p={r.requested_by} /> : <span className="meta">unknown</span>}</TableCell>
+                  <TableCell label="Requested by">{r.requested_by ? <Who p={r.requested_by} /> : <span className="meta">automatic</span>}</TableCell>
                   <TableCell className="mono" label="Backend" translate="no">{r.backend ?? "unknown"}</TableCell>
                   <TableCell className="num" label="Revisions">{r.revisions}</TableCell>
                 </TableRow>

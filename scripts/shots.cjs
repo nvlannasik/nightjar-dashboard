@@ -144,6 +144,9 @@ function monitorChecks() {
     const hit = document.elementFromPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
     if (!hit || !a.contains(hit)) p.push(`${a.textContent.slice(0, 20)} is covered`);
   });
+  // The row's actions are one family: a native <button> once drew square beside two rounded links.
+  const acts = [...document.querySelectorAll(".page-actions > *")].map((a) => { const c = getComputedStyle(a); return [a.textContent.slice(0, 12), a.getBoundingClientRect().height, c.borderTopLeftRadius, c.borderTopWidth, c.appearance]; });
+  if (acts.length > 1 && (new Set(acts.map((a) => a[1])).size > 1 || new Set(acts.map((a) => a[2])).size > 1 || new Set(acts.map((a) => a[3])).size > 1 || new Set(acts.map((a) => a[4])).size > 1)) p.push(`the actions differ: ${JSON.stringify(acts)}`);
   document.querySelectorAll("details.digest-day").forEach((d) => {
     const g = d.querySelector("summary .digest-gist");
     if (!g || g.getBoundingClientRect().right > d.getBoundingClientRect().right) p.push(`${d.id}: summary line is missing or outside its card`);

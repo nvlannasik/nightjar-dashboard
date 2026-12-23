@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, call, ME_KEY } from "../api/client";
 import { describe } from "../api/messages";
@@ -14,6 +14,12 @@ import { THEMES, useTheme } from "./theme";
 import type { Theme } from "./theme";
 
 type Item = { to: string; label: string; icon: React.ReactNode; end?: boolean; /** Carries the count of incidents firing now. */ firing?: true };
+// A draft lives under /incidents/:id but belongs to Postmortems: the entry says what it matches.
+const isDraft = (p: string) => /^\/incidents\/[^/]+\/postmortem(\/|$)/.test(p);
+const current = (n: Item, p: string) =>
+  n.to === "/postmortems" ? p === n.to || isDraft(p)
+    : n.to === "/incidents" ? (p === n.to || p.startsWith(`${n.to}/`)) && !isDraft(p)
+      : n.end ? p === n.to : p === n.to || p.startsWith(`${n.to}/`);
 type Group = { label: string; min: Role; items: Item[] };
 
 // Monitor for everyone; Agent for developer and up (no destinations until 4d, so it is not
@@ -90,10 +96,11 @@ export function Shell() {
         {g.items.map((n) => (
           <li key={n.to}>
             {/* The count is part of the link's name, not a second thing to announce. */}
-            <NavLink to={n.to} end={n.end} aria-label={n.firing && firing ? `${n.label}, ${firing} firing now` : undefined}>
+            <Link to={n.to} aria-current={current(n, pathname) ? "page" : undefined}
+              aria-label={n.firing && firing ? `${n.label}, ${firing} firing now` : undefined}>
               {n.icon}<span className="lbl">{n.label}</span>
               {n.firing && firing && <span className="rail-count" aria-hidden="true">{firing}</span>}
-            </NavLink>
+            </Link>
           </li>
         ))}
       </ul>

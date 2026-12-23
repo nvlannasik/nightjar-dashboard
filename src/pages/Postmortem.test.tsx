@@ -44,10 +44,10 @@ describe("the draft", () => {
     expect(within(doc as HTMLElement).getByText("Bound the cache")).toBeInTheDocument();
     expect(within(doc as HTMLElement).getByText(/keeps recent orders in memory/)).toBeInTheDocument();
   });
-  it("requested_by null reads 'unknown'; a person without a name shows the id; no backend reads 'unknown'", async () => {
+  it("a draft nobody asked for was written by the agent itself; no backend reads 'unknown'", async () => {
     api(() => json(200, { ...postmortem, requested_by: null, backend: null }));
     await open();
-    expect(document.querySelector(".title-meta .meta")).toHaveTextContent("by unknown · backend unknown");
+    expect(document.querySelector(".title-meta .meta")).toHaveTextContent("Generated 3m ago, automatically · backend unknown");
   });
   it("a person without a name shows the id", async () => {
     api(() => json(200, { ...postmortem, requested_by: { id: "U0BBBB222", name: null } }));
@@ -85,7 +85,16 @@ describe("old and wrong addresses", () => {
     const router = renderApp("/incidents/42/postmortem.md");
     await screen.findByRole("heading", { level: 1, name: "Postmortem draft" });
     expect(router.state.location.pathname).toBe("/incidents/42/postmortem");
-    await router.navigate(-1).catch(() => {});
+  });
+  it("the old download address keeps the query and the hash", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "GET /incidents/42/postmortem": () => json(200, { ...postmortem, incident_id: 42 }),
+      "GET /incidents/open-count": () => json(200, openCount),
+    });
+    const router = renderApp("/incidents/42/postmortem.md?x=1#summary");
+    await screen.findByRole("heading", { level: 1, name: "Postmortem draft" });
+    expect(router.state.location.pathname + router.state.location.search + router.state.location.hash).toBe("/incidents/42/postmortem?x=1#summary");
   });
   it("no draft says so and how to ask for one in Slack", async () => {
     api(() => apiError(404, "not_found", "no draft"));

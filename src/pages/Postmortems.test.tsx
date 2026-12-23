@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NOW, openCount, postmortems } from "../test/fixtures";
+import { incident, incidents, NOW, openCount, postmortem, postmortems } from "../test/fixtures";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
@@ -30,12 +30,14 @@ describe("the postmortem list", () => {
     expect(first.getByText("heavy-a")).toBeInTheDocument();
     expect(first.getByText("2")).toHaveAttribute("data-label", "Revisions");
   });
-  it("a person is their name with the id beside it; a person Slack could not name is the id; nobody is 'unknown'", async () => {
+  it("a person is their name with the id beside it; a person Slack could not name is the id; nobody is 'automatic'", async () => {
     api();
     await open();
     await screen.findByRole("table");
     expect(rows()[0]).toHaveTextContent("Alice Example U0AAAA111");
-    expect(rows()[1]).toHaveTextContent("unknown");
+    // The agent stores NULL for the draft it writes itself when a critical incident resolves.
+    expect(rows()[1]).toHaveTextContent("automatic");
+    expect(rows()[1]).not.toHaveTextContent("unknown");
     expect(within(rows()[2]!).getByText("U0BBBB222").tagName).toBe("CODE");
   });
   it("a row without a namespace or a backend shows a dash and 'unknown', never a blank", async () => {
@@ -81,5 +83,33 @@ describe("the rail", () => {
     await waitFor(() => expect(nav.getAllByRole("link").slice(0, 4).map((a) => a.getAttribute("href"))).toEqual(["/", "/incidents", "/postmortems", "/digests"]));
     expect(nav.getByRole("link", { name: "Postmortems" })).toHaveAttribute("aria-current", "page");
     expect(nav.getByRole("link", { name: "Daily digests" })).toBeInTheDocument();
+  });
+});
+
+describe("the rail marks the page it is on", () => {
+  const at = async (path: string, current: string | RegExp) => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "GET /incidents": () => json(200, incidents),
+      "GET /incidents/112": () => json(200, incident),
+      "GET /incidents/112/harness": () => json(200, { items: [] }),
+      "GET /incidents/112/postmortem": () => json(200, postmortem),
+      "GET /postmortems": () => json(200, postmortems),
+      "GET /incidents/open-count": () => json(200, openCount),
+    });
+    renderApp(path);
+    const nav = within(await screen.findByRole("navigation", { name: "Primary" }));
+    await waitFor(() => expect(nav.getByRole("link", { name: current })).toHaveAttribute("aria-current", "page"));
+    return nav;
+  };
+  const cur = (nav: Awaited<ReturnType<typeof at>>) => nav.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.getAttribute("href"));
+  it("a draft counts for Postmortems and not for Incidents", async () => {
+    expect(cur(await at("/incidents/112/postmortem", "Postmortems"))).toEqual(["/postmortems"]);
+  });
+  it("the list and an incident still mark Incidents", async () => {
+    expect(cur(await at("/incidents", /^Incidents/))).toEqual(["/incidents"]);
+  });
+  it("an incident page marks Incidents", async () => {
+    expect(cur(await at("/incidents/112", /^Incidents/))).toEqual(["/incidents"]);
   });
 });

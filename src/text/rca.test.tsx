@@ -315,7 +315,8 @@ describe("<Rca> never builds markup from the text", () => {
     const raw = "*Not* a template\n```\nunclosed `fence`\n• still text _here_\n\nOK <b>b</b>";
     expect(dom(raw).textContent!.replace(/\s/g, "")).toBe(raw.replace(/\s/g, ""));
   });
-  it("parses a 200 KB RCA in linear time, and renders it", () => {
+  // Wall time under load is not the test's business: it has its own, generous, limit.
+  it("parses a 200 KB RCA in linear time", { timeout: 60_000 }, () => {
     const filler = "• a finding that is long enough to count — _k8s_describe_pod_ `ns/pod-0123456789`\n";
     const text = (bytes: number) => `*Root Cause*\nx\n\n*Evidence*\n${filler.repeat(Math.ceil(bytes / filler.length))}`;
     // Wall time depends on the machine's load; the ratio between a tenth of the text and the whole
@@ -325,6 +326,9 @@ describe("<Rca> never builds markup from the text", () => {
     expect(raw.length).toBeGreaterThanOrEqual(200_000);
     expect(parseRca(raw)).not.toBeNull();
     expect(best(raw) / Math.max(best(text(20_000)), 0.05)).toBeLessThan(40);
-    expect(() => dom(raw)).not.toThrow();
+  });
+  it("renders a 200 KB RCA", { timeout: 60_000 }, () => {
+    const filler = "• a finding that is long enough to count — _k8s_describe_pod_ `ns/pod-0123456789`\n";
+    expect(() => dom(`*Root Cause*\nx\n\n*Evidence*\n${filler.repeat(Math.ceil(200_000 / filler.length))}`)).not.toThrow();
   });
 });

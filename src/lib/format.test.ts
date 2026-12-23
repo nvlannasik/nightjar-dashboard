@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtAgo, fmtCompact, fmtDate, fmtDuration, fmtInt, fmtLatency, fmtPct, fmtUsd } from "./format";
+import { fmtAgo, fmtCompact, fmtDate, fmtDay, fmtDuration, fmtInt, fmtLatency, fmtPct, fmtUsd } from "./format";
 
 // Ported from the TS dashboard's html.test.ts. The Z on fmtDate is load-bearing: these stamps
 // sit beside kubectl and Loki output, and a bare "09:14" read from WIB is seven hours out.
@@ -93,5 +93,14 @@ describe("fmtUsd", () => {
     expect(fmtUsd(0.003)).toBe("<$0.01");
     expect(fmtUsd(0)).toBe("$0.00");
     expect(fmtUsd(Number.NaN)).toBe("—");
+  });
+});
+
+describe("fmtDay", () => {
+  it("reads a calendar day, and shows an impossible one as it came", () => {
+    expect(fmtDay("2026-12-22")).toBe("Tue 22 Dec 2026");
+    expect(fmtDay("2026-02-31")).toBe("2026-02-31");
+    expect(fmtDay("2026-13-01")).toBe("2026-13-01");
+    expect(fmtDay("tomorrow")).toBe("tomorrow");
   });
 });

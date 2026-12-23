@@ -94,5 +94,6 @@ const CAL_DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numer
 /** `2026-12-22` as `Tue 22 Dec 2026`; text that is not a date is returned as it came. */
 export function fmtDay(day: string): string {
   const t = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
-  return Number.isFinite(t) ? CAL_DAY.format(t).replace(",", "") : day;
+  // Date.parse rolls 2026-02-31 over to 3 Mar: only a day that survives the round trip is one.
+  return Number.isFinite(t) && new Date(t).toISOString().startsWith(day) ? CAL_DAY.format(t).replace(",", "") : day;
 }
