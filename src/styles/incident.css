@@ -102,6 +102,8 @@
 /* A tool result's first line is often JSON with no space in it: it breaks anywhere, and only this
    line does (on whole cells the short columns would collapse). */
 .first-line { overflow-wrap: anywhere; }
+/* The run name ("sub-1") is short and must not be broken at its hyphen by a wrapping neighbour. */
+td .run { white-space: nowrap; }
 
 /* A remediation's params: key and value on one line each, the key dimmed. */
 dl.kv { margin: var(--sp-1) 0 0; display: grid; gap: 2px; font-size: var(--fs-sm); }

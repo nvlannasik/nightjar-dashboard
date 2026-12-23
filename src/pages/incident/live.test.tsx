@@ -56,7 +56,8 @@ describe("the head", () => {
     mockApi(routes(() => new Promise<Response>(() => {})));
     renderApp("/incidents/112");
     expect(await screen.findByRole("heading", { level: 1, name: "Incident #112" })).toBeInTheDocument();
-    expect(screen.getByText("Incident #112", { selector: ".eyebrow" })).toBeInTheDocument();
+    // the eyebrow does not repeat the heading while the name is not known
+    expect(screen.getByText("Incident", { selector: ".eyebrow" })).toBeInTheDocument();
     expect(document.title).toBe("Incident #112 · Nightjar");
   });
   it("keeps it when the read fails, above the failure", async () => {

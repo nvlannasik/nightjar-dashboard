@@ -39,7 +39,7 @@ export function Harness({ query }: { query: UseQueryResult<{ items: E[] }> }) {
             <TableBody>
               {harnessEvents(data.items).map((e) => (
                 <TableRow key={e.id}>
-                  <TableCell label="Run"><span className="meta">{e.run}</span></TableCell>
+                  <TableCell label="Run"><span className="meta run">{e.run}</span></TableCell>
                   <TableCell label="Event">{e.kind}</TableCell>
                   <TableCell label="What"><What e={e} /></TableCell>
                 </TableRow>

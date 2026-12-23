@@ -1,11 +1,11 @@
-import { useEffect } from "react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { IconSearch } from "../app/icons";
 import { ApiError } from "../api/client";
 import { useHarness, useIncident } from "../api/queries";
 import type { components } from "../api/schema";
 import { atLeast, useMe } from "../auth/useMe";
 import { fmtCompact, fmtDuration, fmtInt } from "../lib/format";
+import { useHashScroll } from "../lib/useHashScroll";
 import { useNow } from "../lib/useNow";
 import { Empty, PageHead } from "../ui/blocks";
 import { QueryView } from "../ui/query";
@@ -90,20 +90,15 @@ function Loaded({ id }: { id: number }) {
   const h = useHarness(id, dev);
   const missing = h.error instanceof ApiError && h.error.status === 404;
   const showHarness = dev && !missing && (!h.data || harnessEvents(h.data.items).length > 0);
-  // The panels are not there until the data is: a hash in the address scrolls once they are, and
-  // once per navigation (not on every refetch).
-  const { hash, key } = useLocation();
-  const ready = q.data !== undefined;
-  useEffect(() => {
-    if (ready && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-  }, [ready, hash, key]);
+  // The panels are not there until the data is: a hash in the address scrolls once they are.
+  useHashScroll(q.data !== undefined);
   const gone = q.data === undefined && q.error instanceof ApiError && q.error.status === 404;
   const d = q.data;
   return (
     <>
       {!gone && <>
         <title>{`${d ? d.alertname : `Incident #${id}`} · Nightjar`}</title>
-        <PageHead eyebrow={`Incident #${id}`} title={d ? d.alertname : `Incident #${id}`} code />
+        <PageHead eyebrow={d ? `Incident #${id}` : "Incident"} title={d ? d.alertname : `Incident #${id}`} code />
       </>}
       <QueryView query={q} notFound={<NoSuch />}>
         {(d) => {

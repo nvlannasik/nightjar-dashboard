@@ -274,6 +274,12 @@ function incidentChecks() {
     if (await y() <= 0) bad.push("Back to an entry lost its place");
     await page.goBack(); await at("/incidents/112");
     await page.goBack(); await at("/incidents");
+    // A hash that cannot be decoded is no reason to lose the page.
+    for (const bad_ of ["#%", "#%E0%A4%A"]) {
+      await page.goto(`${BASE}/incidents/112${bad_}`);
+      await page.waitForSelector("#harness tbody tr", { timeout: 8000 }).catch(() => bad.push(`${bad_} lost the page`));
+      if (await page.evaluate(() => document.body.textContent.includes("could not be drawn"))) bad.push(`${bad_} shows the error page`);
+    }
     for (const how of ["open", "reload"]) {
       if (how === "open") await page.goto(`${BASE}/incidents/112#remediation`); else await page.reload();
       await page.waitForSelector("#harness tbody tr");

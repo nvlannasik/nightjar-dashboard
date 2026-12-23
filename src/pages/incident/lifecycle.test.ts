@@ -92,6 +92,10 @@ describe("lifecycle across several remediations", () => {
   it("an overdue check says so instead of counting backwards", () => {
     expect(step(of(exec(1, "a", 10, { check: check({ status: "pending", due_at: at(2 * MIN) }) })), "Verified")).toMatchObject({ state: "wait", value: "Checking", sub: "check overdue" });
   });
+  it("a due time that cannot be read is overdue, never 'next check in —'", () => {
+    const d = of(exec(1, "a", 10, { check: check({ status: "pending", due_at: "not a date" }) }));
+    expect(step(d, "Verified")).toMatchObject({ state: "wait", value: "Checking", sub: "check overdue" });
+  });
   it("a proposal that never ran has nothing to verify", () => {
     expect(step(of(rec({ status: "proposed", executed_at: null })), "Verified")).toMatchObject({ state: "none", value: "Nothing to verify" });
   });

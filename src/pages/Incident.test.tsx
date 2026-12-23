@@ -123,6 +123,12 @@ describe("the harness is for developers", () => {
     expect(line.textContent!.length).toBeGreaterThan(120);
     expect(line.textContent).not.toMatch(/\s/);
   });
+  it("a run name stays on one line: 'sub-1' is never broken into 'sub-/1'", async () => {
+    await open(incident, "developer");
+    const runs = await screen.findAllByText("sub-1", { selector: "#harness td *" });
+    expect(runs.length).toBeGreaterThan(0);
+    runs.forEach((r) => expect(r).toHaveClass("run"));
+  });
   it("a harness the API does not know (404) is no panel and no entry, and no failure", async () => {
     mockApi({
       "GET /auth/me": () => json(200, meOf({ role: "developer" })),

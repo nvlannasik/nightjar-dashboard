@@ -28,8 +28,10 @@ export function checkView(r: R, now: Date): CheckView {
   if (c.status === "expired") return { kind: "expired", detail: c.detail };
   if (c.status === "abandoned" || c.status === "done") return { kind: "noverdict", detail: c.detail };
   // due_at is in the FUTURE: a wait is a duration, and one already past is a poller that stopped.
+  // Anything that is not a positive wait (an unreadable time included) is read as overdue.
   const waitMs = c.due_at ? Date.parse(c.due_at) - now.getTime() : null;
-  return { kind: "checking", overdue: waitMs !== null && waitMs <= 0, waitMs };
+  const overdue = waitMs !== null && !(waitMs > 0);
+  return { kind: "checking", overdue, waitMs };
 }
 
 function remediation(last: R | undefined, now: Date): Step {
