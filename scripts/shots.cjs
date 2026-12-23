@@ -221,7 +221,7 @@ function listChecks() {
   const STATES = [
     ["empty", async (page) => { await page.route("**/api/v1/overview*", (r) => r.fulfill({ json: empty })); }, "text=No LLM calls recorded", null,
       (unframed) => (unframed() ? ["an empty state is a frame inside its card"] : [])],
-    ["recent503", async (page) => { await page.route("**/api/v1/incidents?*", (r) => r.fulfill({ status: 503, json: { error: { code: "unavailable", message: "x" } } })); }, ".card.flush [role=alert]", null,
+    ["recent503", async (page) => { await page.route((u) => u.pathname === "/api/v1/incidents", (r) => r.fulfill({ status: 503, json: { error: { code: "unavailable", message: "x" } } })); }, ".card.flush [role=alert]", null,
       (unframed) => {
         const card = document.querySelector(".card.flush").getBoundingClientRect();
         const e = document.querySelector(".card.flush [role=alert] .empty strong").getBoundingClientRect();

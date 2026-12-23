@@ -143,6 +143,64 @@ describe("asking the API", () => {
   });
 });
 
+/** A /incidents handler that holds every request matching `hold` until `release()`. */
+function gated(hold: (q: URLSearchParams) => boolean, first: Page, then: Page) {
+  let release = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  api(async (q) => { if (hold(q)) { await gate; return json(200, then); } return json(200, first); });
+  return release;
+}
+const none = (o: Partial<Page> = {}) => pageOf({ items: [], total: 0, has_more: false, ...o });
+
+describe("while the next answer is on its way", () => {
+  it("another page: no figure about the old page, the pager says which page is coming, the links stay", async () => {
+    const release = gated((q) => q.get("page") === "2", incidents, pageOf({ items: incidentRows.slice(0, 1), has_more: false }));
+    await withRows("/incidents");
+    await userEvent.click(screen.getByRole("link", { name: "Next page" }));
+    expect(await screen.findByText("Loading page 2…")).toBeInTheDocument();
+    expect(screen.queryByText(/Showing/)).toBeNull();
+    expect(screen.queryByText(/^54 incidents/)).toBeNull();
+    expect(screen.getByText(/^Loading…/)).toBeInTheDocument();
+    expect(screen.getByText("3 firing now")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Cluster" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Page 3" })).toBeInTheDocument();
+    release();
+    expect(await screen.findByText(/Showing/)).toHaveTextContent("Showing 11–11 of 54 incidents");
+    expect(screen.queryByText(/Loading/)).toBeNull();
+  });
+  it("a filter change: the old total is not claimed for the new filter", async () => {
+    const release = gated((q) => q.get("namespace") === "shop", incidents, pageOf({ items: incidentRows.slice(0, 2), total: 2, has_more: false }));
+    await withRows("/incidents");
+    await userEvent.type(field("Namespace"), "shop{Enter}");
+    expect(await screen.findByText(/^Loading…/)).toBeInTheDocument();
+    expect(screen.queryByText(/54/)).toBeNull();
+    expect(screen.queryByText(/match these filters/)).toBeNull();
+    release();
+    expect(await screen.findByText(/^2 incidents match these filters/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing/)).toHaveTextContent("Showing 1–2 of 2 incidents");
+  });
+  it("an old empty answer is not shown as the answer to filters nobody has asked about yet", async () => {
+    const release = gated((q) => q.get("namespace") === "shop", none(), pageOf({ items: incidentRows.slice(0, 2), total: 2, has_more: false }));
+    await open("/incidents?namespace=nope");
+    await screen.findByText("No incidents match these filters.");
+    await userEvent.clear(field("Namespace"));
+    await userEvent.type(field("Namespace"), "shop{Enter}");
+    expect(await screen.findByText("Loading…", { selector: "p.note" })).toBeInTheDocument();
+    expect(screen.queryByText("No incidents match these filters.")).toBeNull();
+    release();
+    expect(await screen.findAllByRole("row")).toHaveLength(3);
+  });
+  it("the chip and the form describe the new request, so they stay", async () => {
+    const release = gated((q) => q.get("page") === "2", incidents, incidents);
+    await withRows("/incidents?verdict=worse");
+    await userEvent.click(screen.getByRole("link", { name: "Next page" }));
+    expect(await screen.findByText("Loading page 2…")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Active filters" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apply filters" })).toBeEnabled();
+    release();
+  });
+});
+
 describe("the pager", () => {
   it("numbers the pages, marks the current one as no link, and Previous is dead on page 1", async () => {
     api();
@@ -220,6 +278,11 @@ describe("the form", () => {
     await userEvent.selectOptions(field("State"), "false");
     await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     await waitFor(() => expect(router.state.location.search).toBe("?alertname=PodCrashLooping&namespace=shop&resolved=false"));
+  });
+  it("stops the two text fields at the API's limit, which it refuses above with a 422", async () => {
+    api();
+    await withRows("/incidents");
+    for (const name of ["Alert", "Namespace"]) expect(field(name)).toHaveAttribute("maxlength", "256");
   });
   it("Enter in a field applies, and focus stays in the form", async () => {
     api();

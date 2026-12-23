@@ -315,13 +315,16 @@ describe("<Rca> never builds markup from the text", () => {
     const raw = "*Not* a template\n```\nunclosed `fence`\n• still text _here_\n\nOK <b>b</b>";
     expect(dom(raw).textContent!.replace(/\s/g, "")).toBe(raw.replace(/\s/g, ""));
   });
-  it("renders a 200 KB RCA, parsing it in under 200 ms", () => {
+  it("parses a 200 KB RCA in linear time, and renders it", () => {
     const filler = "• a finding that is long enough to count — _k8s_describe_pod_ `ns/pod-0123456789`\n";
-    const raw = `*Root Cause*\nx\n\n*Evidence*\n${filler.repeat(Math.ceil(200_000 / filler.length))}`;
+    const text = (bytes: number) => `*Root Cause*\nx\n\n*Evidence*\n${filler.repeat(Math.ceil(bytes / filler.length))}`;
+    // Wall time depends on the machine's load; the ratio between a tenth of the text and the whole
+    // does not. Linear is about 10, quadratic about 100; best of three drops a stall.
+    const best = (raw: string) => Math.min(...[0, 1, 2].map(() => { const t = performance.now(); parseRca(raw); return performance.now() - t; }));
+    const raw = text(200_000);
     expect(raw.length).toBeGreaterThanOrEqual(200_000);
-    const t = performance.now();
     expect(parseRca(raw)).not.toBeNull();
-    expect(performance.now() - t).toBeLessThan(200);
+    expect(best(raw) / Math.max(best(text(20_000)), 0.05)).toBeLessThan(40);
     expect(() => dom(raw)).not.toThrow();
   });
 });

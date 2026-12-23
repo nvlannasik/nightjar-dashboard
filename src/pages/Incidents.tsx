@@ -37,6 +37,9 @@ export function Incidents() {
   const now = useNow();
   const firing = open.data && !open.isError && open.data.count > 0 ? open.data : null;
   const p = q.data;
+  // The rows and the total on screen answer the PREVIOUS request while this one loads: the
+  // figures about them are withheld, and an old empty answer is not claimed for new filters.
+  const pending = q.isPlaceholderData;
   const link = (patch: Partial<Filters>) => incidentsHref({ ...f, ...patch, page: 1 });
   const states: [string, boolean | null][] = [["All", null], ["Firing", false], ["Resolved", true]];
 
@@ -45,7 +48,7 @@ export function Incidents() {
       <title>Incidents · Nightjar</title>
       <PageHead eyebrow="Monitor" title="Incidents"
         lede={p && <>
-          {fmtInt(p.total)}{p.capped ? "+" : ""} incident{plural(p.total)}{filtered ? " match these filters" : ""}
+          {pending ? "Loading…" : <>{fmtInt(p.total)}{p.capped ? "+" : ""} incident{plural(p.total)}{filtered ? " match these filters" : ""}</>}
           {firing && <> · <strong>{fmtOpen(firing)} firing now</strong></>}
         </>}
         tools={<>
@@ -58,11 +61,11 @@ export function Incidents() {
           )}
         </>} />
       {/* One card: the filters are the table's toolbar and the pager its foot. */}
-      <section className="card flush" aria-busy={q.isPlaceholderData || undefined}>
+      <section className="card flush" aria-busy={pending || undefined}>
         <FilterForm f={f} filtered={filtered} />
         <Chips f={f} />
         <QueryView query={q}>
-          {(page) => <>
+          {(page) => pending && page.items.length === 0 ? <p role="status" className="note">Loading…</p> : <>
             <IncidentTable rows={page.items} now={now} showCluster={page.clusters.length > 0}
               empty={f.page > 1
                 // Page 1 matched nothing; page 7 outlived the rows it pointed at, and the way out is a link.
@@ -71,7 +74,7 @@ export function Incidents() {
                 : filtered
                   ? <Empty headline="No incidents match these filters." next="Widen the date range, or clear a filter to see more." icon={<IconSearch />} />
                   : <Empty headline="No incidents yet." next="The agent posts here once it has investigated its first alert." icon={<IconSearch />} />} />
-            <Pager f={f} rows={page.items.length} total={page.total} capped={page.capped} hasMore={page.has_more} />
+            <Pager pending={pending} f={f} rows={page.items.length} total={page.total} capped={page.capped} hasMore={page.has_more} />
           </>}
         </QueryView>
       </section>

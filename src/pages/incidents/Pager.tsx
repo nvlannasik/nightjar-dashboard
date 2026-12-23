@@ -8,8 +8,9 @@ import type { Filters } from "./filters";
  * rows; the controls only when there is somewhere to go. Next trusts `has_more` (the API's
  * over-fetch), not the count, which stops at its ceiling and cannot say how many pages remain.
  */
-export function Pager({ f, rows, total, capped, hasMore }: {
-  f: Filters; rows: number; total: number; capped: boolean; hasMore: boolean;
+export function Pager({ f, rows, total, capped, hasMore, pending }: {
+  /** The answer on screen is the previous request's: the count is withheld, the links follow the URL. */
+  pending: boolean; f: Filters; rows: number; total: number; capped: boolean; hasMore: boolean;
 }) {
   if (rows === 0) return null;
   const first = (f.page - 1) * PAGE_SIZE + 1;
@@ -25,7 +26,9 @@ export function Pager({ f, rows, total, capped, hasMore }: {
   return (
     <nav className="pager" aria-label="Pagination">
       <p className="pager-count">
-        Showing <b>{fmtInt(first)}–{fmtInt(first + rows - 1)}</b> of <b>{fmtInt(total)}{capped ? "+" : ""}</b> incident{total === 1 ? "" : "s"}
+        {pending ? `Loading page ${fmtInt(f.page)}…` : <>
+          Showing <b>{fmtInt(first)}–{fmtInt(first + rows - 1)}</b> of <b>{fmtInt(total)}{capped ? "+" : ""}</b> incident{total === 1 ? "" : "s"}
+        </>}
       </p>
       {(last > 1 || hasMore) && (
         <ul className="pages">

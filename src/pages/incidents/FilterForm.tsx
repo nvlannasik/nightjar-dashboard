@@ -18,7 +18,8 @@ type Draft = ReturnType<typeof draftOf>;
 
 // The two free-text fields take identifiers, not words: no autocomplete (the browser has no
 // saved value that belongs in "Namespace"), no capital (`Prod` matches nothing), no squiggle.
-const ident = { autoComplete: "off", autoCapitalize: "none", spellCheck: false } as const;
+// maxLength: the API refuses a longer value with a 422 that "Try again" cannot cure.
+const ident = { maxLength: 256, autoComplete: "off", autoCapitalize: "none", spellCheck: false } as const;
 
 /** The table's toolbar. Verdict and cluster have no field: they are kept as they are when Apply runs. */
 export function FilterForm({ f, filtered }: { f: Filters; filtered: boolean }) {

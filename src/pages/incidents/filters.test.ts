@@ -94,6 +94,25 @@ describe("toApi", () => {
   });
 });
 
+describe("toApi in a zone that changes its clock", () => {
+  const TZ = process.env.TZ;
+  beforeAll(() => { process.env.TZ = "America/New_York"; });
+  afterAll(() => { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; });
+  const day = (d: string) => toApi(f(`from=${d}&to=${d}`));
+
+  it("the day the clocks go forward is 23 hours", () => {
+    expect(day("2026-03-08")).toEqual({ from: "2026-03-08T05:00:00Z", to: "2026-03-09T04:00:00Z" });
+  });
+  it("the day they go back is 25 hours", () => {
+    expect(day("2026-11-01")).toEqual({ from: "2026-11-01T04:00:00Z", to: "2026-11-02T05:00:00Z" });
+  });
+  it("the last day of a month, a leap-less February and a year ends at the next local midnight", () => {
+    expect(day("2026-01-31").to).toBe("2026-02-01T05:00:00Z");
+    expect(day("2026-02-28").to).toBe("2026-03-01T05:00:00Z");
+    expect(day("2026-12-31").to).toBe("2027-01-01T05:00:00Z");
+  });
+});
+
 describe("pageWindow", () => {
   it("keeps both ends and the neighbours of where you are", () => {
     expect(pageWindow(6, 26)).toEqual([1, null, 4, 5, 6, 7, 8, null, 26]);

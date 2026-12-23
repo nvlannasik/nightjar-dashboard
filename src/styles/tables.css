@@ -84,8 +84,9 @@ form.filters .actions a { display: inline-flex; align-items: center; min-height:
 .card.flush > form.filters { margin: 0; padding: var(--sp-4) var(--sp-5); }
 .card.flush > .chips { margin: 0; padding: 0 var(--sp-5) var(--sp-4); }
 .card.flush > .pager { margin: 0; padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--border); }
-/* The next page is on its way: the rows shown are the last page's, and they say so. */
-.card[aria-busy="true"] > .table-wrap { opacity: .55; }
+/* The answer is on its way: the rows and the pager shown belong to the last request, and say so.
+   The form and the chip describe the new one, so they stay. */
+.card[aria-busy="true"] > .table-wrap, .card[aria-busy="true"] > .pager { opacity: .55; }
 
 /* A filter with no field in the form, shown as a chip because it would otherwise shorten the
    list with nothing on screen saying why. A list, so two chips would wrap and keep their labels. */
@@ -212,5 +213,5 @@ form.filters .actions a { display: inline-flex; align-items: center; min-height:
 @media (prefers-reduced-motion: no-preference) {
   tbody tr { transition: background-color .12s ease; }
   .pages a, .chips a { transition: color .12s ease, background-color .12s ease, border-color .12s ease; }
-  .card > .table-wrap { transition: opacity .12s ease; }
+  .card > .table-wrap, .card > .pager { transition: opacity .12s ease; }
 }
