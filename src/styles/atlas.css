@@ -947,12 +947,23 @@ a.rail-note { text-decoration: none; }
    56rem, not the TS 40rem: six columns plus three buttons need ~58rem of page to sit in one row,
    and between that and a phone the table scrolled sideways inside its frame (measured at 800px). */
 @container page (max-width: 56rem) {
+  table[data-stack], table[data-stack] tbody { display: block; }
   table[data-stack] td.when { white-space: normal; }
   table[data-stack] thead { display: none; }
-  table[data-stack] tbody tr { display: block; padding: var(--sp-4); border-bottom: 1px solid var(--border); }
+  /* The spine moves with the layout: it belonged to the first CELL, and the cells are blocks now. */
+  table[data-stack] tbody tr {
+    display: block; padding: var(--sp-4); border-bottom: 1px solid var(--border);
+    box-shadow: inset var(--spine-w) 0 0 var(--spine, transparent);
+  }
   table[data-stack] tbody tr:last-child { border-bottom: 0; }
-  table[data-stack] tbody td { display: block; padding: var(--sp-1) 0; border: 0; box-shadow: none; }
-  table[data-stack] tbody td::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: var(--text-dim); }
+  /* display: block, not grid: these cells hold inline markup, and a grid would take a sentence
+     apart word by word. `anywhere` so one unbroken token (an image digest) cannot push the card. */
+  table[data-stack] tbody td { display: block; padding: 0; border: 0; box-shadow: none; overflow-wrap: anywhere; }
+  table[data-stack] tbody td + td { margin-top: var(--sp-3); }
+  table[data-stack] tbody td::before {
+    content: attr(data-label); display: block; margin-bottom: 2px;
+    font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 500; color: var(--text-dim);
+  }
 }
 #root { display: contents; } /* body is the grid; the mount node must not be a cell */
 .actions.end { justify-content: flex-end; margin-top: var(--sp-4); }

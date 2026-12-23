@@ -4,6 +4,8 @@
 
 /* atlas.css's .card is the narrow form card; these run the column. */
 .lifecycle, .toc, .rca-card { max-width: none; }
+/* The same padding as the other panels' heads and tables. */
+.rca-card { padding: var(--sp-5); }
 
 /* ---------- title row ---------- */
 .title-meta { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin: calc(var(--sp-2) * -1) 0 0; }
@@ -18,8 +20,11 @@
 /* Five steps, a dot and a rule joining them. Filled is done, a ring is waiting, the warning mark
    needs a look, a dashed ring did not happen; the words carry the state and the dot repeats it.
    Under 46rem of page the row is a column with the rule down the left. */
+/* Only the END margin is set: `main > * + *` owns the gap above (a plain margin: 0 here put the
+   title row flush against the card). */
 .lifecycle {
-  list-style: none; margin: 0; padding: var(--sp-5);
+  margin-block-end: 0;
+  list-style: none; padding: var(--sp-5);
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-4);
 }
 .lifecycle li { position: relative; min-width: 0; padding-top: var(--sp-6); display: flex; flex-direction: column; gap: 2px; }
@@ -58,7 +63,6 @@
 .detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--stack); }
 .detail-main { min-width: 0; display: flex; flex-direction: column; gap: var(--stack); }
 .detail-main > .card { margin-top: 0; }
-.rca-card > .card-head { margin-bottom: var(--sp-5); }
 /* The column may scroll as a whole when taller than the window; its cards never shrink to fit. */
 .detail-side { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
 .detail-side > * { flex-shrink: 0; }
@@ -94,6 +98,10 @@
   display: flex; align-items: center; min-height: 2.25rem; padding: 0 var(--sp-2);
   border-radius: var(--r-sm); color: var(--text); font-size: var(--fs-sm); text-decoration: none;
 }
+
+/* A tool result's first line is often JSON with no space in it: it breaks anywhere, and only this
+   line does (on whole cells the short columns would collapse). */
+.first-line { overflow-wrap: anywhere; }
 
 /* A remediation's params: key and value on one line each, the key dimmed. */
 dl.kv { margin: var(--sp-1) 0 0; display: grid; gap: 2px; font-size: var(--fs-sm); }

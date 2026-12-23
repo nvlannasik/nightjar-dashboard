@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Dash, ToneBadge, tone } from "../../ui/tone";
 import { When } from "../../ui/time";
 import { Linkified } from "../../text/mrkdwn";
+import { checkView } from "./lifecycle";
 
 type R = components["schemas"]["Remediation"];
 type P = components["schemas"]["Person"];
@@ -29,26 +30,20 @@ function Params({ params }: { params: R["params"] | null }) {
 }
 
 /**
- * What the cluster did about a remediation, or why that is not known yet: a verdict; waiting for
- * the PR; not applied; checking (with when to look again); no verdict; never scheduled (a dash).
- * A check that has not concluded has no tone.
+ * What the cluster did about a remediation, or why that is not known yet (see `checkView`, which
+ * the lifecycle's Verified step reads too). A check that has not concluded has no tone.
  */
 function VerdictCell({ r, now }: { r: R; now: Date }) {
-  const c = r.check;
-  if (!c) return <Dash />;
-  if (c.verdict) return <><ToneBadge label={c.verdict} />{c.detail && <div className="sub">{c.detail}</div>}</>;
-  if (c.status === "awaiting") {
-    return <><span className="badge">waiting for the PR</span><div className="sub">verification starts once Flux runs the change</div></>;
+  const v = checkView(r, now);
+  const sub = (d: string | null) => d && <div className="sub">{d}</div>;
+  switch (v.kind) {
+    case "none": return <Dash />;
+    case "verdict": return <><ToneBadge label={v.verdict} />{sub(v.detail)}</>;
+    case "awaiting": return <><span className="badge">waiting for the PR</span>{sub("verification starts once Flux runs the change")}</>;
+    case "expired": return <><span className="badge">not applied</span>{sub(v.detail)}</>;
+    case "noverdict": return <><span className="badge">no verdict</span>{sub(v.detail)}</>;
+    case "checking": return <><span className="badge">checking</span>{sub(v.overdue ? "check overdue" : v.waitMs === null ? null : `next check in ${fmtDuration(v.waitMs)}`)}</>;
   }
-  if (c.status === "expired") return <><span className="badge">not applied</span>{c.detail && <div className="sub">{c.detail}</div>}</>;
-  // A check that stopped without concluding is not "checking": nothing is going to read it again.
-  if (c.status === "abandoned" || c.status === "done") {
-    return <><span className="badge">no verdict</span>{c.detail && <div className="sub">{c.detail}</div>}</>;
-  }
-  // due_at is in the FUTURE: a wait is a duration, and one already past is a poller that stopped.
-  const wait = c.due_at ? Date.parse(c.due_at) - now.getTime() : null;
-  const sub = wait === null ? "" : wait > 0 ? `next check in ${fmtDuration(wait)}` : "check overdue";
-  return <><span className="badge">checking</span>{sub && <div className="sub">{sub}</div>}</>;
 }
 
 // The row takes its VERDICT's tone. A check that exists but has not concluded tones it not at all:
@@ -62,7 +57,7 @@ export function Remediations({ rows, now }: { rows: R[]; now: Date }) {
         <Empty headline="No remediation proposed." next="The agent investigated this alert but suggested no change." icon={<IconWrench />} />
       ) : (
         <Table phone="stack">
-          <TableHeader><TableRow>{["Action", "Status", "Verdict", "Approved by", "Executed"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+          <TableHeader><TableRow>{["Action", "Status", "Verdict", "Decided by", "Executed"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.id} data-tone={rowTone(r) || undefined}>
@@ -76,7 +71,7 @@ export function Remediations({ rows, now }: { rows: R[]; now: Date }) {
                   {r.result && <div className="sub"><Linkified text={r.result} /></div>}
                 </TableCell>
                 <TableCell label="Verdict"><VerdictCell r={r} now={now} /></TableCell>
-                <TableCell label="Approved by"><Who p={r.approved_by} /></TableCell>
+                <TableCell label="Decided by"><Who p={r.approved_by} /></TableCell>
                 <TableCell label="Executed" className="when"><When at={r.executed_at} now={now} /></TableCell>
               </TableRow>
             ))}

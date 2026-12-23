@@ -29,8 +29,10 @@ export function useIncidents(query: ListQuery, { live: poll }: { live: boolean }
   });
 }
 
+// Live like the list: an open page makes claims about NOW ("firing", "check overdue"), and the
+// clock moves on its own, so the answer it rests on has to as well.
 export const useIncident = (id: number) =>
-  useQuery({ queryKey: ["incident", id], queryFn: () => call(api.GET("/incidents/{id}", { params: { path: { id } } })) });
+  useQuery({ queryKey: ["incident", id], queryFn: () => call(api.GET("/incidents/{id}", { params: { path: { id } } })), ...live });
 
 // `enabled` is the caller's role check: a read_only user's request would be a 403, and a 403
 // replaces the whole page with Forbidden.

@@ -114,6 +114,12 @@ function incidentChecks() {
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (hit && !a.contains(hit)) p.push(`contents entry ${a.textContent} is covered`);
   });
+  // No two blocks of the page touch: a margin reset once put the title row flush on the lifecycle.
+  const kids = [...document.querySelector("main").children].filter((e) => e.getClientRects().length);
+  kids.slice(1).forEach((e, i) => {
+    const gap = e.getBoundingClientRect().top - kids[i].getBoundingClientRect().bottom;
+    if (gap < 1) p.push(`${kids[i].className || kids[i].tagName} touches ${e.className || e.tagName} (${gap.toFixed(0)}px)`);
+  });
   document.querySelectorAll(".page-actions a").forEach((a) => { if (a.getBoundingClientRect().height < 24) p.push(`action ${a.textContent} is under 24px`); });
   return p.slice(0, 6);
 }
@@ -233,9 +239,11 @@ function incidentChecks() {
         problems.push(...await page.evaluate(incidentChecks));
         // Following "On this page" moves the scroll, not the address, and not to the top.
         if (page_ === "incident" && await page.evaluate(() => getComputedStyle(document.querySelector(".toc")).display !== "none")) {
-          await page.click('.toc a[href="#remediation"]');
-          const after = await page.evaluate(() => [location.pathname + location.search, scrollY]);
-          if (after[0] !== "/incidents/112") problems.push(`the contents link changed the address to ${after[0]}`);
+          await page.click('.toc a[href="/incidents/112#remediation"]');
+          await page.waitForFunction(() => location.hash === "#remediation", null, { timeout: 5000 }).catch(() => {});
+          await page.waitForTimeout(300);
+          const after = await page.evaluate(() => [location.pathname + location.search + location.hash, scrollY]);
+          if (after[0] !== "/incidents/112#remediation") problems.push(`the contents link left the address at ${after[0]}`);
           if (after[1] <= 0) problems.push("the contents link scrolled nowhere");
         }
       }
@@ -244,6 +252,37 @@ function incidentChecks() {
       await page.csp();
       await page.close();
     }
+    await ctx.close();
+  }
+  // The contents write addresses the page can open: a hash opened or reloaded lands on its panel,
+  // Back steps through the entries and then out to the list.
+  {
+    const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+    const page = await watch(await ctx.newPage(), "incident contents history");
+    const bad = [];
+    const at = (h) => page.waitForFunction((x) => location.pathname + location.hash === x, h, { timeout: 5000 }).catch(() => bad.push(`address is not ${h}`));
+    const y = () => page.evaluate(() => scrollY);
+    await page.goto(`${BASE}/incidents`);
+    await page.waitForSelector("table tbody tr");
+    await page.click('table a[href="/incidents/112"]');
+    await page.waitForSelector(".toc");
+    await page.click('.toc a[href="/incidents/112#remediation"]'); await at("/incidents/112#remediation");
+    await page.click('.toc a[href="/incidents/112#feedback"]'); await at("/incidents/112#feedback");
+    if (await y() <= 0) bad.push("an entry did not scroll");
+    await page.goBack(); await at("/incidents/112#remediation");
+    await page.waitForTimeout(300);
+    if (await y() <= 0) bad.push("Back to an entry lost its place");
+    await page.goBack(); await at("/incidents/112");
+    await page.goBack(); await at("/incidents");
+    for (const how of ["open", "reload"]) {
+      if (how === "open") await page.goto(`${BASE}/incidents/112#remediation`); else await page.reload();
+      await page.waitForSelector("#harness tbody tr");
+      await page.waitForTimeout(400);
+      if (await y() <= 0) bad.push(`a hash ${how === "open" ? "opened" : "reloaded"} stays at the top`);
+    }
+    console.log("incident contents history", bad.length ? bad.join("; ") : "ok");
+    if (bad.length) failed = true;
+    await page.csp();
     await ctx.close();
   }
   // 900px: between the table forms (the tables stack at 56rem of page here, 46rem in the TS dashboard).

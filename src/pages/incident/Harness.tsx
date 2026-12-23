@@ -17,7 +17,7 @@ function What({ e }: { e: E }) {
     return (
       <>
         <code translate="no">{e.name ?? ""}</code> <span className="meta">{e.size === null ? "error" : `${fmtInt(e.size)} chars`}</span><Took ms={e.ms} />
-        {e.first_line && <div className="meta">{e.first_line.slice(0, 160)}</div>}
+        {e.first_line && <div className="meta first-line">{e.first_line.slice(0, 160)}</div>}
       </>
     );
   }

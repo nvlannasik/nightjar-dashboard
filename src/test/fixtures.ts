@@ -154,7 +154,7 @@ const remediations: S["Remediation"][] = [
     { kind: "deployment", namespace: "shop", name: "orders-api", container: "orders-api", limits: { memory: "320Mi" }, summary: "Raise the memory limit" },
     "succeeded", alice, "deployment.apps/orders-api resource requirements updated", 35 * MIN, 34 * MIN,
     check("done", "unchanged", "the alert still fires, 1/2 pods ready", 28 * MIN, 29 * MIN)),
-  remediation(32, "k8s_set_image", { kind: "deployment", namespace: "shop", name: "orders-api", image: "registry.example/orders-api:1.8.0" },
+  remediation(32, "k8s_set_image", { kind: "deployment", namespace: "shop", name: "orders-api", image: "registry.example/orders-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
     "succeeded", bob, "PR opened: https://git.example/shop/deploy/pull/18", 25 * MIN, 24 * MIN, check("awaiting", null, null, null, -MIN)),
   remediation(33, "k8s_delete_orphan", { kind: "ConfigMap", namespace: "shop", name: "orders-api-old" },
     "succeeded", alice, "ConfigMap shop/orders-api-old deleted", 20 * MIN, 19 * MIN, null, true),
@@ -206,7 +206,7 @@ export const harness: { items: S["HarnessEvent"][] } = {
   items: [
     event(1, "main", "llm", "heavy-a", { ms: 8420 }),
     event(2, "main", "tool", "k8s_describe_pod", { size: 6120, first_line: "Name: orders-api-7c9f4b6d8-x2k4p", ms: 312 }),
-    event(3, "main", "tool", "prometheus_query_range", { size: 1840, first_line: '{"status":"success","data":{"resultType":"matrix"', ms: 95 }),
+    event(3, "main", "tool", "prometheus_query_range", { size: 1840, first_line: '{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"container":"orders-api","namespace":"shop","pod":"orders-api-7c9f4b6d8-x2k4p"},"values":[[1797900000,"251"]]}]}}', ms: 95 }),
     event(4, "sub-1", "llm", "light-b", { ms: 2110 }),
     event(5, "sub-1", "tool", "loki_query_range", { ms: 45000 }),
     event(6, "main", "gate", "log-gap", { outcome: "nudge", detail: "the playbook asks for logs and none were read" }),

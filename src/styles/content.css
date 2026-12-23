@@ -173,6 +173,7 @@ h2.card-title::after { content: none; }
 @media (pointer: coarse) { .seg a { min-height: 2.75rem; } }
 /* Pointer-only: a tap latches :hover on a touch screen until the next tap elsewhere. */
 @media (hover: hover) {
+  a:hover { text-decoration-color: var(--accent); }
   .seg a:not([aria-current="true"]):hover { color: var(--text); }
   /* The card lifts, scoped to [data-linked]: a card that lifts promises it can be clicked.
      translateY, not scale, which would resample its text. */

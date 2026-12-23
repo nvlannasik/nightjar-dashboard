@@ -56,3 +56,51 @@ describe("lifecycle", () => {
     expect(step({ ...base, resolved_at: at(10 * MIN) }, "Resolved")).toMatchObject({ state: "done", value: "10m ago", sub: "after 30m" });
   });
 });
+
+// The Verified step reads the same check as the table's verdict cell, of the remediation the
+// Remediation step names. Each of these fails one wrong version of that rule.
+describe("lifecycle across several remediations", () => {
+  const rec = (o: Partial<R>) => rem({ ...o });
+  const exec = (id: number, action: string, ageMin: number, o: Partial<R> = {}) =>
+    rec({ id, action, created_at: at(ageMin * MIN), executed_at: at((ageMin - 1) * MIN), ...o });
+  const of = (...remediations: R[]): D => ({ ...base, remediations });
+
+  it("names the last remediation, not the first", () => {
+    const d = of(exec(1, "old_action", 30), exec(2, "new_action", 10));
+    expect(step(d, "Remediation").value).toBe("new_action");
+  });
+  it("an executed action outranks a later proposal that never ran", () => {
+    const d = of(exec(1, "applied", 30), rec({ id: 2, action: "later_proposal", status: "proposed", executed_at: null, created_at: at(5 * MIN) }));
+    expect(step(d, "Remediation")).toMatchObject({ state: "done", value: "applied" });
+  });
+  it("Verified reads the last remediation's check: an older recovered does not stand for a newer pending action", () => {
+    const d = of(exec(1, "a", 30, { check: check({ verdict: "recovered", checked_at: at(20 * MIN) }) }), exec(2, "b", 10, { check: check({ status: "pending", due_at: at(-3 * MIN) }) }));
+    expect(step(d, "Verified")).toMatchObject({ state: "wait", value: "Checking", sub: "next check in 3m" });
+  });
+  it("a verdict on the last remediation shows although an older check is still pending", () => {
+    const d = of(exec(1, "a", 30, { check: check({ status: "pending" }) }), exec(2, "b", 10, { check: check({ verdict: "recovered", checked_at: at(2 * MIN) }) }));
+    expect(step(d, "Verified")).toMatchObject({ state: "done", value: "recovered" });
+  });
+  it("a newer failed or unchecked action leaves an older verdict out of it", () => {
+    const d = of(exec(1, "a", 30, { check: check({ verdict: "recovered" }) }), exec(2, "b", 10, { status: "failed" }));
+    expect(step(d, "Verified")).toMatchObject({ state: "none", value: "No verdict" });
+  });
+  it("an expired check is Not applied, as the table says, and an awaiting one waits for the PR", () => {
+    expect(step(of(exec(1, "a", 10, { check: check({ status: "expired", detail: "never ran" }) })), "Verified")).toMatchObject({ state: "none", value: "Not applied", sub: "never ran" });
+    expect(step(of(exec(1, "a", 10, { check: check({ status: "awaiting" }) })), "Verified")).toMatchObject({ state: "wait", value: "Waiting for the PR" });
+  });
+  it("an overdue check says so instead of counting backwards", () => {
+    expect(step(of(exec(1, "a", 10, { check: check({ status: "pending", due_at: at(2 * MIN) }) })), "Verified")).toMatchObject({ state: "wait", value: "Checking", sub: "check overdue" });
+  });
+  it("a proposal that never ran has nothing to verify", () => {
+    expect(step(of(rec({ status: "proposed", executed_at: null })), "Verified")).toMatchObject({ state: "none", value: "Nothing to verify" });
+  });
+  it("a rejected remediation did not happen, and an executing one is not finished", () => {
+    expect(step(of(rec({ status: "rejected", executed_at: null })), "Remediation")).toMatchObject({ state: "none", sub: "rejected — not applied" });
+    expect(step(of(exec(1, "a", 10, { status: "executing" })), "Remediation").state).toBe("wait");
+  });
+  it("shows the latest on-call reply, not the first", () => {
+    const f = (outcome: string, ageMin: number) => ({ from: null, confirmed_root_cause: null, action_taken: null, outcome, created_at: at(ageMin * MIN) });
+    expect(step({ ...base, feedback: [f("unresolved", 20), f("resolved", 5)] }, "On-call")).toMatchObject({ value: "resolved", sub: "5m ago" });
+  });
+});

@@ -1,4 +1,5 @@
-import { Link, useParams } from "react-router";
+import { useEffect } from "react";
+import { Link, useLocation, useParams } from "react-router";
 import { IconSearch } from "../app/icons";
 import { ApiError } from "../api/client";
 import { useHarness, useIncident } from "../api/queries";
@@ -69,12 +70,13 @@ function facts(d: D, now: Date): Stat[] {
   ];
 }
 
-// Plain anchors: the browser scrolls to the target, and the path, the query and the cache stay.
+// Links, not bare anchors: following one is a navigation, so the address names the panel (it can
+// be pasted, reloaded and stepped back through), and the path, the query and the cache stay.
 function Toc({ items }: { items: [id: string, label: string][] }) {
   return (
     <nav className="card toc" aria-label="On this page">
       <p className="toc-title">On this page</p>
-      <ul>{items.map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}</ul>
+      <ul>{items.map(([id, label]) => <li key={id}><Link to={`#${id}`}>{label}</Link></li>)}</ul>
     </nav>
   );
 }
@@ -88,54 +90,67 @@ function Loaded({ id }: { id: number }) {
   const h = useHarness(id, dev);
   const missing = h.error instanceof ApiError && h.error.status === 404;
   const showHarness = dev && !missing && (!h.data || harnessEvents(h.data.items).length > 0);
+  // The panels are not there until the data is: a hash in the address scrolls once they are, and
+  // once per navigation (not on every refetch).
+  const { hash, key } = useLocation();
+  const ready = q.data !== undefined;
+  useEffect(() => {
+    if (ready && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [ready, hash, key]);
+  const gone = q.data === undefined && q.error instanceof ApiError && q.error.status === 404;
+  const d = q.data;
   return (
-    <QueryView query={q} notFound={<NoSuch />}>
-      {(d) => {
-        const rca = d.rca.trim() !== "";
-        return (
-          <>
-            <title>{`${d.alertname} · Nightjar`}</title>
-            <PageHead eyebrow={`Incident #${d.id}`} title={d.alertname} code />
-            <div className="title-meta">
-              <SeverityBadge severity={d.severity} />
-              <StateBadge resolvedAt={d.resolved_at} />
-              {d.cluster && <span className="badge" translate="no">☸ {d.cluster}</span>}
-              <Actions d={d} />
-            </div>
-            <Lifecycle steps={lifecycle(d, now)} />
-            {/* The facts come first in the markup and sit BESIDE the analysis where there is room. */}
-            <div className="detail">
-              <aside className="detail-side" aria-label="Incident facts">
-                <StatList items={facts(d, now)} variant="facts" />
-                <Toc items={[
-                  ["rca", "Root cause analysis"],
-                  ...(d.changes ? [["changes", "Recent changes"] as [string, string]] : []),
-                  ...(d.children.length ? [["related", "Related alerts"] as [string, string]] : []),
-                  ["remediation", `Remediation${d.remediations.length ? ` · ${d.remediations.length}` : ""}`],
-                  ["feedback", `On-call feedback${d.feedback.length ? ` · ${d.feedback.length}` : ""}`],
-                  ...(d.usage.length ? [["usage", "LLM usage"] as [string, string]] : []),
-                  ...(showHarness ? [["harness", "What the harness did"] as [string, string]] : []),
-                ]} />
-              </aside>
-              <div className="detail-main">
-                <section className="card rca-card" id="rca">
-                  <header className="card-head"><h2 className="card-title">Root cause analysis</h2></header>
-                  {rca ? <Rca text={d.rca} /> : (
-                    <Empty headline="No analysis recorded." next="The investigation ended before it produced one — the Slack thread has the run." icon={<IconSearch />} />
-                  )}
-                </section>
-                {d.changes && <Changes changes={d.changes} now={now} />}
-                {d.children.length > 0 && <Related rows={d.children} now={now} />}
+    <>
+      {!gone && <>
+        <title>{`${d ? d.alertname : `Incident #${id}`} · Nightjar`}</title>
+        <PageHead eyebrow={`Incident #${id}`} title={d ? d.alertname : `Incident #${id}`} code />
+      </>}
+      <QueryView query={q} notFound={<NoSuch />}>
+        {(d) => {
+          const rca = d.rca.trim() !== "";
+          return (
+            <>
+              <div className="title-meta">
+                <SeverityBadge severity={d.severity} />
+                <StateBadge resolvedAt={d.resolved_at} />
+                {d.cluster && <span className="badge" translate="no">☸ {d.cluster}</span>}
+                <Actions d={d} />
               </div>
-            </div>
-            <Remediations rows={d.remediations} now={now} />
-            <Feedback rows={d.feedback} now={now} />
-            {d.usage.length > 0 && <Usage lines={d.usage} />}
-            {showHarness && <Harness query={h} />}
-          </>
-        );
-      }}
-    </QueryView>
+              <Lifecycle steps={lifecycle(d, now)} />
+              {/* The facts come first in the markup and sit BESIDE the analysis where there is room. */}
+              <div className="detail">
+                <aside className="detail-side" aria-label="Incident facts">
+                  <StatList items={facts(d, now)} variant="facts" />
+                  <Toc items={[
+                    ["rca", "Root cause analysis"],
+                    ...(d.changes ? [["changes", "Recent changes"] as [string, string]] : []),
+                    ...(d.children.length ? [["related", "Related alerts"] as [string, string]] : []),
+                    ["remediation", `Remediation${d.remediations.length ? ` · ${d.remediations.length}` : ""}`],
+                    ["feedback", `On-call feedback${d.feedback.length ? ` · ${d.feedback.length}` : ""}`],
+                    ...(d.usage.length ? [["usage", "LLM usage"] as [string, string]] : []),
+                    ...(showHarness ? [["harness", "What the harness did"] as [string, string]] : []),
+                  ]} />
+                </aside>
+                <div className="detail-main">
+                  <section className="card rca-card" id="rca">
+                    <header className="card-head"><h2 className="card-title">Root cause analysis</h2></header>
+                    {rca ? <Rca text={d.rca} /> : (
+                      <Empty headline="No analysis recorded." next="The investigation ended before it produced one — the Slack thread has the run." icon={<IconSearch />} />
+                    )}
+                  </section>
+                  {d.changes && <Changes changes={d.changes} now={now} />}
+                  {d.children.length > 0 && <Related rows={d.children} now={now} />}
+                </div>
+              </div>
+              <Remediations rows={d.remediations} now={now} />
+              <Feedback rows={d.feedback} now={now} />
+              {d.usage.length > 0 && <Usage lines={d.usage} />}
+              {showHarness && <Harness query={h} />}
+            </>
+          );
+        }}
+      </QueryView>
+    </>
   );
 }
 
