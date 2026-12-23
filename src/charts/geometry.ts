@@ -39,7 +39,7 @@ export type Line = {
   /** Index of the period in progress. */
   current: number;
   dense: boolean;
-  /** Per tick: hidden at every width / hidden at the narrow step too. */
+  /** Per tick: `thin` is hidden at the narrow step (at every width when dense); `thin4` is also hidden at the narrow step when dense. */
   thin: boolean[];
   thin4: boolean[];
 };

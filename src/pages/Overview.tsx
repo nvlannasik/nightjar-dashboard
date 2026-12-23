@@ -59,16 +59,11 @@ export function Overview() {
           <Seg label="Time range" items={RANGES.map((r) => ({ label: r, to: rangeTo(r), current: r === range }))} />
         </>} />
       <QueryView query={q}>
-        {(o) => (
-          <>
-            <Shelf o={o} />
-            <ChartCard o={o} />
-            <Panels o={o} now={now} />
-            <Recent now={now} />
-            {o.tokens.calls > 0 && <TokenTable lines={o.tokens.by_backend} />}
-          </>
-        )}
+        {(o) => <><Shelf o={o} /><ChartCard o={o} /><Panels o={o} now={now} /></>}
       </QueryView>
+      {/* Each read stands alone: a list that can be read is not hidden by an overview that cannot. */}
+      <Recent now={now} />
+      {q.data && q.data.tokens.calls > 0 && <TokenTable lines={q.data.tokens.by_backend} />}
     </>
   );
 }

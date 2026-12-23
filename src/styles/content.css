@@ -29,6 +29,15 @@ h2.card-title::after { content: none; }
 }
 /* The same for an empty state standing in for the table: a hairline, not a second frame. */
 .card.flush > .empty { border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
+/* An empty state inside a card is a sentence in that card, not a second panel in it. */
+.card > .empty { background: none; border: 0; border-radius: 0; box-shadow: none; }
+/* A line of prose in a flush card (a loading note, "could not refresh") brings the padding the
+   card does not have. */
+.card.flush > p { margin: 0; padding: 0 var(--sp-5) var(--sp-4); }
+.card.flush > .table-wrap + p { padding-top: var(--sp-3); }
+/* QueryView's failure: the same rule as an empty state, one wrapper deeper, with a retry under it. */
+.card.flush > [role="alert"] { padding-bottom: var(--sp-5); border-top: 1px solid var(--border); }
+.card.flush > [role="alert"] > .empty { background: none; border: 0; border-radius: 0; box-shadow: none; }
 
 /* ---------- stat shelf ---------- */
 /* FOUR, then two, then one: an explicit ladder, not auto-fit, which lands on 3 + 1 as often as

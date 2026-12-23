@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { BOX, R, donutArcs } from "./geometry";
+import { BOX, R, clean, donutArcs } from "./geometry";
 import type { Slice } from "./geometry";
 
 /**
@@ -10,7 +10,7 @@ import type { Slice } from "./geometry";
 export function DonutChart({ slices, label }: { slices: Slice[]; label: string }) {
   const { arcs, total } = donutArcs(slices.map((s) => s.value));
   if (total === 0) return <figure className="donut"><p className="donut-blank">no data yet</p></figure>;
-  const counts = slices.map((s) => (Number.isFinite(s.value) && s.value > 0 ? s.value : 0));
+  const counts = slices.map((s) => clean(s.value));
   const readOut = slices.map((s, i) => `${s.label} ${counts[i]}`).join(", ");
   const c = BOX / 2;
   return (

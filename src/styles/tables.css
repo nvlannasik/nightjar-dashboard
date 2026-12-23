@@ -58,13 +58,17 @@ td.primary a { color: var(--text); font-weight: 600; padding-block: 3px; text-de
    word by word. text-indent pulls the caption into the cell's padding on the first line only.
    Same width as "stack" in atlas.css, which it extends. */
 @container page (max-width: 56rem) {
-  table[data-pairs] tbody td { padding-left: 6rem; text-indent: -6rem; }
+  /* anywhere, not a scroll: a model id is one unbreakable token (large3_next_80b_a3b_instruct_awq_4bit). */
+  table[data-pairs] tbody td { padding: 0 0 0 6rem; text-indent: -6rem; overflow-wrap: anywhere; }
   /* text-indent inherits into every inline-block descendant (a badge printed its text six rems
      to the left of itself), so it is reset on all of them. */
   table[data-pairs] tbody td * { text-indent: 0; }
   /* No padding on the ::before: the reset does not match pseudo-elements, so a padding would be
      added OUTSIDE the 6rem and push the first line past the indent. */
-  table[data-pairs] tbody td::before { display: inline-block; width: 6rem; margin-bottom: 0; text-indent: 0; }
+  table[data-pairs] tbody td::before {
+    display: inline-block; width: 6rem; margin-bottom: 0; text-indent: 0;
+    font-family: var(--font-ui); font-weight: 500;
+  }
   table[data-pairs] tbody td + td { margin-top: var(--sp-2); }
 }
 

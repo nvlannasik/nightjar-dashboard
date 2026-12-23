@@ -228,7 +228,7 @@ describe("most recurring", () => {
   });
   it("an alert name offers breaks at its humps", async () => {
     await page();
-    expect(screen.getByRole("link", { name: "PodCrashLooping" }).querySelectorAll("wbr")).toHaveLength(2);
+    expect(within(document.querySelector<HTMLElement>(".rank")!).getByRole("link", { name: "PodCrashLooping" }).querySelectorAll("wbr")).toHaveLength(2);
   });
 });
 

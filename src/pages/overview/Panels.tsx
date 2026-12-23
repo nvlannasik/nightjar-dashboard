@@ -50,7 +50,7 @@ function Recurring({ o, now }: { o: O; now: Date }) {
     <section className="card">
       <CardHead title="Most recurring" />
       {o.recurring.length === 0 ? (
-        <Empty headline="Nothing has recurred." next={`Every alert in the last ${WINDOW_LABEL[o.range]} fired exactly once.`} icon={<IconRepeat />} />
+        <Empty headline="Nothing has recurred." next={`No alert fired in the last ${WINDOW_LABEL[o.range]}.`} icon={<IconRepeat />} />
       ) : (
         <ol className="rank">
           {o.recurring.map((r, i) => (

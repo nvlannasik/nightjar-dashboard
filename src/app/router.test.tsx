@@ -92,13 +92,13 @@ describe("a page that fails to render", () => {
   it("is replaced inside the shell: the rail stays, the page says so, and Reload reloads", async () => {
     // severity null is a response the generated types forbid; a page that trusts them throws.
     mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /overview": () => json(200, { ...overview, severity: null }) });
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
     renderApp("/");
-    expect(await screen.findByText("This page could not be drawn.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "This page could not be drawn." })).toBeInTheDocument();
+    expect(document.title).toBe("This page could not be drawn · Nightjar");
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
-    expect(logged).toHaveBeenCalledWith("page failed to render", expect.any(TypeError));
     await userEvent.click(screen.getByRole("button", { name: "Reload this page" }));
     expect(reload).toHaveBeenCalledOnce();
   });
@@ -106,7 +106,7 @@ describe("a page that fails to render", () => {
     mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /overview": () => json(200, { ...overview, severity: null }) });
     vi.spyOn(console, "error").mockImplementation(() => {});
     const router = renderApp("/");
-    await screen.findByText("This page could not be drawn.");
+    await screen.findByRole("heading", { name: "This page could not be drawn." });
     await act(() => router.navigate("/account"));
     expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
   });

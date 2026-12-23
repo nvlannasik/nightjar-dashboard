@@ -48,14 +48,21 @@ function overviewChecks() {
     const dy = Math.abs(d.top + d.height / 2 - (r.top + (y / 100) * r.height));
     if (dx > 1.5 || dy > 1.5) p.push(`dot ${i} is ${dx.toFixed(1)}px/${dy.toFixed(1)}px off its vertex`);
   });
-  document.querySelectorAll(".panels > .card, .stat").forEach((el) => {
+  document.querySelectorAll(".panels > .card, .chart-card, .stat").forEach((el) => {
     if (el.scrollWidth > el.clientWidth + 1) p.push(`${el.className} overflows its frame`);
   });
-  // A shown axis label may spill into its hidden neighbours' room, but not out of the card.
-  const card = document.querySelector(".chart-card").getBoundingClientRect();
-  document.querySelectorAll(".chart-tick").forEach((t) => {
-    const b = t.getBoundingClientRect();
-    if (getComputedStyle(t).visibility !== "hidden" && (b.right > card.right || b.left < card.left)) p.push(`axis label ${t.textContent} leaves the card`);
+  // A date stands under its own point: the TEXT is measured (a Range), not its grid cell, which
+  // is under the point even when a wide label has overflowed to the right of it. Allowed: a
+  // quarter of a column (the axis has a gap the plot has not).
+  const cols = [...document.querySelectorAll(".chart-col")];
+  const colW = cols.length ? cols[0].getBoundingClientRect().width : 0;
+  document.querySelectorAll(".chart-tick").forEach((t, i) => {
+    if (getComputedStyle(t).visibility === "hidden") return;
+    const rg = document.createRange(); rg.selectNodeContents(t);
+    const b = rg.getBoundingClientRect();
+    const d = cols[i].querySelector(".chart-dot").getBoundingClientRect();
+    const off = Math.abs(b.left + b.width / 2 - (d.left + d.width / 2));
+    if (off > colW / 4) p.push(`date ${t.textContent} is ${(off / colW).toFixed(1)} columns from its point`);
   });
   return p.slice(0, 5);
 }
@@ -173,6 +180,54 @@ function overviewChecks() {
       await page.csp();
       await page.close();
     }
+    await ctx.close();
+  }
+  // The Overview's other states, answered by interception over the fixtures: an empty window, a
+  // failed /incidents, a stale refetch, and a model id that is one unbreakable token.
+  const fixture = async (path) => (await (await fetch(`${BASE}/api/v1${path}`)).json());
+  const base = await fixture("/overview");
+  const empty = { ...base, total: 0, resolved: 0, mttr_ms: null, series: [], severity: [], recurring: [],
+    verdicts: { recovered: 0, unchanged: 0, worse: 0, inconclusive: 0, pending: 0 }, remediations: { succeeded: 0, failed: 0 }, feedback: { total: 0, resolved: 0 },
+    tokens: { calls: 0, input: 0, output: 0, cache_read: 0, cache_creation: 0, by_backend: [] }, previous: { total: 0, open: 0, mttr_ms: null, feedback_total: 0 } };
+  const longModel = { ...base, tokens: { ...base.tokens, by_backend: base.tokens.by_backend.map((l, i) => (i ? l : { ...l, model: "large3_next_80b_a3b_instruct_awq_4bit" })) } };
+  // A function in the page: an empty state with a frame of its own, inside a card, is a card in a card.
+  const unframed = () => [...document.querySelectorAll(".card > .empty, .card > [role=alert] > .empty")]
+    .filter((e) => getComputedStyle(e).borderLeftWidth !== "0px" || getComputedStyle(e).boxShadow !== "none").length;
+  // [name, interception, ready selector, an action before the check, the in-page check]
+  const STATES = [
+    ["empty", async (page) => { await page.route("**/api/v1/overview*", (r) => r.fulfill({ json: empty })); }, "text=No LLM calls recorded", null,
+      (unframed) => (unframed() ? ["an empty state is a frame inside its card"] : [])],
+    ["recent503", async (page) => { await page.route("**/api/v1/incidents?*", (r) => r.fulfill({ status: 503, json: { error: { code: "unavailable", message: "x" } } })); }, ".card.flush [role=alert]", null,
+      (unframed) => {
+        const card = document.querySelector(".card.flush").getBoundingClientRect();
+        const e = document.querySelector(".card.flush [role=alert] .empty strong").getBoundingClientRect();
+        return [...(unframed() ? ["the failure is a frame inside the card"] : []), ...(e.left - card.left < 4 ? ["the failure touches the card's edge"] : [])];
+      }],
+    ["stale", async (page) => {
+      let n = 0;
+      await page.route("**/api/v1/overview*", (r) => (++n === 1 ? r.fulfill({ json: base }) : r.fulfill({ status: 503, json: { error: { code: "unavailable", message: "x" } } })));
+    }, "table tbody tr", async (page) => { await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange"))); await page.waitForSelector("p.note"); }, () => []],
+    ["longmodel", async (page) => { await page.route("**/api/v1/overview*", (r) => r.fulfill({ json: longModel })); }, "text=large3_next", null,
+      () => {
+        const wrap = [...document.querySelectorAll(".table-wrap")].pop();
+        return wrap.scrollWidth > wrap.clientWidth + 1 ? [`token table scrolls sideways (${wrap.scrollWidth} > ${wrap.clientWidth})`] : [];
+      }],
+  ];
+  for (const [name, setup, ready, act, check] of STATES) for (const [w, scheme] of [[1280, "light"], [390, "light"], [390, "dark"]]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 844 : 900 }, colorScheme: scheme });
+    // A 503 is the point of two of these, and the browser logs it as a console error.
+    const page = await watch(await ctx.newPage(), `overview ${name} ${w} ${scheme}`);
+    page.removeAllListeners("console");
+    await setup(page);
+    await page.goto(`${BASE}/`);
+    await page.waitForSelector(ready);
+    await page.waitForLoadState("networkidle");
+    if (act) await act(page);
+    const problems = await page.evaluate(`(() => { const unframed = ${unframed}; return [...(${check})(unframed), ...(document.documentElement.scrollWidth > document.documentElement.clientWidth ? ["page overflows horizontally"] : [])]; })()`);
+    await page.screenshot({ path: `${out}/overview-${name}-${w}-${scheme}.png`, fullPage: true });
+    console.log("overview", name, w, scheme, problems.length ? problems.join("; ") : "ok");
+    if (problems.length) failed = true;
+    await page.csp();
     await ctx.close();
   }
   await b.close();

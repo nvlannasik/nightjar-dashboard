@@ -17,6 +17,10 @@ describe("bucketLabel", () => {
     process.env.TZ = "America/Los_Angeles";
     expect(bucketLabel("2026-12-22T00:00:00Z", "hour")).toBe("16:00");
   });
+  it("keeps the minutes where the zone has them", () => {
+    process.env.TZ = "Asia/Kolkata";
+    expect(bucketLabel("2026-12-22T09:00:00Z", "hour")).toBe("14:30");
+  });
   it("an unreadable instant is a dash, not Invalid Date", () => {
     expect(bucketLabel("nope", "day")).toBe("—");
   });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { expect, it } from "vitest";
 import { incidentRows } from "../../test/fixtures";
@@ -14,7 +14,9 @@ it("declares the cards phone form and names every cell the form places by name",
   expect(cells).toEqual(["when", "primary", "ns", "sev", "status"]);
 });
 it("a Cluster column is there only when asked, after the alert", () => {
+  show();
   expect(screen.queryByRole("columnheader", { name: "Cluster" })).toBeNull();
+  cleanup();
   show({ showCluster: true });
   expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["When", "Alert", "Cluster", "Namespace", "Severity", "State"]);
   expect(screen.getAllByRole("cell", { name: "dev" })).toHaveLength(2);

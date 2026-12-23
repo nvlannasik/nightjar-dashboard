@@ -34,10 +34,18 @@ const users = [me,
   { ...me, id: 2, username: "bob", display_name: "Bob Builder", role: "developer", last_login_at: "2026-12-19T09:30:00Z" },
   { ...me, id: 3, username: "carol", display_name: "", role: "read_only", disabled: true, last_login_at: null }];
 
-// One 30-day overview: a narrower range is its tail, so a range link shows something different.
+// One 30-day overview: 7d is its tail, and 24h is 25 hourly buckets (the one in progress and the
+// 24 before it, as the API returns them) with the same counts cycled, so each range link shows
+// something different.
 const overview = (range) => {
-  const n = { "24h": 24, "7d": 7, "30d": 31 }[range] ?? 31;
-  return { ...fx.overview, range, bucket: range === "24h" ? "hour" : "day", series: fx.overview.series.slice(-n) };
+  if (range === "24h") {
+    const hour = Date.parse(fx.NOW) - (Date.parse(fx.NOW) % 3_600_000);
+    const counts = fx.overview.series.map((p) => p.count);
+    const series = Array.from({ length: 25 }, (_, i) => ({ at: new Date(hour - (24 - i) * 3_600_000).toISOString().replace(".000Z", "Z"), count: counts[i % counts.length] }));
+    return { ...fx.overview, range, bucket: "hour", series };
+  }
+  const n = { "7d": 7, "30d": 31 }[range] ?? 31;
+  return { ...fx.overview, range, bucket: "day", series: fx.overview.series.slice(-n) };
 };
 
 function incidents(q) {

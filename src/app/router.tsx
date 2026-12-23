@@ -1,5 +1,4 @@
-import { createBrowserRouter, createMemoryRouter, Navigate, Outlet, ScrollRestoration, useLocation, useRouteError } from "react-router";
-import { useEffect } from "react";
+import { createBrowserRouter, createMemoryRouter, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router";
 import type { RouteObject } from "react-router";
 import { setUnauthorizedHandler } from "../api/client";
 import { RequireRole } from "../auth/RequireRole";
@@ -12,7 +11,6 @@ import { Overview } from "../pages/Overview";
 import { NotFound } from "../pages/NotFound";
 import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
-import { Empty } from "../ui/blocks";
 
 /** /auth/me failed for a reason that is not "signed out": say so, never show sign-in for it. */
 function Unreachable({ retry, busy }: { retry: () => void; busy: boolean }) {
@@ -44,14 +42,12 @@ function RequireAuth() {
 // A render error in a page lands here, inside the shell: the rail stays, and only the page area
 // is replaced. Without it the router's default would blank the whole app.
 function PageError() {
-  const error = useRouteError();
-  useEffect(() => { console.error("page failed to render", error); }, [error]);
   return (
-    <div role="alert">
-      <Empty headline="This page could not be drawn." next="Reloading may fix it. The rest of the dashboard still works." />
-      <div className="actions justify-center mt-3">
-        <Button variant="outline" onClick={() => window.location.reload()}>Reload this page</Button>
-      </div>
+    <div className="doc" role="alert">
+      <title>This page could not be drawn · Nightjar</title>
+      <h1>This page could not be drawn.</h1>
+      <p className="meta">Reloading may fix it. The rest of the dashboard still works.</p>
+      <p><Button variant="outline" onClick={() => window.location.reload()}>Reload this page</Button></p>
     </div>
   );
 }

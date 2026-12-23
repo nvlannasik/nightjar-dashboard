@@ -57,9 +57,13 @@
   display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr));
   gap: clamp(2px, 1.4cqi, 10px);
 }
+/* A flex box, not text-align: a label wider than its track (a date on a phone, where it spills
+   into its hidden neighbours' room) starts at the track's left edge and overflows to the right,
+   standing up to 1.6 days from its own point. justify-content centres it either way. */
 .chart-tick {
+  display: flex; justify-content: center;
   font-family: var(--font-data); font-size: var(--fs-2xs); color: var(--text-dim);
-  text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip;
+  line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip;
 }
 .chart-caption { font-family: var(--font-data); font-size: var(--fs-2xs); color: var(--text-dim); }
 /* The blank keeps a populated plot's height, so the first incident does not reflow the page. */
@@ -194,9 +198,24 @@ li[data-lead] .share-swatch { background: var(--accent); }
   gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-sm); background: var(--surface-2);
 }
 .rank a { font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+/* 18px tall on a phone: a 24px target, with the padding taken back out of the row. */
+.rank a { display: inline-block; padding-block: 3px; margin-block: -3px; }
 .rank-sub { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--text-dim); }
 .rank-n { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
 
+/* Pointer-only: a tap latches :hover on a touch screen until the next tap elsewhere. */
 @media (hover: hover) {
   .rank a:hover, a.standalone:hover { text-decoration: underline; }
+  .rank a:hover { color: var(--accent); }
+  /* The tint is a legend row's only visible sign that it is a link. */
+  .donut-legend li > a:hover, .share-legend li > a:hover { background: var(--surface-2); }
+  /* The dot grows rather than changing colour: the accent is the line's identity. */
+  .chart-col:hover .chart-dot { transform: scale(1.5); }
+  .chart-col[data-current]:hover .chart-dot { transform: scale(1.35); }
+  /* The hidden numbers show under the pointer. The :not()s match the rule that clips them: a
+     plain .chart-col:hover .chart-value loses on specificity. */
+  .chart-col:not([data-peak]):not([data-current]):hover .chart-value { color: var(--text); clip-path: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart-dot, .chart-value { transition: transform .12s ease, color .12s ease; }
 }
