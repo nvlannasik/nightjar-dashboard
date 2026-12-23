@@ -7,7 +7,7 @@ import { Empty } from "../ui/blocks";
 import { QueryView } from "../ui/query";
 import { When } from "../ui/time";
 import { Markdown } from "../text/markdown";
-import { Who } from "./incident/Remediations";
+import { Who } from "../ui/who";
 
 function NoDraft({ id }: { id: number | null }) {
   return (

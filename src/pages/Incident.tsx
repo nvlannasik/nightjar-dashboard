@@ -5,6 +5,7 @@ import { useHarness, useIncident } from "../api/queries";
 import type { components } from "../api/schema";
 import { atLeast, useMe } from "../auth/useMe";
 import { fmtCompact, fmtDuration, fmtInt } from "../lib/format";
+import { safeHref } from "../lib/safeHref";
 import { useHashScroll } from "../lib/useHashScroll";
 import { useNow } from "../lib/useNow";
 import { Empty, PageHead } from "../ui/blocks";
@@ -20,7 +21,6 @@ import { lifecycle, startOf } from "./incident/lifecycle";
 import { Lifecycle } from "./incident/Lifecycle";
 import { Related } from "./incident/Related";
 import { Remediations } from "./incident/Remediations";
-import { safeHref } from "./incident/safeHref";
 import { Usage } from "./incident/Usage";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -138,7 +138,7 @@ function Loaded({ id }: { id: number }) {
                   {d.children.length > 0 && <Related rows={d.children} now={now} />}
                 </div>
               </div>
-              <Remediations rows={d.remediations} now={now} />
+              <Remediations rows={d.remediations} now={now} parentId={d.parent_id} />
               <Feedback rows={d.feedback} now={now} />
               {d.usage.length > 0 && <Usage lines={d.usage} />}
               {showHarness && <Harness query={h} />}

@@ -11,6 +11,7 @@ import "./styles/tables.css";
 import "./styles/text.css";
 import "./styles/charts.css";
 import "./styles/incident.css";
+import "./styles/shell.css";
 import "./styles/tailwind.css";
 
 // The CSP forbids an inline script, so the stored theme is applied as the first thing the

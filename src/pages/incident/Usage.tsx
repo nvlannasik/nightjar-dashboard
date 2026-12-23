@@ -2,7 +2,8 @@ import type { components } from "../../api/schema";
 import { fmtInt } from "../../lib/format";
 import { Panel } from "../../ui/blocks";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
-import { Cost, pricedTotal } from "../overview/Tokens";
+import { Cost } from "../../ui/cost";
+import { pricedTotal } from "../overview/Tokens";
 
 export function Usage({ lines }: { lines: components["schemas"]["TokenLine"][] }) {
   const total = pricedTotal(lines);

@@ -45,7 +45,8 @@
 .lc-value { font-weight: 600; overflow-wrap: anywhere; }
 .lifecycle li[data-state="warn"] .lc-value { color: var(--warning); }
 .lifecycle li[data-state="none"] .lc-value { color: var(--text-dim); font-weight: 500; }
-.lc-sub { font-size: var(--fs-xs); color: var(--text-dim); }
+/* anywhere: an expired check names an image digest, one unbreakable token that made the page 180px too wide at 390. */
+.lc-sub { font-size: var(--fs-xs); color: var(--text-dim); overflow-wrap: anywhere; }
 @container page (max-width: 46rem) {
   .lifecycle { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
   .lifecycle li { padding: 0 0 0 var(--sp-8); }
@@ -84,8 +85,8 @@
   .detail-side .stats.facts .stat + .stat { border-top: 1px solid var(--border); }
   .detail-side .stats.facts .stat[data-tone] { box-shadow: inset var(--spine-w) 0 0 var(--spine, transparent); }
 }
-/* Anchored panels stop clear of the window's top edge rather than flush against it. */
-.detail-main > [id], main > section[id] { scroll-margin-top: var(--sp-6); }
+/* Where a link to a panel lands is shell.css's scroll-padding on the page: scroll-margin on the
+   panel had no effect on the cards that clip (overflow hidden), and did not know the sticky bars. */
 
 /* ---------- "On this page" ---------- */
 /* Only where the side column exists: in one column it would stand between the facts and the RCA,
@@ -121,3 +122,6 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
   .toc a, .page-actions .standalone { transition: color .12s ease, background-color .12s ease, border-color .12s ease; }
 }
+
+/* The commit link is a control in a row of small text: 24px tall is the floor for a target (WCAG 2.5.8). */
+a.commit { display: inline-flex; align-items: center; min-height: 1.5rem; }

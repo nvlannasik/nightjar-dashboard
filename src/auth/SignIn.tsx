@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, call, ME_KEY } from "../api/client";
+import { setSessionEnded, useSessionEnded } from "../api/session";
 import { describe } from "../api/messages";
 import { useBare } from "../app/useBare";
 import { Button } from "../ui/button";
@@ -16,6 +17,7 @@ export function SignIn() {
   const qc = useQueryClient();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const ended = useSessionEnded();
 
   useBare();
 
@@ -32,6 +34,7 @@ export function SignIn() {
       );
       // Entries now live for an hour, and the next user of this browser may have a lower role.
       qc.clear();
+      setSessionEnded(false);
       qc.setQueryData(ME_KEY, me);
       void navigate(safeNext(params.get("next")), { replace: true });
     } catch (err) {
@@ -46,7 +49,9 @@ export function SignIn() {
       <main id="main">
         <section className="signin">
           <h1>Sign in</h1>
-          <p className="signin-lede">Nightjar dashboard. Use the account an admin created for you.</p>
+          <p className="signin-lede">
+            {ended ? "Your session ended. Sign in to go back to where you were." : "Nightjar dashboard. Use the account an admin created for you."}
+          </p>
           {error && (
             <p className="formerror" role="alert">
               {error}

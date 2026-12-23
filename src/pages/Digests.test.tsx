@@ -24,6 +24,20 @@ const open = async (path = "/digests") => {
 };
 const day = (d: string) => document.getElementById(`digest-${d}`) as HTMLDetailsElement;
 
+describe("an archive that is cut", () => {
+  const days = (n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ ...digests.items[0]!, day: new Date(Date.UTC(2026, 11, 22 - i)).toISOString().slice(0, 10) })) });
+  const first = (n: number) => { api(() => json(200, days(n))); renderApp("/digests"); return screen.findByRole("heading", { level: 1, name: "Daily digests" }); };
+  it("says the latest 30 days when it holds exactly 30", async () => {
+    await first(30);
+    expect(await screen.findByText(/^The latest 30 days/)).toBeInTheDocument();
+  });
+  it("does not at 29", async () => {
+    await first(29);
+    expect(await screen.findByText(/^29 days/)).toBeInTheDocument();
+    expect(screen.queryByText(/latest/i)).toBeNull();
+  });
+});
+
 describe("the archive", () => {
   it("is one card per day, newest first, and only the newest is open", async () => {
     api();

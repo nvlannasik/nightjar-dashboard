@@ -2,7 +2,7 @@ import type { components } from "../../api/schema";
 import { Panel } from "../../ui/blocks";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { When } from "../../ui/time";
-import { safeHref } from "./safeHref";
+import { safeHref } from "../../lib/safeHref";
 
 type C = components["schemas"]["Changes"];
 
@@ -32,7 +32,7 @@ export function Changes({ changes: ch, now }: { changes: C; now: Date }) {
                 <TableRow key={`k${i}`}>
                   <TableCell label="When" className="when"><When at={c.at} now={now} /></TableCell>
                   <TableCell label="What" className="mono" translate="no">
-                    {href ? <a href={href} rel="noreferrer noopener" target="_blank">{c.sha.slice(0, 7)}</a> : c.sha.slice(0, 7)}
+                    {href ? <a className="commit" href={href} rel="noreferrer noopener" target="_blank">{c.sha.slice(0, 7)}</a> : c.sha.slice(0, 7)}
                   </TableCell>
                   <TableCell label="Change">{c.message} — {c.author}</TableCell>
                 </TableRow>

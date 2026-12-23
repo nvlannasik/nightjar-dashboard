@@ -34,7 +34,9 @@ export function checkView(r: R, now: Date): CheckView {
   return { kind: "checking", overdue, waitMs };
 }
 
-function remediation(last: R | undefined, now: Date): Step {
+function remediation(last: R | undefined, now: Date, parentId: number | null): Step {
+  // A merged alert was handled inside another incident: "None proposed" would say it was looked at alone.
+  if (!last && parentId) return { label: "Remediation", state: "none", value: `Handled in #${parentId}`, sub: "merged into that incident" };
   if (!last) return { label: "Remediation", state: "none", value: "None proposed", sub: "the RCA is the whole answer" };
   if (last.status === "rejected") return { label: "Remediation", state: "none", value: last.action, sub: "rejected — not applied" };
   if (!last.executed_at) return { label: "Remediation", state: "wait", value: last.action, sub: `${last.status} — not applied` };
@@ -78,7 +80,7 @@ export function lifecycle(d: D, now: Date): Step[] {
   const from = Date.parse(start.at);
   return [
     { label: start.fired ? "Fired" : "Recorded", state: "done", value: fmtAgo(start.at, now), sub: fmtDate(start.at) },
-    remediation(last, now),
+    remediation(last, now, d.parent_id),
     verified(last, now),
     reply
       ? { label: "On-call", state: "done", value: reply.outcome ?? "replied", sub: fmtAgo(reply.created_at, now) }

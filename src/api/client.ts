@@ -2,6 +2,7 @@ import createClient from "openapi-fetch";
 import type { Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
 import { setForbidden } from "./forbidden";
+import { setSessionEnded } from "./session";
 import { queryClient } from "./queryClient";
 
 export type User = components["schemas"]["User"];
@@ -59,6 +60,7 @@ const middleware: Middleware = {
     // Only an ended session redirects. A wrong current password on /auth/password is also a
     // 401 (invalid_credentials), and sending that user to sign-in would throw away what they typed.
     if (code !== "unauthenticated") return;
+    setSessionEnded(true);
     queryClient.setQueryData(ME_KEY, null);
     onUnauthorized();
   },

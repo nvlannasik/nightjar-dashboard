@@ -1,0 +1,19 @@
+/* Where the page's sticky chrome is, for the things that scroll to an element. */
+
+/* A link to a panel or a day (/incidents/7#harness) lands below whatever is stuck to the top of
+   the window, not under it. One value per layout: the rail is a column (nothing above the page)
+   above 60rem; between 46rem and 60rem the top bar and the lying rail are both stuck, and the
+   rail wraps to a second row at 800px (the two measure 157px there, 10.5rem leaves room); below
+   46rem only the top bar is. This sits on html, where scroll-padding is read; scroll-margin on
+   a panel did nothing for panels that clip their own content. */
+html { scroll-padding-top: var(--sp-6); }
+@media (max-width: 60rem) { html { scroll-padding-top: 13.5rem; } }
+@media (max-width: 46rem) { html { scroll-padding-top: calc(var(--topbar-h) + var(--sp-4)); } }
+
+/* A window under 30rem tall is a phone held sideways: the two bars would take 40% of it, and more
+   destinations are coming. Neither is stuck there, and the padding follows. Below 46rem the
+   top bar alone (3rem) stays, because the drawer is fixed under it. */
+@media (height < 30rem) and (min-width: 46.0625rem) and (max-width: 60rem) {
+  .topbar, .rail { position: static; }
+  html { scroll-padding-top: var(--sp-6); }
+}

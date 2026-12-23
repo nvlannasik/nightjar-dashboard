@@ -4,7 +4,7 @@ import { Empty, Panel } from "../../ui/blocks";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { When } from "../../ui/time";
 import { Dash, ToneBadge, tone } from "../../ui/tone";
-import { Who } from "./Remediations";
+import { Who } from "../../ui/who";
 
 export function Feedback({ rows, now }: { rows: components["schemas"]["FeedbackEntry"][]; now: Date }) {
   return (

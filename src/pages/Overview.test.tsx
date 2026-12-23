@@ -236,9 +236,11 @@ describe("most recurring", () => {
   it("a name leads to the list filtered to it, with where and when under it and the count at the end", async () => {
     await page({ ...overview, recurring: [{ alertname: "Kube&Crash", namespace: "prod", count: 23, last_seen: "2026-12-22T06:00:00Z" }, { alertname: "NodeDown", namespace: null, count: 2, last_seen: "2026-12-20T09:00:00Z" }] });
     const link = screen.getByRole("link", { name: "Kube&Crash" });
-    expect(link).toHaveAttribute("href", "/incidents?alertname=Kube%26Crash");
+    expect(link).toHaveAttribute("href", "/incidents?alertname=Kube%26Crash&namespace=prod");
     const item = link.closest("li")!;
     expect(item).toHaveTextContent("prod · 3h ago×23 times");
+    // No namespace, no namespace filter.
+    expect(screen.getByRole("link", { name: "NodeDown" })).toHaveAttribute("href", "/incidents?alertname=NodeDown");
     expect(screen.getByText("NodeDown").closest("li")).toHaveTextContent("— · 2d ago×2 times");
   });
   it("an alert name offers breaks at its humps", async () => {

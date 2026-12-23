@@ -40,6 +40,9 @@ function Day({ row, first }: { row: Row; first: boolean }) {
   );
 }
 
+/** The API returns at most this many days (the newest); a list of exactly this many is cut. */
+const DIGEST_CUT = 30;
+
 /** What the agent posted each morning, newest first; only the newest day is open. */
 export function Digests() {
   const q = useDigests();
@@ -50,7 +53,7 @@ export function Digests() {
     <>
       <title>Daily digests · Nightjar</title>
       <PageHead eyebrow="Monitor" title="Daily digests"
-        lede={<>{n ? `${fmtInt(n)} day${n === 1 ? "" : "s"} · ` : ""}what the agent posted each morning, newest first: hosts, control plane, what was firing, GitOps, the last day's investigations and the noisy alerts. Built from data, no model.</>} />
+        lede={<>{n ? `${n === DIGEST_CUT ? "The latest " : ""}${fmtInt(n)} day${n === 1 ? "" : "s"} · ` : ""}what the agent posted each morning, newest first: hosts, control plane, what was firing, GitOps, the last day's investigations and the noisy alerts. Built from data, no model.</>} />
       <QueryView query={q}>
         {({ items }) => items.length === 0 ? (
           <Empty headline="No digest yet." icon={<IconRepeat />}

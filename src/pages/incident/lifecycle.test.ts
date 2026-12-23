@@ -25,6 +25,11 @@ describe("lifecycle", () => {
     expect(step(base, "Remediation")).toMatchObject({ state: "none", value: "None proposed" });
     expect(step(base, "Verified")).toMatchObject({ state: "none", value: "Nothing to verify" });
   });
+  it("a merged alert says where it was handled, not 'None proposed'", () => {
+    expect(step({ ...base, parent_id: 7 }, "Remediation")).toMatchObject({ state: "none", value: "Handled in #7", sub: "merged into that incident" });
+    // Its own remediation, if it has one, is still what it is.
+    expect(step({ ...base, parent_id: 7, remediations: [rem()] }, "Remediation").value).toBe("k8s_rollout_restart");
+  });
   it("proposed and not applied waits, and says so", () => {
     const d = { ...base, remediations: [rem({ status: "proposed", executed_at: null })] };
     expect(step(d, "Remediation")).toMatchObject({ state: "wait", value: "k8s_rollout_restart", sub: "proposed — not applied" });

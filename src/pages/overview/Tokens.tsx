@@ -3,6 +3,7 @@ import { ShareBar } from "../../charts/ShareBar";
 import { fmtCompact, fmtInt, fmtPct, fmtUsd } from "../../lib/format";
 import { IconChip } from "../../app/icons";
 import { CardHead, Empty, Panel } from "../../ui/blocks";
+import { Cost } from "../../ui/cost";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 
 type Tokens = components["schemas"]["TokenTotals"];
@@ -41,11 +42,6 @@ function TokenFigures({ t }: { t: Tokens }) {
       <p className="meta">{fmtCompact(t.cache_read)} cache reads · {fmtCompact(t.cache_creation)} written{cost && ` · ${cost}`}</p>
     </>
   );
-}
-
-export function Cost({ line: l }: { line: Line }) {
-  if (l.input + l.output === 0) return <span className="meta">not reported</span>;
-  return l.cost_usd === null ? <span className="meta">not priced</span> : <>{fmtUsd(l.cost_usd)}</>;
 }
 
 // Per backend AND model: under the router, "which model did that" is the question. Seven columns

@@ -15,6 +15,21 @@ const api = (answer: () => Response = () => json(200, postmortems)) =>
 const open = async () => { renderApp("/postmortems"); await screen.findByRole("heading", { level: 1, name: "Postmortems" }); };
 const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 
+const many = (n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ ...postmortems.items[0]!, incident_id: 1000 - i })) });
+describe("a list that is cut", () => {
+  it("says it shows the latest 100 when it holds exactly 100", async () => {
+    api(() => json(200, many(100)));
+    await open();
+    expect(await screen.findByText(/^The latest 100 incidents with a draft/)).toBeInTheDocument();
+  });
+  it("says nothing of the kind at 99", async () => {
+    api(() => json(200, many(99)));
+    await open();
+    expect(await screen.findByText(/^99 incidents with a draft/)).toBeInTheDocument();
+    expect(screen.queryByText(/latest/i)).toBeNull();
+  });
+});
+
 describe("the postmortem list", () => {
   it("counts the incidents with a draft and lists one row each, newest first, linking the draft and the incident", async () => {
     api();

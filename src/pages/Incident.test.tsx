@@ -168,12 +168,25 @@ describe("a row written by the TypeScript agent", () => {
   it("renders every section's empty state, with dashes, and no panel it has no data for", async () => {
     await open(incidentEmpty);
     expect(screen.getByText("No analysis recorded.")).toBeInTheDocument();
-    expect(screen.getByText("No remediation proposed.")).toBeInTheDocument();
     expect(screen.getByText("No on-call feedback yet.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Recent changes|Related alerts|LLM usage|What the harness did/ })).toBeNull();
     expect(screen.getByText("Namespace").closest(".stat")).toHaveTextContent("—where it fired");
     expect(screen.getByText("Investigation").closest(".stat")).toHaveTextContent("—no model calls recorded");
     expect(screen.queryByRole("link", { name: /Slack|Jaeger|Postmortem draft/ })).toBeNull();
+  });
+});
+
+describe("a merged alert", () => {
+  it("is not described as investigated on its own: the remediation panel and the lifecycle say where it was handled", async () => {
+    await open(incidentEmpty);
+    expect(screen.queryByText("No remediation proposed.")).toBeNull();
+    expect(within(panel("Remediation")).getByText("Handled in incident #112.")).toBeInTheDocument();
+    expect(within(panel("Remediation")).getByRole("link", { name: "#112" })).toHaveAttribute("href", "/incidents/112");
+    expect(within(screen.getByRole("list", { name: "Incident lifecycle" })).getByText("Handled in #112")).toBeInTheDocument();
+  });
+  it("an alert that is not merged and proposed nothing still says so", async () => {
+    await open({ ...incidentEmpty, parent_id: null });
+    expect(within(panel("Remediation")).getByText("No remediation proposed.")).toBeInTheDocument();
   });
 });
 

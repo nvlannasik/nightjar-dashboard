@@ -48,6 +48,16 @@ describe("the list", () => {
     expect(screen.getByText(/^1 incident(?!s)/)).toBeInTheDocument();
     expect(screen.getByText("Showing", { exact: false })).toHaveTextContent("Showing 1–1 of 1 incident");
   });
+  it("one match under a filter is 'matches', not 'match'", async () => {
+    api(() => json(200, pageOf({ items: incidentRows.slice(0, 1), total: 1, has_more: false })));
+    await withRows("/incidents?namespace=shop");
+    expect(screen.getByText(/^1 incident matches these filters/)).toBeInTheDocument();
+  });
+  it("the count is a status, so a filter's result is announced", async () => {
+    api();
+    await withRows("/incidents");
+    expect(screen.getByRole("status")).toHaveTextContent(/^54 incidents/);
+  });
   it("shows a cluster column and a cluster switch only when the agent has clusters", async () => {
     api();
     await withRows("/incidents");
@@ -116,6 +126,15 @@ describe("asking the API", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this.");
     expect(screen.queryByText("No incidents match these filters.")).toBeNull();
     expect(screen.getByRole("button", { name: "Apply filters" })).toBeInTheDocument();
+  });
+  it("Apply with nothing changed replaces the history entry, so Back is not a dead button", async () => {
+    api();
+    const router = await withRows("/incidents?namespace=shop");
+    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(router.state.historyAction).toBe("REPLACE");
+    await userEvent.type(field("Alert"), "Pod");
+    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(router.state.historyAction).toBe("PUSH");
   });
   it("page 1 refetches by itself, with any filter; a later page does not", async () => {
     api();

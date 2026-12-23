@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import type { components } from "../../api/schema";
 import { IconWrench } from "../../app/icons";
 import { fmtDuration } from "../../lib/format";
@@ -5,18 +6,11 @@ import { Empty, Panel } from "../../ui/blocks";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { Dash, ToneBadge, tone } from "../../ui/tone";
 import { When } from "../../ui/time";
+import { Who } from "../../ui/who";
 import { Linkified } from "../../text/mrkdwn";
 import { checkView } from "./lifecycle";
 
 type R = components["schemas"]["Remediation"];
-type P = components["schemas"]["Person"];
-
-/** A Slack id as its name when the lookup had one, the id kept beside it for matching the config. */
-export const Who = ({ p }: { p: P | null }) => {
-  if (!p) return <Dash />;
-  return p.name ? <>{p.name} <span className="meta" translate="no">{p.id}</span></> : <code translate="no">{p.id}</code>;
-};
-
 // Written by a model: any JSON. Text only, and a value that is not a string is shown as JSON.
 const show = (v: unknown): string => (typeof v === "string" ? v : (JSON.stringify(v) ?? String(v)));
 function Params({ params }: { params: R["params"] | null }) {
@@ -50,10 +44,14 @@ function VerdictCell({ r, now }: { r: R; now: Date }) {
 // falling back to the status painted "it worked" on a change nothing had looked at yet.
 const rowTone = (r: R) => tone(r.check?.verdict ?? (r.check ? "" : r.status));
 
-export function Remediations({ rows, now }: { rows: R[]; now: Date }) {
+export function Remediations({ rows, now, parentId }: { rows: R[]; now: Date; parentId: number | null }) {
   return (
     <Panel title="Remediation" id="remediation">
-      {rows.length === 0 ? (
+      {rows.length === 0 && parentId ? (
+        // A merged alert was investigated as part of another incident: "none proposed" would claim it was looked at alone.
+        <Empty headline={`Handled in incident #${parentId}.`} icon={<IconWrench />}
+          next={<>This alert was merged into <Link to={`/incidents/${parentId}`}>#{parentId}</Link>; its investigation and any remediation are recorded there.</>} />
+      ) : rows.length === 0 ? (
         <Empty headline="No remediation proposed." next="The agent investigated this alert but suggested no change." icon={<IconWrench />} />
       ) : (
         <Table phone="stack">

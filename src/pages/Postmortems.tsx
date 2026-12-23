@@ -8,7 +8,10 @@ import { QueryView } from "../ui/query";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { When } from "../ui/time";
 import { SeverityBadge, tone } from "../ui/tone";
-import { Who } from "./incident/Remediations";
+import { Who } from "../ui/who";
+
+/** The API returns at most this many drafts (the newest); a list of exactly this many is cut. */
+const POSTMORTEM_CUT = 100;
 
 /** Every incident that has a draft, newest draft first. A draft is made in Slack, so the empty state says that, not "create". */
 export function Postmortems() {
@@ -19,7 +22,7 @@ export function Postmortems() {
     <>
       <title>Postmortems · Nightjar</title>
       <PageHead eyebrow="Monitor" title="Postmortems"
-        lede={<>{n ? `${fmtInt(n)} incident${n === 1 ? "" : "s"} with a draft · ` : ""}the newest draft for each. Facts (timeline, durations) come from recorded data; the narrative is drafted by the model. Review before sharing.</>} />
+        lede={<>{n ? `${n === POSTMORTEM_CUT ? "The latest " : ""}${fmtInt(n)} incident${n === 1 ? "" : "s"} with a draft · ` : ""}the newest draft for each. Facts (timeline, durations) come from recorded data; the narrative is drafted by the model. Review before sharing.</>} />
       <QueryView query={q}>
         {({ items }) => items.length === 0 ? (
           <Empty headline="No postmortem drafts yet." icon={<IconPostmortem />}

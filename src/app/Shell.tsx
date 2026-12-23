@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, call, ME_KEY } from "../api/client";
 import { describe } from "../api/messages";
 import { setForbidden, useForbidden } from "../api/forbidden";
+import { setSessionEnded } from "../api/session";
 import { Forbidden } from "../pages/Forbidden";
 import type { Role } from "../api/client";
 import { atLeast, useMe } from "../auth/useMe";
@@ -51,7 +52,7 @@ export function Shell() {
   const [theme, setTheme] = useTheme();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const toggle = useRef<HTMLInputElement>(null);
   const forbidden = useForbidden();
   const [signOutError, setSignOutError] = useState("");
@@ -63,9 +64,20 @@ export function Shell() {
 
   // The drawer is a checkbox (the TS dashboard's script-free disclosure); in an SPA nothing
   // reloads, so picking a destination has to close it by hand (and a shared 403 clears with the page).
+  // Keyed on the navigation, not the path: choosing Incidents from a filtered list goes to the path
+  // it is on, and the drawer still has to close.
   useEffect(() => {
     if (toggle.current) toggle.current.checked = false;
     setForbidden(false);
+  }, [key]);
+
+  // A new page is said once, in words, to a screen reader: focus stays where the click was, and a
+  // title change alone is silent. Only a move to another path: filters and hashes are the same page.
+  const [said, setSaid] = useState("");
+  const was = useRef<string | null>(null);
+  useEffect(() => {
+    if (was.current !== null && was.current !== pathname) setSaid(document.title.replace(/ · Nightjar$/, ""));
+    was.current = pathname;
   }, [pathname]);
 
   // A shared 403 must not outlive the shell, or the next sign-in flashes Forbidden for a render.
@@ -86,6 +98,8 @@ export function Shell() {
         return;
       }
     }
+    // A 401 on the logout call marked the session as ended; the reader meant to leave.
+    setSessionEnded(false);
     qc.clear();
     qc.setQueryData(ME_KEY, null);
     void navigate("/sign-in", { replace: true });
@@ -113,6 +127,7 @@ export function Shell() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
+      <div className="sr-only" aria-live="polite">{said}</div>
       <input ref={toggle} type="checkbox" id="nav-open" className="nav-state" aria-label="Navigation menu" />
       <header className="topbar">
         <label className="nav-toggle" htmlFor="nav-open" aria-hidden="true">

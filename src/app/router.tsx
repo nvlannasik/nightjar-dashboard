@@ -43,7 +43,7 @@ function RequireAuth() {
   if (me) return <Outlet />;
   // A 5xx or a network failure is not a 401: it must not look like being signed out.
   if (isError) return <Unreachable error={error} />;
-  return <Navigate replace to={`/sign-in?next=${encodeURIComponent(loc.pathname + loc.search)}`} />;
+  return <Navigate replace to={`/sign-in?next=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`} />;
 }
 
 // A render error in a page lands here, inside the shell: the rail stays, and only the page area
@@ -59,6 +59,24 @@ function PageError() {
   );
 }
 
+// An error in the shell itself (the rail, the session) lands here, above everything: ours, not the
+// router's default screen with a stack trace. PageError, below it, keeps the rail for page errors.
+function ShellError() {
+  useBare();
+  return (
+    <div className="pane">
+      <main id="main">
+        <section className="signin" role="alert">
+          <title>The dashboard could not be drawn · Nightjar</title>
+          <h1>The dashboard could not be drawn.</h1>
+          <p className="signin-lede">Reloading may fix it. Your session is not affected.</p>
+          <Button className="w-full" onClick={() => window.location.reload()}>Reload this page</Button>
+        </section>
+      </main>
+    </div>
+  );
+}
+
 // A new page starts at its top, and Back returns to where it was. Outside framework mode
 // ScrollRestoration renders no script (it would break the CSP); the browser run checks that too.
 function Root() {
@@ -68,6 +86,7 @@ function Root() {
 const routes: RouteObject[] = [
   {
     element: <Root />,
+    errorElement: <ShellError />,
     children: [
       { path: "/sign-in", element: <SignIn /> },
       {
@@ -104,9 +123,11 @@ export function createAppRouter(entries?: string[]) {
   const router = entries ? createMemoryRouter(routes, { initialEntries: entries }) : createBrowserRouter(routes);
   // A 401 from any call: leave for sign-in, remembering where we were.
   setUnauthorizedHandler(() => {
-    const { pathname, search } = router.state.location;
+    // RequireAuth navigates to the same address when `me` is cleared: whichever comes first wins,
+    // and the other finds the reader already on /sign-in. Both keep the hash.
+    const { pathname, search, hash } = router.state.location;
     if (pathname === "/sign-in") return;
-    void router.navigate(`/sign-in?next=${encodeURIComponent(pathname + search)}`, { replace: true });
+    void router.navigate(`/sign-in?next=${encodeURIComponent(pathname + search + hash)}`, { replace: true });
   });
   return router;
 }

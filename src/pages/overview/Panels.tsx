@@ -57,7 +57,7 @@ function Recurring({ o, now }: { o: O; now: Date }) {
             <li key={i}>
               <div>
                 {/* "Show me those twelve" is the one question this panel raises. */}
-                <Link to={`/incidents?alertname=${encodeURIComponent(r.alertname)}`}><Breakable name={r.alertname} /></Link>
+                <Link to={`/incidents?alertname=${encodeURIComponent(r.alertname)}${r.namespace ? `&namespace=${encodeURIComponent(r.namespace)}` : ""}`}><Breakable name={r.alertname} /></Link>
                 <span className="rank-sub"><span translate="no">{r.namespace ?? "—"}</span> · <When at={r.last_seen} now={now} /></span>
               </div>
               <span className="rank-n">×{fmtInt(r.count)}<span className="sr-only"> times</span></span>

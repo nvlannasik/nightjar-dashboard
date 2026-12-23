@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOW, openCount, postmortem } from "../test/fixtures";
@@ -57,7 +57,7 @@ describe("the draft", () => {
 });
 
 describe("Download Markdown", () => {
-  it("saves postmortem-<id>.md with the draft's exact markdown, from a Blob URL it revokes afterwards", async () => {
+  it("saves postmortem-<id>.md with the draft's exact markdown, from a Blob URL", async () => {
     api();
     const blobs: Blob[] = [];
     const create = vi.fn((b: Blob) => { blobs.push(b); return "blob:mock-1"; });
@@ -70,7 +70,8 @@ describe("Download Markdown", () => {
     expect(saved).toEqual([{ name: "postmortem-112.md", href: "blob:mock-1" }]);
     expect(blobs[0]!.type).toMatch(/^text\/markdown/);
     expect(await blobs[0]!.text()).toBe(postmortem.markdown);
-    await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:mock-1"), { timeout: 3000 });
+    // Not at once: iOS Safari asks before it saves, and the URL has to outlive the question (see download.test).
+    expect(revoke).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledTimes(1);
   });
 });

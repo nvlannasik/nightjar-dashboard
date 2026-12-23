@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router/dom";
 import { expect, vi } from "vitest";
+import { setSessionEnded } from "../api/session";
 import { queryClient } from "../api/queryClient";
 import { createAppRouter } from "../app/router";
 import type { components } from "../api/schema";
@@ -41,6 +42,7 @@ export function mockApi(routes: Record<string, Handler>) {
 
 export function renderApp(path: string) {
   queryClient.clear();
+  setSessionEnded(false); // module state, like the cache: one test's ended session is not the next one's
   const router = createAppRouter([path]);
   render(
     <QueryClientProvider client={queryClient}>

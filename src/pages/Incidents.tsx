@@ -51,11 +51,11 @@ export function Incidents() {
     <>
       <title>Incidents · Nightjar</title>
       <PageHead eyebrow="Monitor" title="Incidents"
-        lede={p && <>
-          {pending ? "Loading…" : <>{fmtInt(p.total)}{p.capped ? "+" : ""} incident{plural(p.total)}{filtered ? " match these filters" : ""}</>}
+        lede={p && <span role="status">
+          {pending ? "Loading…" : <>{fmtInt(p.total)}{p.capped ? "+" : ""} incident{plural(p.total)}{filtered ? ` match${p.total === 1 ? "es" : ""} these filters` : ""}</>}
           {firing && <> · <strong>{fmtOpen(firing)} firing now</strong></>}
           {unread && <> · the number firing now could not be read</>}
-        </>}
+        </span>}
         tools={<>
           {live && !q.isError && <span className="page-note live">updates every {REFRESH_MS / 1000}s</span>}
           <Seg label="Incident state" items={states.map(([label, resolved]) => ({

@@ -38,7 +38,9 @@ export function FilterForm({ f, filtered }: { f: Filters; filtered: boolean }) {
       e.preventDefault();
       // Applying a filter always returns to page 1: page 7 of the old result is not a place in the new one.
       const next = parseFilters(new URLSearchParams(draft));
-      void navigate(incidentsHref({ ...next, verdict: f.verdict, cluster: f.cluster, page: 1 }));
+      const to = incidentsHref({ ...next, verdict: f.verdict, cluster: f.cluster, page: 1 });
+      // Nothing changed: the same address again must not add an entry, or Back looks dead.
+      void navigate(to, { replace: to === incidentsHref(f) });
     }}>
       <Label>From<Input type="date" name="from" value={draft.from} onChange={on("from")} /></Label>
       <Label>To<Input type="date" name="to" value={draft.to} onChange={on("to")} /></Label>

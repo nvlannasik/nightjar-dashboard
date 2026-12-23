@@ -103,27 +103,32 @@ describe("a hidden tab", () => {
 });
 
 describe("the other reads", () => {
-  it("useOverview and useOpenCount are live", async () => {
+  it("useOverview, useOpenCount and useIncident are live", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }); // waitFor keeps the real setTimeout
-    const seen = mockApi({ "GET /overview": () => json(200, {}), "GET /incidents/open-count": () => json(200, { count: 3, capped: false }) });
+    const seen = mockApi({
+      "GET /overview": () => json(200, {}), "GET /incidents/open-count": () => json(200, { count: 3, capped: false }),
+      "GET /incidents/7": () => json(200, { id: 7 }),
+    });
     const { wrapper } = setup();
     renderHook(() => useOverview("7d"), { wrapper });
     renderHook(() => useOpenCount(), { wrapper });
-    await until(() => seen.length === 2);
+    renderHook(() => useIncident(7), { wrapper });
+    await until(() => seen.length === 3);
     act(() => { vi.advanceTimersByTime(REFRESH_MS); });
     await until(() => q(seen, "/overview") === 2);
     await until(() => q(seen, "/incidents/open-count") === 2);
+    await until(() => q(seen, "/incidents/7") === 2);
   });
 
-  it("useIncident, usePostmortem, usePostmortems and useDigests read once", async () => {
+  it("usePostmortem, usePostmortems and useDigests read once", async () => {
     const seen = mockApi({
-      "GET /incidents/7": () => json(200, { id: 7 }), "GET /incidents/7/postmortem": () => json(200, { incident_id: 7 }),
+      "GET /incidents/7/postmortem": () => json(200, { incident_id: 7 }),
       "GET /postmortems": () => json(200, { items: [] }), "GET /digests": () => json(200, { items: [] }),
     });
     const { wrapper } = setup();
-    const r = renderHook(() => [useIncident(7), usePostmortem(7), usePostmortems(), useDigests()], { wrapper });
+    const r = renderHook(() => [usePostmortem(7), usePostmortems(), useDigests()], { wrapper });
     await waitFor(() => expect(r.result.current.every((x) => x.isSuccess)).toBe(true));
-    expect(seen.map((s) => s.path).sort()).toEqual(["/digests", "/incidents/7", "/incidents/7/postmortem", "/postmortems"]);
+    expect(seen.map((s) => s.path).sort()).toEqual(["/digests", "/incidents/7/postmortem", "/postmortems"]);
   });
 
   it("a 404 is an ApiError a page can tell from an outage", async () => {
