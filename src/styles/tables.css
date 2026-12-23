@@ -1,5 +1,5 @@
-/* Badges, the incident table's cell vocabulary and the table phone forms, ported from the TS
-   dashboard's styles/tables.ts. The frame, th, td and the "stack" form are atlas.css's (the
+/* Badges, the incident table's cell vocabulary, the table phone forms, and the incident list's
+   filters, chips and pager, ported from the TS dashboard's styles/{tables,content}.ts. The frame, th, td and the "stack" form are atlas.css's (the
    stack breaks at 56rem there, for the users table); this adds "pairs" and "cards". Only rules
    something in src/ui uses are copied. */
 
@@ -50,6 +50,91 @@ td.ns { white-space: nowrap; }
 /* The one place the accent-on-links rule is opted out of: a column of fifty links would
    compete with the one critical row. The colour and underline come back on hover. */
 td.primary a { color: var(--text); font-weight: 600; padding-block: 3px; text-decoration: none; }
+
+/* ---------- the incident list: filters, chips, pager ---------- */
+/* Six fields sized to what they hold, not to each other: a date field that can only say
+   dd/mm/yyyy does not need an alert name's width. The tracks are declared, and the ladder is a
+   fixed 6 -> 3 -> 2 one: both steps divide six evenly, so from/to and severity/state stay
+   beside their partners at every width. The controls are src/ui's (Input, Select, Button, all
+   2.75rem tall, so one baseline for captions and fields alike); this is only their layout. */
+form.filters {
+  display: grid;
+  grid-template-columns: 9.5rem 9.5rem minmax(0, 1fr) minmax(0, 1fr) 8.5rem 8.5rem auto;
+  gap: var(--sp-3); align-items: end; margin: var(--sp-6) 0;
+}
+@container page (max-width: 62rem) {
+  form.filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  form.filters .actions { grid-column: 1 / -1; }
+}
+@container page (max-width: 34rem) { form.filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The fields read at the page's 13px like the table under them; src/ui's are 16px, which is
+   the touch size (the coarse block below puts it back, since iOS zooms a focused field under 16). */
+form.filters input, form.filters select {
+  font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--text);
+  background: var(--surface-raised); border-color: var(--border-strong); border-radius: var(--r-sm);
+}
+form.filters input::placeholder { color: var(--text-dim); opacity: .8; }
+form.filters button { height: 2.75rem; padding: 0 var(--sp-5); font-size: var(--fs-sm); }
+form.filters label { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+form.filters .actions { gap: var(--sp-4); align-items: center; min-height: 2.75rem; }
+/* Clear stands alone, not in a line of text, so it needs a target of its own. */
+form.filters .actions a { display: inline-flex; align-items: center; min-height: 2rem; }
+/* The list is ONE card: the form is the table's toolbar and the pager its foot. Each brings its
+   own padding because a flush card has none. */
+.card.flush > form.filters { margin: 0; padding: var(--sp-4) var(--sp-5); }
+.card.flush > .chips { margin: 0; padding: 0 var(--sp-5) var(--sp-4); }
+.card.flush > .pager { margin: 0; padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--border); }
+/* The next page is on its way: the rows shown are the last page's, and they say so. */
+.card[aria-busy="true"] > .table-wrap { opacity: .55; }
+
+/* A filter with no field in the form, shown as a chip because it would otherwise shorten the
+   list with nothing on screen saying why. A list, so two chips would wrap and keep their labels. */
+.chips { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.chips li {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: .3em .3em .3em .7em; border-radius: var(--r-pill);
+  background: var(--surface-2); border: 1px solid var(--border);
+  font-size: var(--fs-sm); color: var(--text);
+}
+.chip-key { font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 500; color: var(--text-dim); }
+/* A link, not a button: it goes to a URL with one parameter dropped. 1.5rem square, the
+   smallest target a finger can be asked for (the coarse block below makes it larger). */
+.chips a {
+  display: grid; place-items: center; flex: 0 0 auto;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  color: var(--text-dim); text-decoration: none; line-height: 1;
+}
+
+/* Where you are on the left, how to leave on the right. They wrap independently: on a phone the
+   summary takes the first line and the controls the second. */
+.pager {
+  display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5);
+  align-items: center; justify-content: space-between; margin-top: var(--sp-5);
+}
+.pager-count { margin: 0; color: var(--text-dim); font-size: var(--fs-sm); }
+.pager-count b { color: var(--text); font-weight: 600; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.pages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); list-style: none; margin: 0; padding: 0; }
+/* One box, four states (link, current, dead step, ellipsis) of a single size, so the strip
+   keeps its rhythm whichever a position holds; tabular-nums and min-width stop "1" and "18"
+   being different controls. */
+.pages a, .pages .cur, .pages .step, .pages .gap {
+  display: flex; align-items: center; justify-content: center;
+  min-width: 2.25rem; height: 2.25rem; padding: 0 var(--sp-2);
+  border: 1px solid transparent; border-radius: var(--r-sm); box-shadow: none;
+  font-family: var(--font-data); font-size: var(--fs-sm); font-variant-numeric: tabular-nums;
+  color: var(--text-dim); text-decoration: none;
+}
+.pages a { color: var(--text); background: var(--surface-raised); border-color: var(--border); box-shadow: var(--shadow-sm); }
+/* The second place colour marks something other than severity: which page you are on. */
+.pages .cur {
+  background: linear-gradient(180deg, var(--brand-500), var(--brand-600));
+  color: var(--on-accent); font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--brand-600) 40%, transparent);
+}
+/* A step with nowhere to go keeps its slot and loses its affordance: the arrows are clicked
+   repeatedly, and one that slides sideways at the last page moves out from under the pointer. */
+.pages .step.off { opacity: .38; }
+.pages .gap { min-width: 1.5rem; padding: 0; }
 
 /* ---------- pairs: a stack with the caption BESIDE the value ---------- */
 /* For a record whose values are all short (an id, an enum, a count, a timestamp): a caption
@@ -110,9 +195,22 @@ td.primary a { color: var(--text); font-weight: 600; padding-block: 3px; text-de
 }
 
 /* ---------- pointer and motion ---------- */
+@media (pointer: coarse) {
+  form.filters input, form.filters select { font-size: 16px; }
+  /* The pager's controls sit side by side, so an undersized one is easy to mis-hit. */
+  .pages a, .pages .cur, .pages .step { min-width: 2.75rem; height: 2.75rem; }
+  .chips a { width: 2.25rem; height: 2.25rem; }
+  form.filters .actions a { min-height: 2.75rem; }
+}
 @media (hover: hover) {
+  .pages a:hover { border-color: var(--accent); color: var(--accent); }
+  .chips a:hover { background: var(--surface-raised); color: var(--text); }
   tbody tr:hover { background: var(--surface-2); }
   /* The row is the target, but the name is what is clicked, so it takes the colour it gave up. */
   tbody tr:hover td.primary a { color: var(--accent); text-decoration: underline; }
 }
-@media (prefers-reduced-motion: no-preference) { tbody tr { transition: background-color .12s ease; } }
+@media (prefers-reduced-motion: no-preference) {
+  tbody tr { transition: background-color .12s ease; }
+  .pages a, .chips a { transition: color .12s ease, background-color .12s ease, border-color .12s ease; }
+  .card > .table-wrap { transition: opacity .12s ease; }
+}

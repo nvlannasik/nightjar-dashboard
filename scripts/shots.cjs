@@ -16,7 +16,8 @@ const sizes = [["desktop", 1280, 800], ["390", 390, 844], ["800", 800, 900], ["9
 const BASE = process.env.BASE || "http://localhost:4173";
 // [name, path, a selector that means the page has drawn]
 // The overview is ready when its recent-incidents table has rows (the last thing to arrive).
-const PAGES = [["overview", "/", "table tbody tr"], ["account", "/account", "form.card"]];
+const PAGES = [["overview", "/", "table tbody tr"], ["account", "/account", "form.card"],
+  ["incidents", "/incidents", "table tbody tr"], ["incidents-filtered", "/incidents?severity=critical&verdict=worse", "table tbody tr"]];
 let failed = false;
 // Fails the run on a console error, a page error or a CSP violation (the violation EVENTS are
 // recorded as well: a refusal is not always a console message). A navigation throws the recorded
@@ -66,6 +67,26 @@ function overviewChecks() {
   });
   return p.slice(0, 5);
 }
+// The incident list: every control a reader must hit is 24px or more each way (WCAG 2.5.8) and not
+// covered by another element, the table's own frame does not scroll sideways, and the phone form
+// shows the cards. Pager arrows and the chip's x are the smallest of them.
+function listChecks() {
+  const p = [];
+  document.querySelectorAll(".pages a, .chips a, form.filters button, form.filters input, form.filters select, form.filters a, .seg a, .pager-count").forEach((el) => {
+    el.scrollIntoView({ block: "center" }); // elementFromPoint sees only what is in the viewport
+    const r = el.getBoundingClientRect();
+    if (!el.classList.contains("pager-count") && (r.width < 24 || r.height < 24)) p.push(`${el.className || el.tagName} ${r.width.toFixed(0)}x${r.height.toFixed(0)} is under 24px`);
+    if (el.matches("form.filters *, .pages a")) {
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!hit || !(el === hit || el.contains(hit))) p.push(`${el.name || el.textContent} is covered`);
+    }
+  });
+  const wrap = document.querySelector(".table-wrap");
+  if (wrap && wrap.scrollWidth > wrap.clientWidth + 1) p.push(`table frame scrolls sideways (${wrap.scrollWidth} > ${wrap.clientWidth})`);
+  const card = document.querySelector(".card.flush");
+  if (card && card.scrollWidth > card.clientWidth + 1) p.push("the list card overflows its frame");
+  return p.slice(0, 6);
+}
 (async () => {
   const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   for (const scheme of ["light", "dark"]) for (const [name, width, height] of sizes) {
@@ -76,6 +97,7 @@ function overviewChecks() {
       const u = new URL(r.request().url()).pathname;
       const j = (s, o) => r.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(o) });
       if (u.endsWith("/auth/me")) return signedIn ? j(200, me) : j(401, { error: { code: "unauthenticated", message: "x" } });
+      if (u.endsWith("/incidents/open-count")) return j(200, { count: 3, capped: false });
       if (u.endsWith("/users")) return j(200, { items });
       return j(404, {});
     });
@@ -128,6 +150,7 @@ function overviewChecks() {
       const u = new URL(r.request().url()).pathname;
       const j = (st, o) => r.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) });
       if (u.endsWith("/auth/me")) return j(200, me);
+      if (u.endsWith("/incidents/open-count")) return j(200, { count: 3, capped: false });
       if (u.endsWith("/users")) return j(200, { items: [...items, long] });
       return j(404, {});
     });
@@ -175,6 +198,7 @@ function overviewChecks() {
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       const problems = over > 0 ? [`horizontal overflow ${over}px`] : [];
       if (page_ === "overview") problems.push(...await page.evaluate(overviewChecks));
+      if (page_.startsWith("incidents")) problems.push(...await page.evaluate(listChecks));
       console.log(page_, name, scheme, problems.length ? problems.join("; ") : "ok");
       if (problems.length) failed = true;
       await page.csp();
@@ -183,7 +207,7 @@ function overviewChecks() {
     await ctx.close();
   }
   // The Overview's other states, answered by interception over the fixtures: an empty window, a
-  // failed /incidents, a stale refetch, and a model id that is one unbreakable token.
+  // failed /incidents, a stale refetch, and a model id that is one unbreakable token. The list's follow.
   const fixture = async (path) => (await (await fetch(`${BASE}/api/v1${path}`)).json());
   const base = await fixture("/overview");
   const empty = { ...base, total: 0, resolved: 0, mttr_ms: null, series: [], severity: [], recurring: [],
@@ -213,19 +237,42 @@ function overviewChecks() {
         return wrap.scrollWidth > wrap.clientWidth + 1 ? [`token table scrolls sideways (${wrap.scrollWidth} > ${wrap.clientWidth})`] : [];
       }],
   ];
-  for (const [name, setup, ready, act, check] of STATES) for (const [w, scheme] of [[1280, "light"], [390, "light"], [390, "dark"]]) {
+  // The incident list's states. A pending read is held by interception, a failed one is a 503.
+  const none = { items: [], total: 0, capped: false, has_more: false, clusters: ["dev", "stg"] };
+  // A predicate, not a glob: in a glob `?` matches any one character, so "incidents?*" also catches
+  // /incidents/open-count and answers it with a list.
+  const isList = (u) => u.pathname === "/api/v1/incidents";
+  const list = async (page, body, status = 200) => page.route(isList, (r) => r.fulfill({ status, json: body }));
+  const LIST_STATES = [
+    ["nothing", "/incidents?namespace=nope&verdict=worse", (page) => list(page, none), "text=No incidents match these filters.", null, () => []],
+    ["page999", "/incidents?page=999", (page) => list(page, { ...none, total: 54 }), "text=Nothing on page 999.", null, () => []],
+    ["failed", "/incidents?from=2026-12-20&to=2026-12-01", (page) => list(page, { error: { code: "unavailable", message: "x" } }, 503), ".card.flush [role=alert]", null,
+      (unframed) => (unframed() ? ["the failure is a frame inside the card"] : [])],
+    ["loading", "/incidents?severity=critical", async (page) => { await page.route(isList, (r) => setTimeout(() => r.continue().catch(() => {}), 4000)); }, "text=Loading…", null, () => []],
+    ["stale", "/incidents", async (page) => {
+      let n = 0;
+      await page.route(isList, (r) => (++n === 1 ? r.continue() : r.fulfill({ status: 503, json: { error: { code: "unavailable", message: "x" } } })));
+    }, "table tbody tr", async (page) => { await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange"))); await page.waitForSelector("p.note"); }, () => []],
+    ["capped", "/incidents?page=2", async (page) => {
+      const fx = await fixture("/incidents");
+      await list(page, { ...fx, total: 5000, capped: true });
+    }, "text=5,000+", null, () => []],
+  ];
+  for (const [pg, STATE_SET] of [["overview", STATES], ["incidents", LIST_STATES]]) for (const st of STATE_SET) for (const [w, scheme] of [[1280, "light"], [390, "light"], [390, "dark"]]) {
+    // An overview state is [name, setup, ready, act, check] on "/"; a list state carries its path second.
+    const [name, path, setup, ready, act, check] = pg === "overview" ? [st[0], "/", ...st.slice(1)] : st;
     const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 844 : 900 }, colorScheme: scheme });
     // A 503 is the point of two of these, and the browser logs it as a console error.
-    const page = await watch(await ctx.newPage(), `overview ${name} ${w} ${scheme}`);
+    const page = await watch(await ctx.newPage(), `${pg} ${name} ${w} ${scheme}`);
     page.removeAllListeners("console");
     await setup(page);
-    await page.goto(`${BASE}/`);
+    await page.goto(`${BASE}${path}`);
     await page.waitForSelector(ready);
-    await page.waitForLoadState("networkidle");
+    if (name !== "loading") await page.waitForLoadState("networkidle");
     if (act) await act(page);
     const problems = await page.evaluate(`(() => { const unframed = ${unframed}; return [...(${check})(unframed), ...(document.documentElement.scrollWidth > document.documentElement.clientWidth ? ["page overflows horizontally"] : [])]; })()`);
-    await page.screenshot({ path: `${out}/overview-${name}-${w}-${scheme}.png`, fullPage: true });
-    console.log("overview", name, w, scheme, problems.length ? problems.join("; ") : "ok");
+    await page.screenshot({ path: `${out}/${pg}-${name}-${w}-${scheme}.png`, fullPage: true });
+    console.log(pg, name, w, scheme, problems.length ? problems.join("; ") : "ok");
     if (problems.length) failed = true;
     await page.csp();
     await ctx.close();

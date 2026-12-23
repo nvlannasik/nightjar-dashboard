@@ -7,7 +7,7 @@ import { Link } from "react-router";
 // A page's heading as one row: where it is, what it is and a line about it on the left, and on
 // the right the controls that govern the WHOLE page. `code`: the title is an identifier.
 export function PageHead({ eyebrow, title, lede, tools, code }: {
-  eyebrow: string; title: string; lede?: string; tools?: ReactNode; code?: boolean;
+  eyebrow: string; title: string; lede?: ReactNode; tools?: ReactNode; code?: boolean;
 }) {
   return (
     <header className="page-head">
@@ -58,7 +58,7 @@ export const Breakable = ({ name }: { name: string }) => (
   </span>
 );
 
-export type SegItem = { label: string; to: string; current: boolean; count?: number };
+export type SegItem = { label: string; to: string; current: boolean; count?: number | string };
 
 // A few views of one page, one of them current. LINKS, not a form: each is a URL, so it is
 // bookmarkable and survives the back button. aria-current says which.

@@ -7,6 +7,7 @@ import { useMe } from "../auth/useMe";
 import { Button } from "../ui/button";
 import { useBare } from "./useBare";
 import { Account } from "../pages/Account";
+import { Incidents } from "../pages/Incidents";
 import { Overview } from "../pages/Overview";
 import { NotFound } from "../pages/NotFound";
 import { Users } from "../pages/Users";
@@ -74,6 +75,7 @@ const routes: RouteObject[] = [
               errorElement: <PageError />,
               children: [
                 { index: true, element: <Overview /> },
+                { path: "incidents", element: <Incidents /> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "*", element: <NotFound /> },

@@ -67,6 +67,9 @@ export const fmtPct = (n: number, d: number): string => (d ? `${Math.round((n / 
 
 export const fmtInt = (n: number): string => n.toLocaleString("en-US");
 
+/** The open count as it is shown: the API caps it, and a rail badge has room for three digits. */
+export const fmtOpen = ({ count, capped }: { count: number; capped: boolean }): string => (capped ? "999+" : fmtInt(count));
+
 const UNITS: [number, string][] = [[1e3, "k"], [1e6, "M"], [1e9, "B"], [1e12, "T"]];
 
 // Three significant figures and a unit, for a headline figure only; the exact count sits beside

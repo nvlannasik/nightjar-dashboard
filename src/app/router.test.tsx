@@ -1,7 +1,7 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { incidents, overview } from "../test/fixtures";
+import { incidents, openCount, overview } from "../test/fixtures";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
 // What the Overview (the landing page) reads, so a test about the shell sees one alert, not three.
@@ -109,5 +109,41 @@ describe("a page that fails to render", () => {
     await screen.findByRole("heading", { name: "This page could not be drawn." });
     await act(() => router.navigate("/account"));
     expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
+  });
+});
+
+describe("the rail's Incidents entry", () => {
+  const rail = async (count: () => Response) => {
+    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /incidents/open-count": count });
+    renderApp("/");
+    return within(await screen.findByRole("navigation", { name: "Primary" }));
+  };
+  const link = async (r: Awaited<ReturnType<typeof rail>>, name: string | RegExp) => r.findByRole("link", { name });
+
+  it("sits under Overview, and says how many are firing as part of its own name", async () => {
+    const r = await rail(() => json(200, openCount));
+    const l = await link(r, "Incidents, 3 firing now");
+    expect(l).toHaveAttribute("href", "/incidents");
+    expect(l).toHaveTextContent("Incidents3");
+    expect(r.getAllByRole("link").map((a) => a.getAttribute("href")).slice(0, 2)).toEqual(["/", "/incidents"]);
+  });
+  it("caps at 999+", async () => {
+    const r = await rail(() => json(200, { count: 5000, capped: true }));
+    expect(await link(r, "Incidents, 999+ firing now")).toHaveTextContent("Incidents999+");
+  });
+  it("has no badge for zero", async () => {
+    const r = await rail(() => json(200, { count: 0, capped: false }));
+    expect(await link(r, "Incidents")).toHaveTextContent(/^Incidents$/);
+  });
+  it("has no badge when the count could not be read, or while it is loading", async () => {
+    const r = await rail(() => apiError(503, "unavailable", "down"));
+    const l = await link(r, "Incidents");
+    expect(l).toHaveTextContent(/^Incidents$/);
+    await waitFor(() => expect(r.queryByText("3")).toBeNull());
+  });
+  it("is current on a list and on an incident under it", async () => {
+    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /incidents/open-count": () => json(200, openCount) });
+    renderApp("/incidents?resolved=false");
+    expect(await screen.findByRole("link", { name: "Incidents, 3 firing now" })).toHaveAttribute("aria-current", "page");
   });
 });

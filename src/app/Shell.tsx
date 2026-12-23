@@ -7,17 +7,22 @@ import { setForbidden, useForbidden } from "../api/forbidden";
 import { Forbidden } from "../pages/Forbidden";
 import type { Role } from "../api/client";
 import { atLeast, useMe } from "../auth/useMe";
-import { IconBolt, IconClose, IconMenu, IconOverview, IconPeople } from "./icons";
+import { useOpenCount } from "../api/queries";
+import { fmtOpen } from "../lib/format";
+import { IconBolt, IconClose, IconIncidents, IconMenu, IconOverview, IconPeople } from "./icons";
 import { THEMES, useTheme } from "./theme";
 import type { Theme } from "./theme";
 
-type Item = { to: string; label: string; icon: React.ReactNode; end?: boolean };
+type Item = { to: string; label: string; icon: React.ReactNode; end?: boolean; /** Carries the count of incidents firing now. */ firing?: true };
 type Group = { label: string; min: Role; items: Item[] };
 
 // Monitor for everyone; Agent for developer and up (no destinations until 4d, so it is not
 // drawn); Admin for admin. The rail only hides what the role cannot open — the API is the check.
 const GROUPS: Group[] = [
-  { label: "Monitor", min: "read_only", items: [{ to: "/", label: "Overview", icon: <IconOverview />, end: true }] },
+  { label: "Monitor", min: "read_only", items: [
+    { to: "/", label: "Overview", icon: <IconOverview />, end: true },
+    { to: "/incidents", label: "Incidents", icon: <IconIncidents />, firing: true },
+  ] },
   { label: "Agent", min: "developer", items: [] },
   { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: <IconPeople /> }] },
 ];
@@ -42,6 +47,9 @@ export function Shell() {
   const toggle = useRef<HTMLInputElement>(null);
   const forbidden = useForbidden();
   const [signOutError, setSignOutError] = useState("");
+  // Nothing for zero, while loading or when the read failed: a stale or missing count must not read as "all quiet".
+  const open = useOpenCount();
+  const firing = open.data && !open.isError && open.data.count > 0 ? fmtOpen(open.data) : null;
 
   // The drawer is a checkbox (the TS dashboard's script-free disclosure); in an SPA nothing
   // reloads, so picking a destination has to close it by hand (and a shared 403 clears with the page).
@@ -79,7 +87,11 @@ export function Shell() {
       <ul aria-labelledby={`rail-g${i}`}>
         {g.items.map((n) => (
           <li key={n.to}>
-            <NavLink to={n.to} end={n.end}>{n.icon}<span className="lbl">{n.label}</span></NavLink>
+            {/* The count is part of the link's name, not a second thing to announce. */}
+            <NavLink to={n.to} end={n.end} aria-label={n.firing && firing ? `${n.label}, ${firing} firing now` : undefined}>
+              {n.icon}<span className="lbl">{n.label}</span>
+              {n.firing && firing && <span className="rail-count" aria-hidden="true">{firing}</span>}
+            </NavLink>
           </li>
         ))}
       </ul>
