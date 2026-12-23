@@ -166,7 +166,7 @@ describe("a row written by the TypeScript agent", () => {
     expect(screen.queryByRole("heading", { name: /Recent changes|Related alerts|LLM usage|What the harness did/ })).toBeNull();
     expect(screen.getByText("Namespace").closest(".stat")).toHaveTextContent("—where it fired");
     expect(screen.getByText("Investigation").closest(".stat")).toHaveTextContent("—no model calls recorded");
-    expect(screen.queryByRole("link", { name: /Slack|Jaeger|Postmortem/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Slack|Jaeger|Postmortem draft/ })).toBeNull();
   });
 });
 

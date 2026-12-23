@@ -179,3 +179,11 @@ details.digest-day > summary:focus-visible { outline: 2px solid var(--accent); o
   background: var(--surface-2); border-radius: 4px; padding: .08em .32em;
 }
 .digest-sep { color: var(--text-dim); }
+
+/* ---------- postmortem page ---------- */
+/* Download is an action, so a <button>; it wears the page-actions link's primary form. */
+.page-actions .standalone.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.page-actions button.standalone { font: inherit; font-size: var(--fs-sm); font-weight: 550; cursor: pointer; }
+@media (hover: hover) { .page-actions .standalone.primary:hover { color: var(--on-accent); filter: brightness(1.08); } }
+/* The draft's title row and the note under it are two blocks, not one run (TS: .title-meta margin). */
+.doc > .title-meta { margin: 0 0 var(--sp-6); }

@@ -7,10 +7,13 @@ import { useMe } from "../auth/useMe";
 import { Button } from "../ui/button";
 import { useBare } from "./useBare";
 import { Account } from "../pages/Account";
+import { Digests } from "../pages/Digests";
 import { Incident } from "../pages/Incident";
 import { Incidents } from "../pages/Incidents";
 import { Overview } from "../pages/Overview";
 import { NotFound } from "../pages/NotFound";
+import { Postmortem, DraftFile } from "../pages/Postmortem";
+import { Postmortems } from "../pages/Postmortems";
 import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
 
@@ -78,6 +81,10 @@ const routes: RouteObject[] = [
                 { index: true, element: <Overview /> },
                 { path: "incidents", element: <Incidents /> },
                 { path: "incidents/:id", element: <Incident /> },
+                { path: "incidents/:id/postmortem", element: <Postmortem /> },
+                { path: "incidents/:id/postmortem.md", element: <DraftFile /> },
+                { path: "postmortems", element: <Postmortems /> },
+                { path: "digests", element: <Digests /> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "*", element: <NotFound /> },

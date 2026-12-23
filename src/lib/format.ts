@@ -87,3 +87,12 @@ export function fmtCompact(n: number): string {
 
 /** Under a cent is "<$0.01", never a rounded "$0.00" that reads as free. */
 export const fmtUsd = (n: number): string => !Number.isFinite(n) ? MISSING : (n > 0 && n < 0.005 ? "<$0.01" : `$${n.toFixed(2)}`);
+
+// "2026-12-22" is a calendar date, not an instant: read in UTC it is the same day for every
+// reader, and in the reader's zone the evening before would be a different one.
+const CAL_DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** `2026-12-22` as `Tue 22 Dec 2026`; text that is not a date is returned as it came. */
+export function fmtDay(day: string): string {
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
+  return Number.isFinite(t) ? CAL_DAY.format(t).replace(",", "") : day;
+}

@@ -9,7 +9,7 @@ import type { Role } from "../api/client";
 import { atLeast, useMe } from "../auth/useMe";
 import { useOpenCount } from "../api/queries";
 import { fmtOpen } from "../lib/format";
-import { IconBolt, IconClose, IconIncidents, IconMenu, IconOverview, IconPeople } from "./icons";
+import { IconBolt, IconClose, IconIncidents, IconMenu, IconOverview, IconPeople, IconPostmortem, IconRepeat } from "./icons";
 import { THEMES, useTheme } from "./theme";
 import type { Theme } from "./theme";
 
@@ -22,6 +22,8 @@ const GROUPS: Group[] = [
   { label: "Monitor", min: "read_only", items: [
     { to: "/", label: "Overview", icon: <IconOverview />, end: true },
     { to: "/incidents", label: "Incidents", icon: <IconIncidents />, firing: true },
+    { to: "/postmortems", label: "Postmortems", icon: <IconPostmortem /> },
+    { to: "/digests", label: "Daily digests", icon: <IconRepeat /> },
   ] },
   { label: "Agent", min: "developer", items: [] },
   { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: <IconPeople /> }] },

@@ -19,7 +19,10 @@ const BASE = process.env.BASE || "http://localhost:4173";
 const PAGES = [["overview", "/", "table tbody tr"], ["account", "/account", "form.card"],
   ["incidents", "/incidents", "table tbody tr"], ["incidents-filtered", "/incidents?severity=critical&verdict=worse", "table tbody tr"],
   // The incident page: the full fixture (ready when the harness, its last panel, has rows) and the TS-agent row (id 106).
-  ["incident", "/incidents/112", "#harness tbody tr"], ["incident-empty", "/incidents/106", ".lifecycle"]];
+  ["incident", "/incidents/112", "#harness tbody tr"], ["incident-empty", "/incidents/106", ".lifecycle"],
+  // The postmortem list, the draft (ready when its markdown has drawn) and the digests (a day's card).
+  ["postmortems", "/postmortems", "table tbody tr"], ["postmortem", "/incidents/112/postmortem", ".pm-doc .md"],
+  ["digests", "/digests", "details.digest-day"]];
 let failed = false;
 // Fails the run on a console error, a page error or a CSP violation (the violation EVENTS are
 // recorded as well: a refusal is not always a console message). A navigation throws the recorded
@@ -121,6 +124,30 @@ function incidentChecks() {
     if (gap < 1) p.push(`${kids[i].className || kids[i].tagName} touches ${e.className || e.tagName} (${gap.toFixed(0)}px)`);
   });
   document.querySelectorAll(".page-actions a").forEach((a) => { if (a.getBoundingClientRect().height < 24) p.push(`action ${a.textContent} is under 24px`); });
+  return p.slice(0, 6);
+}
+// The postmortem list and draft, and the digests: no table scrolls sideways in its frame, the
+// actions and the folded days are targets of 24px or more, and a folded day's summary is inside its card.
+function monitorChecks() {
+  const p = [];
+  document.querySelectorAll(".table-wrap").forEach((w, i) => {
+    if (w.scrollWidth > w.clientWidth + 1) p.push(`table ${i} scrolls sideways (${w.scrollWidth} > ${w.clientWidth})`);
+  });
+  document.querySelectorAll(".card").forEach((el) => {
+    if (el.scrollWidth > el.clientWidth + 1) p.push(`${el.className} overflows its frame`);
+  });
+  document.querySelectorAll(".page-actions a, .page-actions button, details.digest-day > summary").forEach((a) => {
+    const r = a.getBoundingClientRect();
+    if (r.height < 24) p.push(`${a.textContent.slice(0, 20)} is ${r.height.toFixed(0)}px tall`);
+    a.scrollIntoView({ block: "center" });
+    const r2 = a.getBoundingClientRect();
+    const hit = document.elementFromPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
+    if (!hit || !a.contains(hit)) p.push(`${a.textContent.slice(0, 20)} is covered`);
+  });
+  document.querySelectorAll("details.digest-day").forEach((d) => {
+    const g = d.querySelector("summary .digest-gist");
+    if (!g || g.getBoundingClientRect().right > d.getBoundingClientRect().right) p.push(`${d.id}: summary line is missing or outside its card`);
+  });
   return p.slice(0, 6);
 }
 (async () => {
@@ -247,6 +274,7 @@ function incidentChecks() {
           if (after[1] <= 0) problems.push("the contents link scrolled nowhere");
         }
       }
+      if (["postmortems", "postmortem", "digests"].includes(page_)) problems.push(...await page.evaluate(monitorChecks));
       console.log(page_, name, scheme, problems.length ? problems.join("; ") : "ok");
       if (problems.length) failed = true;
       await page.csp();
@@ -287,6 +315,34 @@ function incidentChecks() {
       if (await y() <= 0) bad.push(`a hash ${how === "open" ? "opened" : "reloaded"} stays at the top`);
     }
     console.log("incident contents history", bad.length ? bad.join("; ") : "ok");
+    if (bad.length) failed = true;
+    await page.csp();
+    await ctx.close();
+  }
+  // The draft's download runs under the shipped CSP: a Blob URL click must save postmortem-112.md
+  // with the draft's own text, and a hash on /digests must open (and land on) the day it names.
+  {
+    const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light", acceptDownloads: true });
+    const page = await watch(await ctx.newPage(), "postmortem download");
+    const bad = [];
+    await page.goto(`${BASE}/incidents/112/postmortem`);
+    await page.waitForSelector(".pm-doc .md");
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }).catch(() => null), page.click("text=Download Markdown")]);
+    if (!dl) bad.push("no download started");
+    else {
+      if (dl.suggestedFilename() !== "postmortem-112.md") bad.push(`saved as ${dl.suggestedFilename()}`);
+      const text = require("fs").readFileSync(await dl.path(), "utf8");
+      const want = (await (await fetch(`${BASE}/api/v1/incidents/112/postmortem`)).json()).markdown;
+      if (text !== want) bad.push("the file is not the draft's markdown");
+    }
+    await page.csp();
+    await page.goto(`${BASE}/digests#digest-2026-12-20`);
+    await page.waitForSelector("details.digest-day");
+    await page.waitForTimeout(400);
+    const st = await page.evaluate(() => [document.getElementById("digest-2026-12-20")?.open, document.getElementById("digest-2026-12-21")?.open, scrollY]);
+    if (!st[0]) bad.push("the day named by the hash is not open");
+    if (st[1]) bad.push("another folded day opened");
+    console.log("postmortem download and digest hash", bad.length ? bad.join("; ") : "ok");
     if (bad.length) failed = true;
     await page.csp();
     await ctx.close();
