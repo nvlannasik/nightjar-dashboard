@@ -1,126 +1,140 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { components } from "../../api/schema";
 import { incident, NOW } from "../../test/fixtures";
-import { lifecycle } from "./lifecycle";
+import { checkView, clockOf, startOf, wayOf } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = components["schemas"]["Remediation"];
 const now = new Date(NOW);
 const MIN = 60_000;
 const at = (ms: number) => new Date(now.getTime() - ms).toISOString();
-const base: D = { ...incident, created_at: at(40 * MIN), fired_at: at(65 * MIN), resolved_at: null, remediations: [], feedback: [], usage: [] };
+// The reader's zone is UTC here: 07:55Z is "07:55".
+const TZ = process.env.TZ;
+beforeAll(() => { process.env.TZ = "UTC"; });
+afterAll(() => { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; });
+
+const base: D = { ...incident, created_at: at(40 * MIN), fired_at: at(65 * MIN), resolved_at: null, confidence: "high", progress: { stage: "cleared", until: null }, remediations: [], feedback: [], usage: [], parent_id: null };
 const rem = (o: Partial<R> = {}): R => ({ id: 1, action: "k8s_rollout_restart", params: {}, has_backup: false, status: "succeeded",
   approved_by: null, result: null, created_at: at(10 * MIN), executed_at: at(9 * MIN), check: null, ...o });
 const check = (o: Partial<NonNullable<R["check"]>>) => ({ status: "done", verdict: null, detail: null, checked_at: null, due_at: null, ...o });
-const step = (d: D, label: string) => lifecycle(d, now).find((s) => s.label === label)!;
+const way = (d: D) => wayOf(d, now).map((s) => `${s.step}|${s.title}|${s.note}`);
+const of = (remediations: R[], o: Partial<D> = {}): D => ({ ...base, remediations, ...o });
 
-describe("lifecycle", () => {
-  it("is five steps, fired first, with the exact instant under the age", () => {
-    const s = lifecycle(base, now);
-    expect(s.map((x) => x.label)).toEqual(["Fired", "Remediation", "Verified", "On-call", "Resolved"]);
-    // The alert fired 25 minutes before the agent recorded the incident: the step says when it FIRED.
-    expect(s[0]).toMatchObject({ state: "done", value: "1h ago", sub: "2026-12-22 07:55Z" });
+describe("wayOf", () => {
+  it("fired, the cause with its confidence, no fix, and not resolved yet", () => {
+    expect(way(base)).toEqual(["done|Fired|07:55", "done|Cause found|08:20, high confidence", "none|No fix proposed|", "todo|Resolved|"]);
   });
-  it("none proposed: the RCA is the whole answer, and nothing is verified", () => {
-    expect(step(base, "Remediation")).toMatchObject({ state: "none", value: "None proposed" });
-    expect(step(base, "Verified")).toMatchObject({ state: "none", value: "Nothing to verify" });
+  it("an incident with no recorded alert start is Recorded, at the time the agent stored it", () => {
+    expect(way({ ...base, fired_at: null })[0]).toBe("done|Recorded|08:20");
   });
-  it("a merged alert says where it was handled, not 'None proposed'", () => {
-    expect(step({ ...base, parent_id: 7 }, "Remediation")).toMatchObject({ state: "none", value: "Handled in #7", sub: "merged into that incident" });
-    // Its own remediation, if it has one, is still what it is.
-    expect(step({ ...base, parent_id: 7, remediations: [rem()] }, "Remediation").value).toBe("k8s_rollout_restart");
+  it("without an analysis there is no answer, and a confidence that is not rated adds nothing", () => {
+    expect(way({ ...base, rca: "" })[1]).toBe("none|No answer|");
+    expect(way({ ...base, confidence: null })[1]).toBe("done|Cause found|08:20");
   });
-  it("proposed and not applied waits, and says so", () => {
-    const d = { ...base, remediations: [rem({ status: "proposed", executed_at: null })] };
-    expect(step(d, "Remediation")).toMatchObject({ state: "wait", value: "k8s_rollout_restart", sub: "proposed — not applied" });
+  it("resolved says when and after how long, from the start it has", () => {
+    expect(way({ ...base, resolved_at: at(10 * MIN) }).at(-1)).toBe("done|Resolved|08:50, after 55m");
+    expect(way({ ...base, fired_at: null, resolved_at: at(10 * MIN) }).at(-1)).toBe("done|Resolved|08:50, after 30m");
   });
-  it("applied is done, a failed one needs a look", () => {
-    expect(step({ ...base, remediations: [rem()] }, "Remediation")).toMatchObject({ state: "done", sub: "succeeded · 9m ago" });
-    expect(step({ ...base, remediations: [rem({ status: "failed" })] }, "Remediation").state).toBe("warn");
+  it("a moment on another day carries its day", () => {
+    expect(way({ ...base, resolved_at: new Date(now.getTime() + 20 * 3600_000).toISOString() }).at(-1)).toBe("done|Resolved|Dec 23, 05:00, after 21h 5m");
+    expect(clockOf("not a date", base.created_at)).toBe("");
   });
-  it("applied with a check still pending is Checking, not a verdict", () => {
-    const d = { ...base, remediations: [rem({ check: check({ status: "pending", due_at: at(-5 * MIN) }) })] };
-    expect(step(d, "Verified")).toMatchObject({ state: "wait", value: "Checking" });
+  it("a merged alert is fired, merged into the other one, resolved", () => {
+    expect(way({ ...base, rca: "", parent_id: 7, resolved_at: at(MIN) })).toEqual(["done|Fired|07:55", "done|Merged into #7|", "done|Resolved|08:59, after 1h 4m"]);
+    // its own fix is still what it is
+    expect(way({ ...base, parent_id: 7, remediations: [rem()] })[2]).toMatch(/^done\|The fix was applied/);
   });
-  it.each([["recovered", "done"], ["unchanged", "warn"], ["worse", "warn"], ["inconclusive", "warn"], ["something new", "warn"]])(
-    "verdict %s is %s: only recovered is good news", (verdict, state) => {
-      const d = { ...base, remediations: [rem({ check: check({ verdict, checked_at: at(2 * MIN) }) })] };
-      expect(step(d, "Verified")).toMatchObject({ state, value: verdict, sub: "2m ago" });
+
+  describe("one fix", () => {
+    const waiting = (o: Partial<R> = {}, until = at(-20 * MIN)): D => of([rem({ status: "proposed", executed_at: null, ...o })], { progress: { stage: "needs_you", until } });
+    it("proposed inside its window waits for you, and a check is still to come", () => {
+      expect(way(waiting())).toEqual(["done|Fired|07:55", "done|Cause found|08:20, high confidence", "needs|The fix waits for you|since 08:50", "todo|Checked|", "todo|Resolved|"]);
     });
-  it("an abandoned check is no verdict, not Checking", () => {
-    const d = { ...base, remediations: [rem({ check: check({ status: "abandoned" }) })] };
-    expect(step(d, "Verified")).toMatchObject({ state: "none", value: "No verdict", sub: "no check concluded" });
-  });
-  it("a reply is done with its outcome, or 'replied' without one", () => {
-    const f = { from: null, confirmed_root_cause: null, action_taken: null, outcome: "resolved", created_at: at(5 * MIN) };
-    expect(step({ ...base, feedback: [f] }, "On-call")).toMatchObject({ state: "done", value: "resolved", sub: "5m ago" });
-    expect(step({ ...base, feedback: [{ ...f, outcome: null }] }, "On-call").value).toBe("replied");
-    expect(step(base, "On-call")).toMatchObject({ state: "none", value: "No reply yet" });
-  });
-  it("still firing warns and says how long it has been open; resolved says how long it took", () => {
-    expect(step(base, "Resolved")).toMatchObject({ state: "warn", value: "Still firing", sub: "open 1h 5m" });
-    expect(step({ ...base, resolved_at: at(10 * MIN) }, "Resolved")).toMatchObject({ state: "done", value: "10m ago", sub: "after 55m" });
-  });
-  describe("an incident with no recorded alert start", () => {
-    const rec: D = { ...base, fired_at: null };
-    it("is Recorded, not Fired, at the time the agent stored it", () => {
-      expect(lifecycle(rec, now)[0]).toMatchObject({ label: "Recorded", state: "done", value: "40m ago", sub: "2026-12-22 08:20Z" });
+    it("proposed and past its window expired: nobody approved it in time", () => {
+      expect(way(waiting({}, at(MIN)))[2]).toBe("none|The fix expired|nobody approved it in time");
+      expect(way(of([rem({ status: "proposed", executed_at: null })]))[2]).toBe("none|The fix expired|nobody approved it in time");
     });
-    it("measures from then, and says so", () => {
-      expect(step(rec, "Resolved")).toMatchObject({ state: "warn", sub: "open 40m since it was recorded" });
-      expect(step({ ...rec, resolved_at: at(10 * MIN) }, "Resolved")).toMatchObject({ value: "10m ago", sub: "30m, recorded to resolved" });
+    it("rejected says by whom, and the dashboard is named as such", () => {
+      expect(way(of([rem({ status: "rejected", executed_at: null, approved_by: { id: "U1", name: "Alice" } })]))[2]).toBe("none|The fix was rejected|by Alice");
+      expect(way(of([rem({ status: "rejected", executed_at: null, approved_by: { id: "dashboard:alice", name: null } })]))[2]).toBe("none|The fix was rejected|by alice, on the dashboard");
+      expect(way(of([rem({ status: "rejected", executed_at: null })]))[2]).toBe("none|The fix was rejected|");
+    });
+    it("approved or executing is being applied, and a check is still to come", () => {
+      for (const status of ["approved", "executing"]) {
+        expect(way(of([rem({ status, executed_at: null })])).slice(2)).toEqual(["working|Applying the fix|", "todo|Checked|", "todo|Resolved|"]);
+      }
+    });
+    it("failed", () => {
+      expect(way(of([rem({ status: "failed" })]))[2]).toBe("failed|The fix failed|08:51");
+    });
+    it("succeeded with a check not concluded is being checked: the time left, or overdue", () => {
+      expect(way(of([rem({ check: check({ status: "pending", due_at: at(-3 * MIN) }) })]))[2]).toBe("working|Checking the fix|3 min left");
+      expect(way(of([rem({ check: check({ status: "pending", due_at: at(-20_000) }) })]))[2]).toBe("working|Checking the fix|under a minute left");
+      expect(way(of([rem({ check: check({ status: "pending", due_at: at(2 * MIN) }) })]))[2]).toBe("working|Checking the fix|overdue");
+      expect(way(of([rem({ check: check({ status: "pending", due_at: "not a date" }) })]))[2]).toBe("working|Checking the fix|overdue");
+    });
+    it("a check that waits for a pull request is a pull request to merge", () => {
+      expect(way(of([rem({ check: check({ status: "awaiting" }) })]))[2]).toBe("working|Pull request to merge|");
+    });
+    it.each([["recovered", "held|The fix held"], ["unchanged", "failed|The fix did not hold"], ["worse", "failed|The fix made it worse"]])("a %s check", (verdict, words) => {
+      expect(way(of([rem({ check: check({ verdict, checked_at: at(2 * MIN) }) })]))[2]).toBe(`${words}|08:58`);
+    });
+    it.each(["inconclusive", "something new"])("a verdict that is not one of the three (%s) is applied, with no verdict: it is not good news", (verdict) => {
+      expect(way(of([rem({ check: check({ verdict }) })]))[2]).toBe("done|The fix was applied|no verdict");
+    });
+    it.each([["abandoned"], ["expired"], ["done"]])("a check that ended (%s) without a verdict, or none at all, is applied, with no verdict", (status) => {
+      expect(way(of([rem({ check: check({ status }) })]))[2]).toBe("done|The fix was applied|no verdict");
+      expect(way(of([rem()]))[2]).toBe("done|The fix was applied|no verdict");
+    });
+  });
+
+  describe("several fixes", () => {
+    const f = (id: number, ageMin: number, o: Partial<R> = {}) => rem({ id, created_at: at(ageMin * MIN), executed_at: at((ageMin - 1) * MIN), ...o });
+    it("one step each, oldest first, named by number", () => {
+      const d = of([f(2, 10, { check: check({ verdict: "recovered", checked_at: at(MIN) }) }), f(1, 30, { check: check({ verdict: "unchanged", checked_at: at(20 * MIN) }) })]);
+      expect(way(d).slice(2, 4)).toEqual(["failed|Fix 1 did not hold|08:40", "held|Fix 2 held|08:59"]);
+    });
+    it("the last one decides what is still to come, and an older proposal that never ran expired", () => {
+      const d = of([f(1, 30, { status: "proposed", executed_at: null }), f(2, 10, { status: "executing", executed_at: null })]);
+      expect(way(d).slice(2)).toEqual(["none|Fix 1 expired|nobody approved it in time", "working|Applying fix 2|", "todo|Checked|", "todo|Resolved|"]);
+    });
+    it("at most six steps: the oldest fixes become one, failed when one of them failed", () => {
+      const fixes = [1, 2, 3, 4, 5].map((i) => f(i, 60 - i * 5, i === 2 ? { status: "failed" } : { check: check({ verdict: "recovered", checked_at: at(MIN) }) }));
+      const s = way(of(fixes));
+      expect(s).toHaveLength(6);
+      expect(s.slice(2, 5)).toEqual(["failed|3 earlier fixes|", expect.stringMatching(/^held\|Fix 4 held/), expect.stringMatching(/^held\|Fix 5 held/)]);
+    });
+    it("folded fixes that all went well are not marked", () => {
+      const fixes = [1, 2, 3, 4].map((i) => f(i, 60 - i * 5, { check: check({ verdict: "recovered", checked_at: at(MIN) }) }));
+      expect(way(of(fixes)).slice(2, 3)).toEqual(["none|2 earlier fixes|"]);
+      expect(way(of(fixes, { resolved_at: at(MIN) }))).toHaveLength(6);
+    });
+    it("six steps stay six", () => {
+      expect(way(of([1, 2, 3].map((i) => f(i, 60 - i * 5))))).toHaveLength(6);
     });
   });
 });
 
-// The Verified step reads the same check as the table's verdict cell, of the remediation the
-// Remediation step names. Each of these fails one wrong version of that rule.
-describe("lifecycle across several remediations", () => {
-  const rec = (o: Partial<R>) => rem({ ...o });
-  const exec = (id: number, action: string, ageMin: number, o: Partial<R> = {}) =>
-    rec({ id, action, created_at: at(ageMin * MIN), executed_at: at((ageMin - 1) * MIN), ...o });
-  const of = (...remediations: R[]): D => ({ ...base, remediations });
+describe("startOf", () => {
+  it("is the alert's start, and says when it is only the time it was recorded", () => {
+    expect(startOf({ fired_at: "2026-12-22T07:55:00Z", created_at: "2026-12-22T08:20:00Z" })).toEqual({ at: "2026-12-22T07:55:00Z", fired: true });
+    expect(startOf({ fired_at: null, created_at: "2026-12-22T08:20:00Z" })).toEqual({ at: "2026-12-22T08:20:00Z", fired: false });
+  });
+});
 
-  it("names the last remediation, not the first", () => {
-    const d = of(exec(1, "old_action", 30), exec(2, "new_action", 10));
-    expect(step(d, "Remediation").value).toBe("new_action");
+describe("checkView", () => {
+  const view = (c: R["check"]) => checkView(rem({ check: c }), now);
+  it("none, a verdict, awaiting, expired, no verdict, checking", () => {
+    expect(view(null)).toEqual({ kind: "none" });
+    expect(view(check({ verdict: "worse", detail: "d", checked_at: "x" }))).toEqual({ kind: "verdict", verdict: "worse", detail: "d", checkedAt: "x" });
+    expect(view(check({ status: "awaiting" }))).toEqual({ kind: "awaiting" });
+    expect(view(check({ status: "expired", detail: "never ran" }))).toEqual({ kind: "expired", detail: "never ran" });
+    expect(view(check({ status: "abandoned" }))).toEqual({ kind: "noverdict", detail: null });
+    expect(view(check({ status: "pending", due_at: at(-4 * MIN) }))).toEqual({ kind: "checking", overdue: false, waitMs: 4 * MIN });
   });
-  it("an executed action outranks a later proposal that never ran", () => {
-    const d = of(exec(1, "applied", 30), rec({ id: 2, action: "later_proposal", status: "proposed", executed_at: null, created_at: at(5 * MIN) }));
-    expect(step(d, "Remediation")).toMatchObject({ state: "done", value: "applied" });
-  });
-  it("Verified reads the last remediation's check: an older recovered does not stand for a newer pending action", () => {
-    const d = of(exec(1, "a", 30, { check: check({ verdict: "recovered", checked_at: at(20 * MIN) }) }), exec(2, "b", 10, { check: check({ status: "pending", due_at: at(-3 * MIN) }) }));
-    expect(step(d, "Verified")).toMatchObject({ state: "wait", value: "Checking", sub: "next check in 3m" });
-  });
-  it("a verdict on the last remediation shows although an older check is still pending", () => {
-    const d = of(exec(1, "a", 30, { check: check({ status: "pending" }) }), exec(2, "b", 10, { check: check({ verdict: "recovered", checked_at: at(2 * MIN) }) }));
-    expect(step(d, "Verified")).toMatchObject({ state: "done", value: "recovered" });
-  });
-  it("a newer failed or unchecked action leaves an older verdict out of it", () => {
-    const d = of(exec(1, "a", 30, { check: check({ verdict: "recovered" }) }), exec(2, "b", 10, { status: "failed" }));
-    expect(step(d, "Verified")).toMatchObject({ state: "none", value: "No verdict" });
-  });
-  it("an expired check is Not applied, as the table says, and an awaiting one waits for the PR", () => {
-    expect(step(of(exec(1, "a", 10, { check: check({ status: "expired", detail: "never ran" }) })), "Verified")).toMatchObject({ state: "none", value: "Not applied", sub: "never ran" });
-    expect(step(of(exec(1, "a", 10, { check: check({ status: "awaiting" }) })), "Verified")).toMatchObject({ state: "wait", value: "Waiting for the PR" });
-  });
-  it("an overdue check says so instead of counting backwards", () => {
-    expect(step(of(exec(1, "a", 10, { check: check({ status: "pending", due_at: at(2 * MIN) }) })), "Verified")).toMatchObject({ state: "wait", value: "Checking", sub: "check overdue" });
-  });
-  it("a due time that cannot be read is overdue, never 'next check in —'", () => {
-    const d = of(exec(1, "a", 10, { check: check({ status: "pending", due_at: "not a date" }) }));
-    expect(step(d, "Verified")).toMatchObject({ state: "wait", value: "Checking", sub: "check overdue" });
-  });
-  it("a proposal that never ran has nothing to verify", () => {
-    expect(step(of(rec({ status: "proposed", executed_at: null })), "Verified")).toMatchObject({ state: "none", value: "Nothing to verify" });
-  });
-  it("a rejected remediation did not happen, and an executing one is not finished", () => {
-    expect(step(of(rec({ status: "rejected", executed_at: null })), "Remediation")).toMatchObject({ state: "none", sub: "rejected — not applied" });
-    expect(step(of(exec(1, "a", 10, { status: "executing" })), "Remediation").state).toBe("wait");
-  });
-  it("shows the latest on-call reply, not the first", () => {
-    const f = (outcome: string, ageMin: number) => ({ from: null, confirmed_root_cause: null, action_taken: null, outcome, created_at: at(ageMin * MIN) });
-    expect(step({ ...base, feedback: [f("unresolved", 20), f("resolved", 5)] }, "On-call")).toMatchObject({ value: "resolved", sub: "5m ago" });
+  it("a check past its time, or whose time cannot be read, is overdue, never a wait counted backwards", () => {
+    expect(view(check({ status: "pending", due_at: at(MIN) }))).toMatchObject({ kind: "checking", overdue: true });
+    expect(view(check({ status: "pending", due_at: "not a date" }))).toMatchObject({ kind: "checking", overdue: true });
+    expect(view(check({ status: "pending", due_at: null }))).toEqual({ kind: "checking", overdue: false, waitMs: null });
   });
 });

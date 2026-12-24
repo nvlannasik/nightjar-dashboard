@@ -1,15 +1,16 @@
 import type { components } from "../../api/schema";
-import { fmtAgo, fmtDate, fmtDuration } from "../../lib/format";
-import { tone } from "../../ui/tone";
+import { fmtDuration } from "../../lib/format";
+import type { Step } from "../../lib/progress";
+import { describeFix } from "../../lib/titles";
+import { whoText } from "../../ui/who";
 
-export type Step = { label: string; state: "done" | "wait" | "warn" | "none"; value: string; sub: string };
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
+export type WayStep = { step: Step; title: string; note: string };
 
 /**
- * What a remediation's check says, in one place: the table's verdict cell and the lifecycle's
- * Verified step both read it, so they cannot tell two stories. A check that has not concluded has
- * no verdict, and nothing here gives it a tone.
+ * What a remediation's check says, in one place: the way's steps, the block and the fixes read it, so they cannot tell
+ * two stories. A check that has not concluded has no verdict, and nothing here gives it a tone.
  */
 export type CheckView =
   | { kind: "none" }
@@ -34,59 +35,102 @@ export function checkView(r: R, now: Date): CheckView {
   return { kind: "checking", overdue, waitMs };
 }
 
-function remediation(last: R | undefined, now: Date, parentId: number | null): Step {
-  // A merged alert was handled inside another incident: "None proposed" would say it was looked at alone.
-  if (!last && parentId) return { label: "Remediation", state: "none", value: `Handled in #${parentId}`, sub: "merged into that incident" };
-  if (!last) return { label: "Remediation", state: "none", value: "None proposed", sub: "the RCA is the whole answer" };
-  if (last.status === "rejected") return { label: "Remediation", state: "none", value: last.action, sub: "rejected — not applied" };
-  if (!last.executed_at) return { label: "Remediation", state: "wait", value: last.action, sub: `${last.status} — not applied` };
-  // `executing` has started and not finished: a waiting step, not a completed one.
-  const state = last.status === "failed" ? "warn" : last.status === "executing" ? "wait" : "done";
-  return { label: "Remediation", state, value: last.action, sub: `${last.status} · ${fmtAgo(last.executed_at, now)}` };
-}
-
-function verified(last: R | undefined, now: Date): Step {
-  const v = last ? checkView(last, now) : ({ kind: "none" } as const);
-  const step = (state: Step["state"], value: string, sub: string): Step => ({ label: "Verified", state, value, sub });
-  switch (v.kind) {
-    // Only `recovered` is good news; an unknown word is not.
-    case "verdict": return step(tone(v.verdict) === "ok" ? "done" : "warn", v.verdict, v.checkedAt ? fmtAgo(v.checkedAt, now) : "");
-    case "awaiting": return step("wait", "Waiting for the PR", "verification starts once Flux runs the change");
-    case "expired": return step("none", "Not applied", v.detail ?? "the change never ran");
-    case "checking": return step("wait", "Checking", v.overdue ? "check overdue" : v.waitMs === null ? "the cluster is being re-read" : `next check in ${fmtDuration(v.waitMs)}`);
-    case "noverdict": return step("none", "No verdict", "no check concluded");
-    default: return last?.executed_at ? step("none", "No verdict", "no check concluded") : step("none", "Nothing to verify", "no change was applied");
-  }
-}
-
 /**
- * When the incident began. `fired_at` is when the alert started; `created_at` is only when the
- * agent stored the incident, usually minutes (sometimes hours) later. Every duration and the first
- * step use the first when there is one, and say "recorded" when they fall back to the second.
+ * When the incident began. `fired_at` is when the alert started; `created_at` is only when the agent stored the
+ * incident, usually minutes (sometimes hours) later. Every duration and the first step use the first when there is
+ * one, and say "recorded" when they fall back to the second.
  */
 export function startOf(d: { fired_at: string | null; created_at: string }): { at: string; fired: boolean } {
   return d.fired_at ? { at: d.fired_at, fired: true } : { at: d.created_at, fired: false };
 }
 
+const pad = (n: number) => String(n).padStart(2, "0");
+const parse = (at: string | null | undefined): Date | null => {
+  const t = at ? new Date(at) : null;
+  return t && Number.isFinite(t.getTime()) ? t : null;
+};
+const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** The day, in the reader's zone: "Dec 23", with the year when it is not the one of `own`. */
+export function dayOf(at: Date, own: Date): string {
+  const year = at.getFullYear() === own.getFullYear() ? "" : `, ${at.getFullYear()}`;
+  return `${at.toLocaleDateString("en-US", { month: "short", day: "numeric" })}${year}`;
+}
+
+/** A moment in the reader's zone: "08:26" on the incident's own day (`own`), else "Dec 23, 08:26". Empty when it cannot be read. */
+export function clockOf(at: string | null | undefined, own: string): string {
+  const t = parse(at);
+  const o = parse(own);
+  if (!t) return "";
+  const clock = `${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  return o && !sameDay(t, o) ? `${dayOf(t, o)}, ${clock}` : clock;
+}
+
+/** The proposal that waits for a yes: the last fix, still proposed, inside its window. Past it nobody can say yes. */
+export function waitsFor(d: D, r: R, now: Date): boolean {
+  const until = d.progress.until ? Date.parse(d.progress.until) : NaN;
+  return r.status === "proposed" && d.remediations.at(-1)?.id === r.id && d.progress.stage === "needs_you" && until > now.getTime();
+}
+
+const left = (ms: number | null, overdue: boolean) =>
+  overdue ? "overdue" : ms === null ? "" : ms < 60_000 ? "under a minute left" : `${Math.ceil(ms / 60_000)} min left`;
+
 /**
- * The incident's life as five steps read off what was recorded: fired, remediated, verified,
- * confirmed by a human, resolved. Every step states its value in words; the dot only repeats it.
- * Remediation and Verified both read the SAME remediation: the last one that ran, else the last one.
+ * One fix as a step of the way: its state in words and the note under it. `one`: the only fix ("The fix"), else it is
+ * "Fix 2". The same words stand in the list of fixes.
  */
-export function lifecycle(d: D, now: Date): Step[] {
-  const last = d.remediations.findLast((r) => r.executed_at) ?? d.remediations.at(-1);
-  const reply = d.feedback.at(-1);
+export function fixView(d: D, r: R, now: Date, one: boolean, n: number): WayStep & { kind: string } {
+  const own = startOf(d).at;
+  const S = one ? "The fix" : `Fix ${n}`;
+  const v = checkView(r, now);
+  const at = (x: string | null | undefined) => clockOf(x, own);
+  const out = (kind: string, step: Step, title: string, note = "") => ({ kind, step, title, note });
+  if (r.status === "proposed") {
+    return waitsFor(d, r, now) ? out("waits", "needs", `${S} waits for you`, `since ${at(r.created_at)}`) : out("expired", "none", `${S} expired`, "nobody approved it in time");
+  }
+  if (r.status === "rejected") return out("rejected", "none", `${S} was rejected`, r.approved_by ? `by ${whoText(r.approved_by)}` : "");
+  if (r.status === "approved" || r.status === "executing") return out("applying", "working", one ? "Applying the fix" : `Applying fix ${n}`);
+  if (r.status === "failed") return out("failed", "failed", `${S} failed`, at(r.executed_at));
+  if (r.status !== "succeeded") return out("other", "none", `${S} ${r.status}`);
+  const when = at(v.kind === "verdict" ? v.checkedAt ?? r.executed_at : r.executed_at);
+  if (v.kind === "verdict") {
+    if (v.verdict === "recovered") return out("held", "held", `${S} held`, when);
+    if (v.verdict === "unchanged") return out("unchanged", "failed", `${S} did not hold`, when);
+    if (v.verdict === "worse") return out("worse", "failed", `${S} made it worse`, when);
+  }
+  if (v.kind === "checking") return out("checking", "working", one ? "Checking the fix" : `Checking fix ${n}`, left(v.waitMs, v.overdue));
+  if (v.kind === "awaiting") return out("pr", "working", "Pull request to merge");
+  return out("applied", "done", `${S} was applied`, "no verdict");
+}
+
+/**
+ * The incident's way, read off what was recorded: fired, cause found, one step per fix (oldest first), the check still
+ * to come while a fix waits or is applied, resolved. At most six steps: the oldest fixes become one.
+ */
+export function wayOf(d: D, now: Date): WayStep[] {
   const start = startOf(d);
   const from = Date.parse(start.at);
-  return [
-    { label: start.fired ? "Fired" : "Recorded", state: "done", value: fmtAgo(start.at, now), sub: fmtDate(start.at) },
-    remediation(last, now, d.parent_id),
-    verified(last, now),
-    reply
-      ? { label: "On-call", state: "done", value: reply.outcome ?? "replied", sub: fmtAgo(reply.created_at, now) }
-      : { label: "On-call", state: "none", value: "No reply yet", sub: "reply in the Slack thread" },
-    d.resolved_at
-      ? { label: "Resolved", state: "done", value: fmtAgo(d.resolved_at, now), sub: start.fired ? `after ${fmtDuration(Date.parse(d.resolved_at) - from)}` : `${fmtDuration(Date.parse(d.resolved_at) - from)}, recorded to resolved` }
-      : { label: "Resolved", state: "warn", value: "Still firing", sub: `open ${fmtDuration(now.getTime() - from)}${start.fired ? "" : " since it was recorded"}` },
+  const at = (x: string | null | undefined) => clockOf(x, start.at);
+  const fired: WayStep = { step: "done", title: start.fired ? "Fired" : "Recorded", note: at(start.at) };
+  const end: WayStep = d.resolved_at
+    ? { step: "done", title: "Resolved", note: [at(d.resolved_at), `after ${fmtDuration(Date.parse(d.resolved_at) - from)}`].filter((s) => s !== "after —").join(", ") }
+    : { step: "todo", title: "Resolved", note: "" };
+  const analysed = d.rca.trim() !== "";
+  // A merged alert was handled inside another incident: it has no way of its own to tell.
+  if (d.parent_id !== null && !analysed && d.remediations.length === 0) return [fired, { step: "done", title: `Merged into #${d.parent_id}`, note: "" }, end];
+
+  const cause: WayStep = analysed
+    ? { step: "done", title: "Cause found", note: [at(d.created_at), d.confidence ? `${d.confidence} confidence` : ""].filter(Boolean).join(", ") }
+    : { step: "none", title: "No answer", note: "" };
+  const rs = [...d.remediations].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+  const fixes = rs.map((r, i) => fixView(d, r, now, rs.length === 1, i + 1));
+  const last = fixes.at(-1);
+  const tail: WayStep[] = last && (last.kind === "waits" || last.kind === "applying") ? [{ step: "todo", title: "Checked", note: "" }] : [];
+  const none: WayStep[] = last ? [] : [{ step: "none", title: "No fix proposed", note: "" }];
+  const fold = Math.max(0, fixes.length + 3 + tail.length + none.length - 5);
+  const shown: WayStep[] = fold < 2 ? fixes : [
+    { step: fixes.slice(0, fold).some((f) => f.step === "failed") ? "failed" : "none", title: `${fold} earlier fixes`, note: "" },
+    ...fixes.slice(fold),
   ];
+  return [fired, cause, ...none, ...shown, ...tail, end].map(({ step, title, note }) => ({ step, title, note }));
 }
