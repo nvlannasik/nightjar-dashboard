@@ -73,7 +73,7 @@ describe("after a decision the page follows it", () => {
   const approve = async () => {
     // findBy and waitFor wait on timers the test has faked: the clock is moved by hand.
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-    await settle();
+    await settle(700);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve and run it" }));
     await settle(); await settle();
   };

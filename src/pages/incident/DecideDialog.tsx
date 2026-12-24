@@ -14,6 +14,9 @@ type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
 export type Decision = "approve" | "reject";
 
+/** A confirm button takes no press for this long after the dialog opens: a double tap on the block's button lands on it. */
+export const CONFIRM_AFTER_MS = 600;
+
 const REFUSED = { expired: "The approval window has passed. Nothing ran.", already_decided: "Somebody decided this already." };
 
 /** A fix that is written to Git and applied by Flux, not run on the cluster by the agent. */
@@ -32,6 +35,7 @@ export function DecideDialog({ d, id, kind, now, onClose, onSent }: {
   // The fix as the page knows it now, not as it was when the button was pressed.
   const r = d.remediations.find((x) => x.id === id);
   const sent = useRef(false);
+  const opened = useRef(Date.now());
   const m = useMutation({
     retry: false,
     mutationFn: (decision: Decision) => call(api.POST("/remediations/{id}/decision", { params: { path: { id } }, body: { decision } })),
@@ -42,7 +46,8 @@ export function DecideDialog({ d, id, kind, now, onClose, onSent }: {
   const said = refused ? REFUSED[(m.error as ApiError).code as keyof typeof REFUSED] : over ? REFUSED[over] : null;
 
   async function send() {
-    if (sent.current || !r) return;
+    // Whatever the press (a tap, Enter, Space), it is the same click: one too soon is not an answer to the question.
+    if (sent.current || !r || Date.now() - opened.current < CONFIRM_AFTER_MS) return;
     sent.current = true;
     try {
       await m.mutateAsync(kind);

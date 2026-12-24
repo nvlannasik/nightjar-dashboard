@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { components } from "../../api/schema";
 import { incident } from "../../test/fixtures";
 import { waiting } from "../../test/incidents";
@@ -97,6 +97,8 @@ describe("the other blocks, only while the incident is open", () => {
   });
 });
 
+/** The dialog takes no answer for 600 ms: the clock is moved past it, as a person who read the question would. */
+const later = () => vi.setSystemTime(Date.now() + 700);
 const post = (seen: Seen[]) => seen.filter((s) => s.method === "POST");
 
 describe("the decision", () => {
@@ -150,6 +152,7 @@ describe("the decision", () => {
     const reads = () => seen.filter((s) => s.method === "GET" && s.path === "/incidents/302").length;
     await user().click(screen.getByRole("button", { name: "Approve" }));
     const go = within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve and run it" });
+    later();
     await user().click(go);
     await waitFor(() => expect(go).toHaveAttribute("aria-busy", "true"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -160,11 +163,35 @@ describe("the decision", () => {
     expect(post(seen)[0]!.headers.get("X-CSRF-Token")).toBe("csrf-1");
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
   });
-  it("a double press, a held Enter, sends one call", async () => {
-    let n = 0;
-    const { seen } = await open(waiting, "admin", "/incidents/302", answers(async () => { n++; await new Promise((r) => setTimeout(r, 30)); return json(202, { status: "executing" }); }));
+  it("a double tap on the block's button, which the dialog opens under, sends nothing; a press after 700 ms sends once", async () => {
+    const { seen } = await open(waiting, "admin", "/incidents/302", answers(() => json(202, { status: "executing" })));
     await user().click(screen.getByRole("button", { name: "Approve" }));
     const go = within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve and run it" });
+    vi.setSystemTime(Date.now() + 150);
+    fireEvent.click(go); fireEvent.click(go);
+    go.focus();
+    await user().keyboard("{Enter}{ }");
+    expect(post(seen)).toHaveLength(0);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    vi.setSystemTime(Date.now() + 550);
+    await user().click(go);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(post(seen)).toHaveLength(1);
+  });
+  it("rejecting is held the same way", async () => {
+    const { seen } = await open(waiting, "admin", "/incidents/302", answers(() => json(200, { status: "rejected" })));
+    await user().click(screen.getByRole("button", { name: "Reject" }));
+    const go = within(await screen.findByRole("dialog")).getByRole("button", { name: "Reject it" });
+    vi.setSystemTime(Date.now() + 150);
+    fireEvent.click(go);
+    expect(post(seen)).toHaveLength(0);
+  });
+  it("a double press, a held Enter, sends one call", async () => {
+    let n = 0;
+    const { seen } = await open(waiting, "admin", "/incidents/302", answers(async () => { n++; await new Promise((r) => setTimeout(r, 400)); return json(202, { status: "executing" }); }));
+    await user().click(screen.getByRole("button", { name: "Approve" }));
+    const go = within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve and run it" });
+    later();
     fireEvent.click(go); fireEvent.click(go); fireEvent.click(go);
     go.focus();
     await user().keyboard("{Enter>3/}");
@@ -178,6 +205,7 @@ describe("the decision", () => {
     const dialog = await screen.findByRole("dialog");
     const reads = () => seen.filter((s) => s.method === "GET" && s.path === "/incidents/302").length;
     const before = reads();
+    later();
     await user().click(within(dialog).getByRole("button", { name: "Approve and run it" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(words);
     expect(within(dialog).queryByRole("button", { name: /Approve/ })).toBeNull();
@@ -192,10 +220,12 @@ describe("the decision", () => {
     const { seen } = await open(waiting, "admin", "/incidents/302", answers(() => (++n === 1 ? apiError(503, "unavailable", "down") : json(202, { status: "executing" }))));
     await user().click(screen.getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
+    later();
     await user().click(within(dialog).getByRole("button", { name: "Approve and run it" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("The agent is running but could not read this");
     await new Promise((r) => setTimeout(r, 150));
     expect(post(seen)).toHaveLength(1);
+    later();
     await user().click(within(dialog).getByRole("button", { name: "Approve and run it" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(post(seen)).toHaveLength(2);
@@ -203,6 +233,7 @@ describe("the decision", () => {
   it("rejecting sends reject", async () => {
     const { seen } = await open(waiting, "admin", "/incidents/302", answers(() => json(200, { status: "rejected" })));
     await user().click(screen.getByRole("button", { name: "Reject" }));
+    later();
     await user().click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Reject it" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(post(seen)[0]!.body).toEqual({ decision: "reject" });
