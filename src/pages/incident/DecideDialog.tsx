@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { api, ApiError, call } from "../../api/client";
 import { describe } from "../../api/messages";
 import type { components } from "../../api/schema";
 import { describeFix } from "../../lib/titles";
 import { Button } from "../../ui/button";
+import { useMe } from "../../auth/useMe";
 import { Dialog } from "../../ui/dialog";
 import { Kv } from "../../ui/rows";
-import { Params } from "./params";
-import { waitsFor } from "./way";
+import { Sent } from "./params";
+import { DECIDED, EXPIRED, NOT_TAKEN, saidOf, UNKNOWN } from "./said";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
@@ -16,8 +17,6 @@ export type Decision = "approve" | "reject";
 
 /** A confirm button takes no press for this long after the dialog opens: a double tap on the block's button lands on it. */
 export const CONFIRM_AFTER_MS = 600;
-
-const REFUSED = { expired: "The approval window has passed. Nothing ran.", already_decided: "Somebody decided this already." };
 
 /** A fix that is written to Git and applied by Flux, not run on the cluster by the agent. */
 export const isPullRequest = (r: R) => r.params?.gitops === true;
@@ -28,43 +27,58 @@ export const isPullRequest = (r: R) => r.params?.gitops === true;
  * by itself. Accepted: the dialog closes (`onSent`). Refused (the window has passed, somebody decided first), or the
  * window ending while it is open: it says so, nothing more can be sent from it, and its button is "Close".
  */
-export function DecideDialog({ d, id, kind, now, onClose, onSent }: {
-  d: D; id: number; kind: Decision; now: Date; onClose: () => void; onSent: () => void;
+export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFollow }: {
+  d: D; id: number; kind: Decision; now: Date; readAt: number; onClose: () => void; onSent: () => void; onFollow: () => void;
 }) {
   const qc = useQueryClient();
+  const me = useMe().data?.user.username;
   // The fix as the page knows it now, not as it was when the button was pressed.
   const r = d.remediations.find((x) => x.id === id);
   const sent = useRef(false);
   const opened = useRef(Date.now());
+  // The call went out and no answer came back: whether it was taken is not known until a read made after it says so.
+  const [lost, setLost] = useState<number | null>(null);
   const m = useMutation({
     retry: false,
     mutationFn: (decision: Decision) => call(api.POST("/remediations/{id}/decision", { params: { path: { id } }, body: { decision } })),
   });
   const refused = m.error instanceof ApiError && (m.error.code === "expired" || m.error.code === "already_decided");
-  // The window ends, or somebody decides in Slack, while the dialog is open: what the agent would say if asked.
-  const over = !m.isPending && !m.isSuccess && (!r || !waitsFor(d, r, now)) ? (r?.status === "proposed" || !r ? "expired" : "already_decided") : null;
-  const said = refused ? REFUSED[(m.error as ApiError).code as keyof typeof REFUSED] : over ? REFUSED[over] : null;
+  const said = refused
+    ? { text: (m.error as ApiError).code === "expired" ? EXPIRED : DECIDED, final: true }
+    : m.isPending || m.isSuccess ? null : saidOf(d, r, now, kind, me, lost === null ? null : { read: readAt >= lost });
+
+  // The agent says that what was sent never landed: the buttons are back, and one more press may be made.
+  const notTaken = lost !== null && said?.text === NOT_TAKEN;
+  const close = said !== null && (said.final || said.text === UNKNOWN);
 
   async function send() {
     // Whatever the press (a tap, Enter, Space), it is the same click: one too soon is not an answer to the question.
-    if (sent.current || !r || Date.now() - opened.current < CONFIRM_AFTER_MS) return;
+    if ((sent.current && !notTaken) || !r || Date.now() - opened.current < CONFIRM_AFTER_MS) return;
     sent.current = true;
+    setLost(null);
     try {
       await m.mutateAsync(kind);
       onSent();
     } catch (e) {
-      // Refused for good: nothing else can come of this dialog. Any other failure may be tried again (a second decision is refused by the agent).
-      sent.current = e instanceof ApiError && (e.code === "expired" || e.code === "already_decided");
+      if (e instanceof ApiError && ![502, 503, 504].includes(e.status)) {
+        // Refused for good: nothing else can come of this dialog. Another answer may be tried again (a second decision is refused by the agent).
+        sent.current = e.code === "expired" || e.code === "already_decided";
+      } else {
+        // No answer at all (the network, a timeout, a gateway): the page reads until it knows, as after an accepted one.
+        sent.current = true;
+        setLost(Date.now());
+        onFollow();
+      }
     }
     // The page's own reading of the fix follows what the agent says now.
     void qc.invalidateQueries({ queryKey: ["incident", d.id] });
   }
-
   const fix = r ? describeFix(r) : null;
   const pr = !!r && isPullRequest(r);
   const rows: [string, React.ReactNode][] = [];
   if (kind === "approve" && fix) {
-    const on = [d.cluster, fix.target].filter(Boolean).join(", ");
+    // A host is not in a cluster: the fix on `postgresql.service on db-1` runs there.
+    const on = [r?.action.startsWith("vm_") ? null : d.cluster, fix.target].filter(Boolean).join(", ");
     if (on) rows.push(["Runs on", <span translate="no" key="on">{on}</span>]);
     if (fix.why) rows.push(["Why", fix.why]);
   }
@@ -75,14 +89,14 @@ export function DecideDialog({ d, id, kind, now, onClose, onSent }: {
       lede={approve ? fix?.what : "Nothing runs. The agent may propose another one later."}>
       {approve && r && <>
         {rows.length > 0 && <Kv rows={rows} />}
-        {Object.keys(r.params ?? {}).length > 0 && <><p>What is sent</p><Params params={r.params} /></>}
+        <Sent params={r.params} />
         {pr && <p>Opens a pull request. Merging it applies the change.</p>}
       </>}
       {!approve && fix && <p className="nj-medium">{fix.what}</p>}
-      {said && <p role="alert">{said}</p>}
+      {said && <p role="alert">{said.text}</p>}
       {!said && m.isError && <p role="alert">{describe(m.error)}</p>}
       <div className="nj-actions">
-        {said ? <Button kind="primary" onClick={onClose}>Close</Button> : (
+        {close ? <Button kind="primary" onClick={onClose}>Close</Button> : (
           <>
             <Button disabled={m.isPending} onClick={onClose}>Cancel</Button>
             <Button kind="primary" busy={m.isPending} onClick={() => void send()}>

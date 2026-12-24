@@ -15,3 +15,12 @@ export function Params({ params }: { params: R["params"] | null }) {
     </dl>
   );
 }
+
+/** What the agent keeps for people and does not send: the reason and the summary. */
+const KEPT = new Set(["reason", "summary"]);
+
+/** The parameters that are sent, under their title; with none, nothing. */
+export function Sent({ params }: { params: R["params"] | null }) {
+  const sent = Object.fromEntries(Object.entries(params ?? {}).filter(([k]) => !KEPT.has(k)));
+  return Object.keys(sent).length === 0 ? null : <><p>What is sent</p><Params params={sent} /></>;
+}

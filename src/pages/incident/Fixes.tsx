@@ -6,6 +6,8 @@ import { At } from "../../ui/time";
 import { Who } from "../../ui/who";
 import { Linkified } from "../../text/mrkdwn";
 import { Params } from "./params";
+
+const KEPT = new Set(["reason", "summary"]);
 import { checkView, fixView } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -27,7 +29,9 @@ function Fix({ d, r, now, one, n }: { d: D; r: R; now: Date; one: boolean; n: nu
   const fix = describeFix(r);
   const view = fixView(d, r, now, one, n);
   const said = verdict(r, now);
+  const sent = Object.keys(r.params ?? {}).some((k) => !KEPT.has(k)) ? Object.fromEntries(Object.entries(r.params).filter(([k]) => !KEPT.has(k))) : null;
   const rows: [string, React.ReactNode][] = [["State", view.title + (view.note ? `, ${view.note}` : "")]];
+  if (fix.why) rows.push(["Why", fix.why]);
   if (r.approved_by) rows.push(["Decided by", <Who key="who" p={r.approved_by} />]);
   if (r.executed_at) rows.push(["Ran", <At key="at" at={r.executed_at} now={now} />]);
   if (said) rows.push(["Check", said]);
@@ -37,7 +41,7 @@ function Fix({ d, r, now, one, n }: { d: D; r: R; now: Date; one: boolean; n: nu
       <p><b>{one ? "" : `Fix ${n}: `}{fix.what}</b>{fix.target && <> <span className="nj-muted" translate="no">{fix.target}</span></>}</p>
       <Kv rows={rows} />
       {r.has_backup && <p className="nj-muted">The deleted object&rsquo;s manifest is kept in the Slack thread and the database.</p>}
-      {Object.keys(r.params ?? {}).length > 0 && <details><summary>What was sent</summary><Params params={r.params} /></details>}
+      {sent && <details><summary>What was sent</summary><Params params={sent} /></details>}
     </div>
   );
 }

@@ -113,7 +113,8 @@ describe("the decision", () => {
     expect(d.getByText("Set the memory limit of orders-api to 384Mi")).toBeInTheDocument();
     const rows = Object.fromEntries([...dialog.querySelectorAll(".nj-kv > div")].map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent]));
     expect(rows).toMatchObject({ "Runs on": "dev, deployment shop/orders-api", Why: expect.stringContaining("Its order cache grew"), kind: "deployment", namespace: "shop", name: "orders-api", container: "orders-api", memory_limit: "384Mi" });
-    expect(rows.reason).toContain("Its order cache grew");
+    // the reason is the agent's words for people, not a parameter that is sent: it stands once, under Why
+    expect(rows).not.toHaveProperty("reason");
     expect(dialog.querySelector("details")).toBeNull();
     expect(d.getByRole("button", { name: "Approve and run it" })).toBeInTheDocument();
     expect(d.queryByText(/pull request/)).toBeNull();
@@ -184,6 +185,7 @@ describe("the decision", () => {
     const go = within(await screen.findByRole("dialog")).getByRole("button", { name: "Reject it" });
     vi.setSystemTime(Date.now() + 150);
     fireEvent.click(go);
+    await new Promise((r) => setTimeout(r, 100));
     expect(post(seen)).toHaveLength(0);
   });
   it("a double press, a held Enter, sends one call", async () => {
@@ -217,12 +219,12 @@ describe("the decision", () => {
   });
   it("any other failure is said and not sent again by itself; the person may press again", async () => {
     let n = 0;
-    const { seen } = await open(waiting, "admin", "/incidents/302", answers(() => (++n === 1 ? apiError(503, "unavailable", "down") : json(202, { status: "executing" }))));
+    const { seen } = await open(waiting, "admin", "/incidents/302", answers(() => (++n === 1 ? apiError(422, "invalid_decision", "the body names neither") : json(202, { status: "executing" }))));
     await user().click(screen.getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
     later();
     await user().click(within(dialog).getByRole("button", { name: "Approve and run it" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("The agent is running but could not read this");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("The body names neither");
     await new Promise((r) => setTimeout(r, 150));
     expect(post(seen)).toHaveLength(1);
     later();

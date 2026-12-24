@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { useHarness, useIncident, useIncidents } from "../api/queries";
@@ -65,8 +65,11 @@ function Loaded({ id }: { id: number }) {
   const missing = h.error instanceof ApiError && h.error.status === 404;
   const harness = dev && !missing && (!h.data || harnessEvents(h.data.items).length > 0) ? h : null;
   const title = d ? titleOf(d) : `Incident #${id}`;
-  const block = d ? blockOf(q, now, !!role && atLeast(role, "admin"), (kind, rid) => setAsking({ kind, id: rid })) : null;
-  const { parts, lede } = d ? partsOf(d) : { parts: [], lede: "" };
+  // A decision that was sent (accepted, or its answer lost) is followed: no live buttons until the read says what became of it.
+  const block = d ? blockOf(q, now, !!role && atLeast(role, "admin"), follow !== null, (kind, rid) => setAsking({ kind, id: rid })) : null;
+  // Parsed once per text, not on every tick of the clock.
+  const rca = d?.rca ?? "";
+  const { parts, lede } = useMemo(() => partsOf(rca), [rca]);
 
   function sent() {
     setAsking(null);
@@ -83,7 +86,8 @@ function Loaded({ id }: { id: number }) {
           <>
             <Opening d={d} now={now} lede={lede} clusters={list.isError || (list.data?.clusters.length ?? 0) > 1} block={block !== null} />
             <Body d={d} now={now} block={block} harness={harness} parts={parts} />
-            {asking && <DecideDialog d={d} id={asking.id} kind={asking.kind} now={now} onClose={() => setAsking(null)} onSent={sent} />}
+            {asking && <DecideDialog d={d} id={asking.id} kind={asking.kind} now={now} readAt={q.dataUpdatedAt} onClose={() => setAsking(null)} onSent={sent} onFollow={() => setFollow(Date.now())} />}
+            <p className="nj-sr" role="status">{follow !== null ? "Your decision was sent. Reading the incident again." : ""}</p>
           </>
         )}
       </Read>
@@ -95,7 +99,7 @@ export function Incident() {
   const raw = useParams().id ?? "";
   // Only a positive integer the API can take; anything else is answered without a request.
   const id = /^[1-9]\d*$/.test(raw) ? Number(raw) : NaN;
-  if (Number.isSafeInteger(id)) return <Loaded id={id} />;
+  if (Number.isSafeInteger(id)) return <Loaded key={id} id={id} />;
   return (
     <>
       <PageHead crumbs={[{ label: "Incidents", to: "/incidents" }, "Not found"]} title={`There is no incident #${raw}`} />

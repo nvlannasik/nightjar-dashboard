@@ -43,4 +43,4 @@ export function Body({ d, now, block, harness, parts }: {
   );
 }
 
-export const partsOf = (d: D): { parts: Part[]; lede: string } => (d.rca.trim() === "" ? { parts: [], lede: "" } : analysisOf(d.rca));
+export const partsOf = (rca: string): { parts: Part[]; lede: string } => (rca.trim() === "" ? { parts: [], lede: "" } : analysisOf(rca));

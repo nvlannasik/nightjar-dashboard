@@ -65,6 +65,12 @@ export function clockOf(at: string | null | undefined, own: string): string {
   return o && !sameDay(t, o) ? `${dayOf(t, o)}, ${clock}` : clock;
 }
 
+/** How long a proposal can be answered (the agent's ApprovalWindow). */
+export const APPROVAL_WINDOW_MS = 15 * 60_000;
+
+/** A proposal nobody answered: the agent closes it as rejected, with nobody's name, once its window has passed. */
+export const lapsed = (r: R): boolean => r.status === "rejected" && !r.approved_by;
+
 /** The proposal that waits for a yes: the last fix, still proposed, inside its window. Past it nobody can say yes. */
 export function waitsFor(d: D, r: R, now: Date): boolean {
   const until = d.progress.until ? Date.parse(d.progress.until) : NaN;
@@ -84,8 +90,11 @@ export function fixView(d: D, r: R, now: Date, one: boolean, n: number): WayStep
   const v = checkView(r, now);
   const at = (x: string | null | undefined) => clockOf(x, own);
   const out = (kind: string, step: Step, title: string, note = "") => ({ kind, step, title, note });
-  if (r.status === "proposed") {
-    return waitsFor(d, r, now) ? out("waits", "needs", `${S} waits for you`, `since ${at(r.created_at)}`) : out("expired", "none", `${S} expired`, "nobody approved it in time");
+  if (r.status === "proposed" || lapsed(r)) {
+    if (waitsFor(d, r, now)) return out("waits", "needs", `${S} waits for you`, `since ${at(r.created_at)}`);
+    // The alert cleared inside the window: nobody was needed any more.
+    const over = d.resolved_at && Date.parse(d.resolved_at) < Date.parse(r.created_at) + APPROVAL_WINDOW_MS;
+    return over ? out("expired", "none", `${S} was not needed any more`, "the alert cleared first") : out("expired", "none", `${S} expired`, "nobody approved it in time");
   }
   if (r.status === "rejected") return out("rejected", "none", `${S} was rejected`, r.approved_by ? `by ${whoText(r.approved_by)}` : "");
   if (r.status === "approved" || r.status === "executing") return out("applying", "working", one ? "Applying the fix" : `Applying fix ${n}`);
@@ -99,6 +108,9 @@ export function fixView(d: D, r: R, now: Date, one: boolean, n: number): WayStep
   }
   if (v.kind === "checking") return out("checking", "working", one ? "Checking the fix" : `Checking fix ${n}`, timeLeft(v.waitMs, v.overdue));
   if (v.kind === "awaiting") return out("pr", "working", "Pull request to merge");
+  // A pull request is not a change in the cluster until it is merged: its check ends `expired` when it never was.
+  if (v.kind === "expired") return out("unmerged", "none", "The pull request was not merged", v.detail ?? "");
+  if (v.kind === "none" && r.params?.gitops === true) return out("opened", "done", "Pull request opened", at(r.executed_at));
   return out("applied", "done", `${S} was applied`, "no verdict");
 }
 

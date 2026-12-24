@@ -80,6 +80,14 @@ describe("eventsOf", () => {
       const d = { ...bare, remediations: [rem({ status: "rejected", executed_at: null })], feedback: [{ from: null, confirmed_root_cause: null, action_taken: null, outcome: null, created_at: at(5 * MIN) }] };
       expect(lines(d).slice(2)).toEqual(["08:30|agent|The agent proposed a fix|Restart orders-api.", "|person|Alice rejected the fix", "08:55|person|Somebody replied in Slack"]);
     });
+    it("a proposal nobody answered is not a person's rejection: it lapsed", () => {
+      const d = { ...bare, remediations: [rem({ status: "rejected", executed_at: null, approved_by: null })] };
+      expect(lines(d).slice(2)).toEqual(["08:30|agent|The agent proposed a fix|Restart orders-api.", "|agent|Nobody approved the fix in time"]);
+    });
+    it("a pull request that was never merged is said", () => {
+      const d = { ...bare, remediations: [rem({ check: { status: "expired", verdict: null, detail: "closed", checked_at: at(10 * MIN), due_at: null } })] };
+      expect(lines(d).at(-1)).toBe("08:50|agent|The pull request was not merged|closed");
+    });
     it("a failure and a check that ended without a verdict are said", () => {
       expect(lines({ ...bare, remediations: [rem({ status: "failed" })] })[3]).toBe("08:31|person|Alice approved the fix|It failed.");
       const d = { ...bare, remediations: [rem({ check: { status: "abandoned", verdict: null, detail: "the pod was replaced", checked_at: at(10 * MIN), due_at: null } })] };

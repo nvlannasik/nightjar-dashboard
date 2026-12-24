@@ -27,7 +27,7 @@ function failure(r: R): string {
 }
 
 /** The block of what asks or is under way, as the words of `Block`; null when the page has none (the incident is over, or nothing is being done). */
-export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, ask: (kind: Decision, id: number) => void): BlockProps | null {
+export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, following: boolean, ask: (kind: Decision, id: number) => void): BlockProps | null {
   const d = q.data;
   if (!d || d.resolved_at) return null;
   const v = progressView(d.progress, now);
@@ -36,7 +36,7 @@ export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, ask: (k
     const open = d.remediations.findLast((r) => r.status === "proposed");
     const thread = d.slack && <LinkButton href={slackHref(d.slack)} kind="primary" icon="thread">Decide in Slack</LinkButton>;
     // An admin decides here; with no proposal still open to decide on, the thread is the way. Everybody else is told why not.
-    const actions = admin && open ? (
+    const actions = admin && open && following ? <p>Your decision was sent. Reading the incident again.</p> : admin && open ? (
       <>
         <Button onClick={() => ask("reject", open.id)}>Reject</Button>
         <Button kind="primary" onClick={() => ask("approve", open.id)}>Approve</Button>

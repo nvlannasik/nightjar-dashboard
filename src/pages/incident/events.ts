@@ -3,7 +3,7 @@ import { fmtDuration } from "../../lib/format";
 import { safeHref } from "../../lib/safeHref";
 import { describeFix } from "../../lib/titles";
 import { whoText } from "../../ui/who";
-import { checkView, dayOf, startOf, waitsFor } from "./way";
+import { checkView, dayOf, lapsed, startOf, waitsFor } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
@@ -47,7 +47,8 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
     at: r.created_at, kind: waits ? "needs" : "agent", title: one ? "The agent proposed a fix" : `The agent proposed fix ${n}`,
     text: `${sentence(describeFix(r).what)}${waits ? " Waiting for approval." : ""}`,
   }];
-  if (r.status === "rejected") out.push({ at: r.executed_at, kind: "person", title: who ? `${who} rejected ${S}` : `${cap} was rejected` });
+  if (lapsed(r)) out.push({ at: undefined, kind: "agent", title: `Nobody approved ${S} in time` });
+  else if (r.status === "rejected") out.push({ at: r.executed_at, kind: "person", title: who ? `${who} rejected ${S}` : `${cap} was rejected` });
   else if (r.status !== "proposed") {
     out.push({ at: r.executed_at, kind: "person", title: who ? `${who} approved ${S}` : `${cap} was applied`, text: r.status === "failed" ? "It failed." : undefined });
   }
@@ -56,7 +57,9 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
   if (v.kind === "verdict") {
     const said = { recovered: `${cap} held`, unchanged: `${cap} did not hold`, worse: `${cap} made it worse` }[v.verdict] ?? `${cap} was checked: ${v.verdict}`;
     out.push({ at: v.checkedAt, kind: v.verdict === "recovered" ? "held" : "agent", title: said, text: detail });
-  } else if (v.kind === "noverdict" || v.kind === "expired") {
+  } else if (v.kind === "expired") {
+    out.push({ at: r.check?.checked_at, kind: "agent", title: "The pull request was not merged", text: detail });
+  } else if (v.kind === "noverdict") {
     out.push({ at: r.check?.checked_at, kind: "agent", title: "The check ended without a verdict", text: detail });
   }
   return out;
