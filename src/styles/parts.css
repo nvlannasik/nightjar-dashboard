@@ -34,6 +34,7 @@
 /* ---- inputs ---- */
 .nj-field { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .nj-field > label, .nj-field > legend { font-weight: 600; }
+.nj-field > :is(label, legend) .nj-muted { font-weight: 400; }
 .nj-field__help { color: var(--ink-3); font-size: 14px; line-height: 20px; }
 .nj-field__error { display: flex; gap: 6px; color: var(--ember); font-size: 14px; line-height: 20px; }
 .nj-input {
@@ -147,6 +148,7 @@
 .nj-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; text-decoration: none; }
 .nj-line > .nj-line__grow { flex: 999 1 220px; min-width: 0; }
 .nj-aside .nj-line > .nj-line__grow { flex-basis: 110px; }
+.nj-line__grow > span { display: block; }
 .nj-line > .nj-line__fill { flex: 0 0 var(--w); display: flex; align-items: center; gap: 8px; }
 .nj-line > .nj-line__end { flex: 0 0 72px; text-align: right; white-space: nowrap; }
 .nj-kv { display: grid; gap: 9px; }
@@ -193,8 +195,10 @@
 .nj-strip dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .nj-strip b { font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.015em; }
 .nj-spark { position: relative; display: block; margin-top: 10px; }
+.nj-spark { color: var(--twilight); }
+.nj-spark[data-tone=leaf] { color: var(--leaf); }
 .nj-spark svg { width: 100%; overflow: visible; }
-.nj-spark > i { position: absolute; right: -3.5px; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.nj-spark > i { position: absolute; right: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px var(--surface); }
 .nj-meter { display: flex; gap: 2px; height: 8px; border-radius: 4px; background: var(--line); overflow: clip; }
 .nj-meter i { display: block; height: 100%; }
 .nj-meter--xl { height: 28px; border-radius: 7px; }

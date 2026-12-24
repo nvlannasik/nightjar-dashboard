@@ -97,3 +97,10 @@ export function fmtDay(day: string): string {
   // Date.parse rolls 2026-02-31 over to 3 Mar: only a day that survives the round trip is one.
   return Number.isFinite(t) && new Date(t).toISOString().startsWith(day) ? CAL_DAY.format(t).replace(",", "") : day;
 }
+
+/** How long, in the largest unit that still says something: "12 seconds", "1 minute", "3 hours", "2 days". */
+export function fmtElapsed(ms: number): string {
+  const s = Math.floor(Math.max(0, ms) / 1000);
+  const [n, unit] = s < 60 ? [s, "second"] : s < 3600 ? [Math.floor(s / 60), "minute"] : s < 86_400 ? [Math.floor(s / 3600), "hour"] : [Math.floor(s / 86_400), "day"];
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
