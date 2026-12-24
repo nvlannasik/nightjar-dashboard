@@ -32,8 +32,8 @@ function Length({ r, now }: { r: R; now: Date }) {
  * The page's rows, one group for each day of `created_at`. It is that time, not `fired_at`, that the list's order,
  * its pages and its date filter are about: a group named for another time would disagree with the order it sits in.
  */
-export function IncidentRows({ rows, now, clusters, changed, current, onPoint }: {
-  rows: R[]; now: Date; clusters: boolean; changed: ReadonlySet<number>; current?: number; onPoint: (id: number) => void;
+export function IncidentRows({ rows, now, clusters, changed, current, onPoint, onLeave }: {
+  rows: R[]; now: Date; clusters: boolean; changed: ReadonlySet<number>; current?: number; onPoint: (id: number) => void; onLeave: () => void;
 }): ReactNode {
   const groups: { name: string; rows: R[] }[] = [];
   for (const r of rows) {
@@ -45,7 +45,7 @@ export function IncidentRows({ rows, now, clusters, changed, current, onPoint }:
     <Section key={g.name} title={g.name}>
       <Rows>
         {g.rows.map((r) => (
-          <IncidentRow key={r.id} r={r} now={now} clusters={clusters} changed={changed.has(r.id)} current={r.id === current} onPoint={() => onPoint(r.id)} end={<Length r={r} now={now} />} />
+          <IncidentRow key={r.id} r={r} now={now} clusters={clusters} changed={changed.has(r.id)} current={r.id === current} onPoint={() => onPoint(r.id)} onLeave={onLeave} end={<Length r={r} now={now} />} />
         ))}
       </Rows>
     </Section>

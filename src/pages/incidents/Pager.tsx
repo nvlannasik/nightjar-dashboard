@@ -20,9 +20,9 @@ export function Pager({ f, rows, total, capped, hasMore, pending }: {
   // A step that leads nowhere keeps its slot, so the arrows a reader clicks repeatedly do not
   // slide sideways, but it stops being a control and is hidden from assistive tech.
   const step = (page: number, live: boolean, icon: "back" | "next", label: string, rel: string) => (
-    <li>{live
-      ? <Link to={to(page)} rel={rel} aria-label={label}><Icon name={icon} /></Link>
-      : <span aria-hidden="true" data-off="" />}</li>
+    live
+      ? <li><Link to={to(page)} rel={rel} aria-label={label}><Icon name={icon} /></Link></li>
+      : <li aria-hidden="true"><span data-off="" /></li>
   );
   return (
     <div className="nj-foot">
@@ -34,7 +34,7 @@ export function Pager({ f, rows, total, capped, hasMore, pending }: {
           <ul className="nj-pages">
             {step(f.page - 1, f.page > 1, "back", "Previous page", "prev")}
             {pageWindow(f.page, last).map((n, i) => n === null
-              ? <li key={`gap${i}`}><span aria-hidden="true">…</span></li>
+              ? <li key={`gap${i}`} aria-hidden="true"><span>…</span></li>
               : <li key={n}>{n === f.page
                 ? <span aria-current="page">{n}</span>
                 : <Link to={to(n)} aria-label={`Page ${n}`}>{n}</Link>}</li>)}

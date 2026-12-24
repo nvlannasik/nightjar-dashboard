@@ -43,6 +43,9 @@ export function FilterBar({ f, clusters, now }: { f: Filters; clusters: string[]
       // The first closes the list and keeps the text, the second empties the field.
       e.preventDefault(); e.stopPropagation();
       if (open) setOpen(false); else setText("");
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !open) {
+      // The list was closed with Escape: the arrow asks for it again, and moves nothing yet.
+      e.preventDefault(); e.stopPropagation(); setOpen(true);
     } else if (e.key === "Backspace" && !text && chips.length > 0) remove(chips.at(-1)!);
     else if (e.key === "Tab") setOpen(false);
   };

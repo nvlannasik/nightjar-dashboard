@@ -114,6 +114,32 @@ describe("the field", () => {
     await userEvent.type(field(), "a");
     expect(options().length).toBeGreaterThan(0);
   });
+  it("ArrowDown and typing open the list again after Escape", async () => {
+    api();
+    await withRows("/incidents");
+    await userEvent.type(field(), "shop{Escape}");
+    expect(options()).toEqual([]);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(options()[0]).toBe("Contains “shop”");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("x");
+    expect(options()[0]).toBe("Contains “shopx”");
+  });
+  it("Back over two filter changes finds the right chips each time", async () => {
+    api();
+    const router = await withRows("/incidents");
+    await userEvent.type(field(), "cr{Enter}");
+    await waitFor(() => expect(chips()).toEqual(["Remove severity: critical"]));
+    await userEvent.type(field(), "shop");
+    await userEvent.click(screen.getByRole("option", { name: "Namespace is shop" }));
+    await waitFor(() => expect(chips()).toEqual(["Remove namespace: shop", "Remove severity: critical"]));
+    await router.navigate(-1);
+    await waitFor(() => expect(chips()).toEqual(["Remove severity: critical"]));
+    await router.navigate(-1);
+    await waitFor(() => expect(screen.queryAllByRole("button", { name: /^Remove / })).toHaveLength(0));
+    await router.navigate(1);
+    await waitFor(() => expect(chips()).toEqual(["Remove severity: critical"]));
+  });
   it("Tab leaves with nothing taken: the text stays and filters nothing", async () => {
     api();
     const router = await withRows("/incidents");

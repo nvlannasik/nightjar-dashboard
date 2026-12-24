@@ -240,6 +240,14 @@ describe("the foot", () => {
     expect(within(pages).queryByRole("link", { name: "Next page" })).toBeNull();
     expect(within(pages).getByRole("link", { name: "Previous page" })).toHaveAttribute("rel", "prev");
   });
+  it("a step that leads nowhere keeps its place for the eye and is no list item for a screen reader", async () => {
+    api();
+    await withRows("/incidents");
+    const list = screen.getByRole("navigation", { name: "Pages" }).querySelector("ul")!;
+    expect(list.querySelector("li[aria-hidden=true] > [data-off]")).not.toBeNull();
+    // Page 1: no Previous, and the gap before Next is the only other thing not a control; the first item a reader meets is page 1.
+    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("1");
+  });
   it("one page of rows gets the count and no controls", async () => {
     api(() => json(200, pageOf({ items: incidentRows.slice(0, 3), total: 3, has_more: false })));
     await withRows("/incidents");

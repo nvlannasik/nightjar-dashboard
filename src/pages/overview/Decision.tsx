@@ -24,7 +24,7 @@ const proposal = (d: Detail) => d.remediations.findLast((r) => r.status === "pro
  * The one thing that needs a person: the oldest proposal still open for approval. It says what the fix does and
  * why, and leads to the incident, where everything the decision needs is on the screen and where it is made.
  * `small` is the same block in a pane beside a list: for any incident whose fix is waiting, under way or failed
- * (nothing for the others), with no button, the way to the incident being the pane's own.
+ * (nothing for the others), its state in words and, for a waiting one, the same button.
  */
 export function Decision({ row, detail, now, small = false }: { row: Row; detail: UseQueryResult<Detail>; now: Date; small?: boolean }) {
   const to = `/incidents/${row.id}`;
@@ -35,17 +35,21 @@ export function Decision({ row, detail, now, small = false }: { row: Row; detail
   if (!kind || (!small && kind !== "needs")) return null;
   const ends = left(row.progress.until, now);
   const ago = r ? `proposed ${fmtElapsed(now.getTime() - Date.parse(r.created_at))} ago` : null;
-  const meta = [ago, ends].filter(Boolean).join(", ") || undefined;
-  const title = kind === "needs" ? "Needs your approval" : v.words;
-  const actions = small ? undefined : <LinkButton to={to} kind="primary">{!d && detail.isError ? "Open the incident" : "Review the fix"}</LinkButton>;
+  const checking = row.progress.stage === "checking";
+  // In a pane the state is in words: what is being checked, and for how long still.
+  const title = kind === "needs" ? "Needs your approval" : checking ? "Checking the fix" : v.words;
+  const meta = (checking ? v.words.split(", ").slice(1).join(", ") || v.words : [ago, ends].filter(Boolean).join(", ")) || undefined;
+  const actions = small && kind !== "needs" ? undefined : <LinkButton to={to} kind="primary">{!d && detail.isError ? "Open the incident" : "Review the fix"}</LinkButton>;
+  const block = { kind, small, titled: small, title, meta } as const;
+  // Beside a list the title above says what the incident is: a block with nothing to add says only its state.
   if (!d && detail.isError) {
-    return <Block kind={kind} small={small} title={title} meta={meta} what={titleOf(row)} why="What the agent proposes could not be read." actions={actions} />;
+    return <Block {...block} what={small ? undefined : titleOf(row)} why="What the agent proposes could not be read." actions={actions} />;
   }
   const fix = r ? describeFix(r) : null;
   // No remediation on record: the row still waits (its stage says so), and the incident page is the place to look.
-  const what = !d ? <Bone w="min(420px, 90%)" h={22} /> : fix?.what ?? titleOf(row);
+  const what = !d ? <Bone w="min(420px, 90%)" h={22} /> : fix?.what ?? (small ? undefined : titleOf(row));
   const why = !d ? <Bone w="min(560px, 100%)" h={16} /> : fix?.why ?? (small ? undefined : firstSentence(row.root_cause ?? "") || undefined);
-  return <Block kind={kind} small={small} title={title} meta={meta} what={what} why={why} actions={actions} />;
+  return <Block {...block} what={what} why={why} actions={actions} />;
 }
 
 /** Others wait as well; they are in the open list. */

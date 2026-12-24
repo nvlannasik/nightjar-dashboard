@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { queryClient } from "../api/queryClient";
@@ -48,6 +48,25 @@ describe("a row that changed by itself", () => {
     api(() => json(200, incidents));
     await withRows("/incidents");
     await refetch();
+    expect(lit()).toEqual([]);
+  });
+  it("the mark lasts the flash: a second change flashes again, and a row that moves to another group afterwards does not", async () => {
+    let items = incidentRows;
+    api(() => json(200, pageOf({ items })));
+    await withRows("/incidents");
+    items = held(2);
+    await refetch();
+    await waitFor(() => expect(lit()).toEqual([2]));
+    await waitFor(() => expect(lit()).toEqual([]), { timeout: 4000 });
+    items = incidentRows.map((r, n) => (n === 2 ? { ...r, progress: { stage: "not_held" as const, until: null } } : r));
+    await refetch();
+    await waitFor(() => expect(lit()).toEqual([2]));
+    await waitFor(() => expect(lit()).toEqual([]), { timeout: 4000 });
+    // It moves to the group of another day: it is drawn anew and is not lit for the old change.
+    items = incidentRows.map((r, n) => (n === 2 ? { ...r, created_at: incidentRows[3]!.created_at, progress: { stage: "not_held" as const, until: null } } : r));
+    await refetch();
+    const sunday = () => screen.getByRole("heading", { level: 2, name: "Yesterday" }).closest("section")!;
+    await waitFor(() => expect(within(sunday()).getByRole("link", { name: /Persistent volume/ })).toBeInTheDocument());
     expect(lit()).toEqual([]);
   });
 });

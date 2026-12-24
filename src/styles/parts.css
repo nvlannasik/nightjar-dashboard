@@ -125,6 +125,9 @@
 .nj-block:not(.nj-block--needs) .nj-block__why { color: var(--ink-2); }
 .nj-block--small { padding: 14px 16px; }
 .nj-block--small .nj-block__what { font-size: 16px; line-height: 24px; letter-spacing: 0; }
+.nj-block--small { flex-wrap: wrap; }
+.nj-block--small > .nj-actions { flex: 1 0 100%; }
+.nj-block--small .nj-block__text { flex: 1 1 100%; }
 
 /* ---- rows: one link from edge to edge, a line inside the margin between two ---- */
 .nj-rows { margin: 0 -12px; }

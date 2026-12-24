@@ -27,7 +27,8 @@ function words(name: string): string {
  * the citation of the tool goes, and a step is a sentence.
  */
 export function causeOf(rootCause: string, sentences = 2, max = 320): string {
-  const steps = rootCause.split("\n").map((l) => l.replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "").trim()).filter(Boolean);
+  // A step number is not a sentence: steps are cut at their numbers, on one line or on several, and the numbers go.
+  const steps = rootCause.split(/\n|\s(?=\d+\.\s)/).map((l) => l.replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "").replace(/^\s*\d+[.)]\s+/, "").trim()).filter(Boolean);
   return firstSentences(steps.map((l) => (/[.!?]$/.test(l) ? l : `${l}.`)).join("\n"), sentences, max);
 }
 

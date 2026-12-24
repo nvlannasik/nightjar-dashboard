@@ -35,7 +35,7 @@ export function Incidents() {
   // are withheld, and an old empty answer is not claimed for new filters.
   const pending = q.isPlaceholderData;
   const changed = useChanged(p?.items ?? [], toSearch(f), pending || !p, live);
-  const [pointed, point] = usePointed(p?.items.map((r) => r.id) ?? []);
+  const [pointed, point, leave] = usePointed(p?.items.map((r) => r.id) ?? []);
   const link = (patch: Partial<Filters>) => incidentsHref({ ...f, ...patch, page: 1 });
   const said = p && !pending ? headline(f, p, open.isError ? null : open.data, now) : null;
   const shown = p?.items.find((r) => r.id === pointed);
@@ -61,7 +61,7 @@ export function Incidents() {
                 : chipsOf(f, now).length > 0 ? <Empty title="Nothing found">Widen the days, or take a filter away.</Empty> : null
             ) : (
               <>
-                <IncidentRows rows={page.items} now={now} clusters={page.clusters.length > 1} changed={changed} current={wide ? pointed : undefined} onPoint={point} />
+                <IncidentRows rows={page.items} now={now} clusters={page.clusters.length > 1} changed={changed} current={wide ? pointed : undefined} onPoint={point} onLeave={leave} />
                 <Pager pending={pending} f={f} rows={page.items.length} total={page.total} capped={page.capped} hasMore={page.has_more} />
               </>
             )}

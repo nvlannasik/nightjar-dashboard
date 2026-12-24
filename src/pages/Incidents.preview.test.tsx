@@ -133,7 +133,6 @@ describe("the preview", () => {
     release();
     expect(await within(aside()).findByText("Change the memory limit of orders-api from 256Mi to 384Mi")).toBeInTheDocument();
     expect(aside().querySelector(".nj-block--small.nj-block--needs")).not.toBeNull();
-    expect(within(aside()).queryByRole("link", { name: "Review the fix" })).toBeNull();
     expect(aside().querySelectorAll(".nj-bone")).toHaveLength(0);
   });
   it("a read that fails says so and still leads to the incident", async () => {
@@ -155,7 +154,7 @@ describe("the preview", () => {
     await within(aside()).findByRole("link", { name: /Slack/ });
     expect(aside().querySelector(".nj-block")).toBeNull();
   });
-  it.each([["checking", "Checking, 3 min left"], ["not_held", "The fix did not hold"]] as const)("a decision %s has the small block, with its own words for a screen reader", async (stage, words) => {
+  it.each([["checking", "Checking the fix", "3 min left"], ["not_held", "The fix did not hold", ""]] as const)("a decision %s has the small block, its state in visible words", async (stage, title, meta) => {
     mockApi({
       "GET /auth/me": () => json(200, meOf()),
       "GET /incidents": () => json(200, { ...incidents, items: [{ ...incidentRows[0]!, progress: { stage, until: "2026-12-22T09:03:00Z" } }, ...incidentRows.slice(1)] }),
@@ -167,7 +166,74 @@ describe("the preview", () => {
     await screen.findByText(/^Showing/);
     expect(await within(aside()).findByText("Change the memory limit of orders-api from 256Mi to 384Mi")).toBeInTheDocument();
     expect(aside().querySelector(".nj-block--small.nj-block--" + (stage === "checking" ? "working" : "failed"))).not.toBeNull();
-    expect(within(aside()).getByText(new RegExp(words))).toHaveClass("nj-sr");
+    const kind = aside().querySelector(".nj-block__kind")!;
+    expect(kind).not.toHaveClass("nj-sr");
+    expect(kind).toHaveTextContent(new RegExp(`^${title}`));
+    expect(kind).toHaveTextContent(new RegExp(meta));
+    expect(within(aside()).queryByRole("link", { name: "Review the fix" })).toBeNull();
+  });
+  it("a waiting decision says it in words, how long is left, what it does, and has the button", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "GET /incidents": () => json(200, { ...incidents, items: [{ ...incidentRows[0]!, progress: { stage: "needs_you", until: "2026-12-22T09:11:00Z" } }, ...incidentRows.slice(1)] }),
+      "GET /incidents/open-count": () => json(200, openCount),
+      "GET /incidents/112": () => json(200, { ...proposed, id: 112 }),
+    });
+    width(1440);
+    await open("/incidents");
+    await screen.findByText(/^Showing/);
+    await within(aside()).findByText("Change the memory limit of orders-api from 256Mi to 384Mi");
+    const kind = aside().querySelector(".nj-block__kind")!;
+    expect(kind).not.toHaveClass("nj-sr");
+    expect(kind).toHaveTextContent("Needs your approval");
+    expect(kind).toHaveTextContent("11 minutes left");
+    expect(within(aside()).getByRole("link", { name: "Review the fix" })).toHaveAttribute("href", "/incidents/112");
+  });
+  it("with no proposal on record the block says only its state, not the title again", async () => {
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "GET /incidents": () => json(200, { ...incidents, items: [{ ...incidentRows[0]!, progress: { stage: "needs_you", until: "2026-12-22T09:11:00Z" } }, ...incidentRows.slice(1)] }),
+      "GET /incidents/open-count": () => json(200, openCount),
+      "GET /incidents/112": () => json(200, { ...proposed, id: 112, remediations: [] }),
+    });
+    width(1440);
+    await open("/incidents");
+    await screen.findByText(/^Showing/);
+    await waitFor(() => expect(aside().querySelectorAll(".nj-bone")).toHaveLength(0));
+    const block = aside().querySelector(".nj-block")!;
+    expect(block.querySelector(".nj-block__what")).toBeNull();
+    expect(block).toHaveTextContent("Needs your approval");
+    expect(within(block as HTMLElement).queryByText("Kubernetes container oom killer in shop")).toBeNull();
+  });
+  it("a pointer that only crossed a row, or a focus that passed it, chooses nothing and asks for nothing", async () => {
+    const asked = api();
+    width(1440);
+    await open("/incidents");
+    await screen.findByText(/^Showing/);
+    await waitFor(() => expect(asked).toEqual([112]));
+    fireEvent.mouseEnter(rowLinks()[3]!);
+    fireEvent.mouseLeave(rowLinks()[3]!);
+    rowLinks()[4]!.focus();
+    rowLinks()[4]!.blur();
+    await rest();
+    expect(rowLinks()[0]).toHaveAttribute("aria-current", "true");
+    expect(current()).toHaveLength(1);
+    expect(asked).toEqual([112]);
+  });
+  it("reads the detail again when it is older than its row, however it got there", async () => {
+    let calls = 0;
+    mockApi({
+      "GET /auth/me": () => json(200, meOf()),
+      "GET /incidents": () => json(200, { ...incidents, items: [{ ...incidentRows[0]!, progress: { stage: "checking", until: "2026-12-22T09:03:00Z" } }, ...incidentRows.slice(1)] }),
+      "GET /incidents/open-count": () => json(200, openCount),
+      "GET /incidents/112": () => json(200, { ...proposed, id: 112, progress: calls++ === 0 ? { stage: "needs_you", until: null } : { stage: "checking", until: "2026-12-22T09:03:00Z" } }),
+    });
+    width(1440);
+    await open("/incidents");
+    await screen.findByText(/^Showing/);
+    await waitFor(() => expect(calls).toBe(2));
+    await rest();
+    expect(calls).toBe(2);
   });
   it("reads the detail again when the list's refresh changed the row's words", async () => {
     let stage = "needs_you";

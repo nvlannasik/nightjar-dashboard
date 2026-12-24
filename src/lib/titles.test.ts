@@ -179,3 +179,10 @@ it("causeOf: each step of a chain is a sentence, the citation of the tool is lef
   expect(causeOf("The volume is 91% full. It grows.")).toBe("The volume is 91% full. It grows.");
   expect(causeOf("")).toBe("");
 });
+
+it("causeOf: a step's number is no sentence, on one line or on several, and never ends a summary", () => {
+  expect(causeOf("1. *Symptom:* a. 2. *Because:* b.")).toBe("Symptom: a. Because: b.");
+  expect(causeOf("1. *Symptom:* the kernel killed it. 2. *Because:* b")).toBe("Symptom: the kernel killed it. Because: b.");
+  expect(causeOf("1. *Symptom:* the kernel killed it.\n2. *Because:* the limit is `256Mi`.\n3. *Because:* c.")).toBe("Symptom: the kernel killed it. Because: the limit is 256Mi.");
+  expect(causeOf("1. *Symptom:* only one")).toBe("Symptom: only one.");
+});

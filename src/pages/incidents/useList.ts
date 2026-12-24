@@ -15,7 +15,7 @@ export function useWide(): boolean {
 export const REST_MS = 120;
 
 /** The row the preview is about: the first, until the pointer or the focus has rested on another. It stays when they leave. */
-export function usePointed(ids: number[]): [number | undefined, (id: number) => void] {
+export function usePointed(ids: number[]): [number | undefined, (id: number) => void, () => void] {
   const [at, setAt] = useState<number>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -23,5 +23,6 @@ export function usePointed(ids: number[]): [number | undefined, (id: number) => 
     clearTimeout(timer.current);
     if (id !== at) timer.current = setTimeout(() => setAt(id), REST_MS);
   };
-  return [at !== undefined && ids.includes(at) ? at : ids[0], point];
+  // Leaving a row before it has rested stops the wait: a pointer on its way to the preview chooses nothing.
+  return [at !== undefined && ids.includes(at) ? at : ids[0], point, () => clearTimeout(timer.current)];
 }

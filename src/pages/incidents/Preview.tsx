@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import type { components } from "../../api/schema";
 import { useIncident } from "../../api/queries";
 import { causeOf, titleOf } from "../../lib/titles";
@@ -14,20 +14,19 @@ type Row = components["schemas"]["IncidentRow"];
 /**
  * The incident beside the list: what the row knows at once (the head and the cause), then what the detail adds (the
  * block of a decision, the Slack thread), under placeholders of their size. The detail is read once per
- * incident, and again only when the list's own refresh changed the row's words. Keyed by the incident, so that
+ * incident, and again only when it is older than the row (their stages differ). Keyed by the incident, so that
  * nothing of another one is carried over.
  */
 export function Preview({ row, now }: { row: Row; now: Date }) {
   const detail = useIncident(row.id, true, false);
   const { refetch } = detail;
-  const stage = useRef(row.progress.stage);
-  useEffect(() => {
-    if (stage.current === row.progress.stage) return;
-    stage.current = row.progress.stage;
-    void refetch();
-  }, [row.progress.stage, refetch]);
-
   const d = detail.data;
+  // A detail that is older than its row (cached, or the list refreshed since) is read again, once for each pair of stages.
+  const seen = d?.progress.stage;
+  useEffect(() => {
+    if (seen !== undefined && seen !== row.progress.stage) void refetch();
+  }, [seen, row.progress.stage, refetch]);
+
   const cause = causeOf(row.root_cause ?? "");
   const decision = progressView(row.progress, now).kind;
   return (
