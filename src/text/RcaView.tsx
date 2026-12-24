@@ -67,7 +67,7 @@ function causeNode(lines: string[]): ReactNode {
     if (tail.length === 0 && m) steps.push(m[1]!.trim());
     else if (steps.length === 0) lead.push(line);
     // after the steps, a blank line or a line that opens with a mark (⛔) ends them; any other line wraps the step
-    else if (tail.length > 0 || line.trim() === "" || /^\s*[^\p{L}\p{N}\s*_`"'(\[-]/u.test(line)) tail.push(line);
+    else if (tail.length > 0 || line.trim() === "" || /^\s*[^\p{L}\p{N}\s*_`"'([-]/u.test(line)) tail.push(line);
     else steps[steps.length - 1] += ` ${line.trim()}`;
   }
   if (steps.length === 0) return null;
