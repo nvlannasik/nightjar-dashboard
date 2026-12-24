@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { api, call } from "../api/client";
 import type { User } from "../api/client";
 import { describe } from "../api/messages";
-import { ROLE_MAY, ROLE_WORD } from "../auth/roles";
+import { roleMay } from "../auth/roles";
 import { useMe } from "../auth/useMe";
 import { count } from "../lib/words";
 import { useNow } from "../lib/useNow";
@@ -18,7 +18,7 @@ import { When } from "../ui/time";
 import { AddDialog, AskDialog, nameOf, PasswordDialog, ROLES, roleName, RoleDialog } from "./users/Dialogs";
 
 const KEY = ["users"] as const;
-const LEDE = ROLES.map((r) => `${/^[aeiou]/.test(ROLE_WORD[r]) ? "An" : "A"} ${ROLE_WORD[r]} ${ROLE_MAY[r].lede}`).join(" ");
+const LEDE = ROLES.map(roleMay).join(" ");
 const headline = (n: number) => (n === 0 ? "Nobody can sign in" : `${count(n)} ${n === 1 ? "person" : "people"} can sign in`);
 
 type Dlg = { kind: "add" } | { kind: "role" | "password" | "disable" | "signout"; u: User } | null;

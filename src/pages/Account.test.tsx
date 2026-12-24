@@ -70,9 +70,9 @@ describe("Account", () => {
   describe("who you are", () => {
     const at = (o: Parameters<typeof meOf>[0]) => { mockApi({ "GET /auth/me": () => json(200, meOf(o)) }); renderApp("/account"); };
     it.each([
-      ["read_only", "You can see incidents, postmortems, digests and hosts."],
-      ["developer", "You can also see how the agent works."],
-      ["admin", "You can approve fixes, manage users and see how the agent works."],
+      ["read_only", "A reader sees incidents, postmortems and digests."],
+      ["developer", "A developer also sees how the agent worked on an incident."],
+      ["admin", "An admin also approves fixes and manages accounts."],
     ] as const)("%s: the name, and what the role may do in one sentence", async (role, may) => {
       at({ role, display_name: "Alice Example" });
       expect(await screen.findByRole("heading", { level: 1, name: "Alice Example" })).toBeInTheDocument();

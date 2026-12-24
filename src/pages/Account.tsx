@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError, call } from "../api/client";
-import type { Role } from "../api/client";
 import { describe } from "../api/messages";
 import { THEMES, useTheme } from "../app/theme";
 import type { Theme } from "../app/theme";
 import { useSignOut } from "../app/signOut";
+import { roleMay } from "../auth/roles";
 import { useMe } from "../auth/useMe";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
@@ -16,11 +16,6 @@ import { Kv } from "../ui/rows";
 import { At } from "../ui/time";
 import { useNow } from "../lib/useNow";
 
-const MAY: Record<Role, string> = {
-  read_only: "You can see incidents, postmortems, digests and hosts.",
-  developer: "You can also see how the agent works.",
-  admin: "You can approve fixes, manage users and see how the agent works.",
-};
 const THEME_WORD: Record<Theme, string> = { auto: "System", light: "Light", dark: "Dark" };
 
 function Password() {
@@ -76,10 +71,10 @@ export function Account() {
   return (
     <>
       <PageHead crumbs={["Your account"]} title="Account" />
-      <Scene title={display_name || username} lede={MAY[role]} />
+      <Scene title={display_name || username} lede={roleMay(role)} />
       <Page>
         <Section title="Profile">
-          <div className="nj-form"><Kv rows={[["Username", username], ["Email", email ?? "—"], ["Signed in", <At at={last_login_at} now={now} />]]} /></div>
+          <div className="nj-form"><Kv rows={[["Username", username], ["Email", email ?? "none"], ["Signed in", <At at={last_login_at} now={now} />]]} /></div>
         </Section>
         <Section title="Look">
           <div className="nj-form">

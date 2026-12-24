@@ -53,7 +53,8 @@ const middleware: Middleware = {
       // let the caller show "try again". A 403 with the API's own code is shared: the page area
       // shows Forbidden. One without it (an HTML challenge page from in front of the agent) is not
       // a permission: describe() says what it is.
-      if (code === "csrf") void queryClient.invalidateQueries({ queryKey: ME_KEY });
+      // A refused write (a demoted admin who decides) is the caller's to show where it was made; `me` is read again, and the roles follow.
+      if (code === "csrf" || (code && !SAFE.has(request.method))) void queryClient.invalidateQueries({ queryKey: ME_KEY });
       else if (code) setForbidden(true);
       return;
     }

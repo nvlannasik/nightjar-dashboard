@@ -145,7 +145,16 @@ describe("what each model used", () => {
     const p = within(section("What each model used"));
     expect(p.getByText("$0.42 on priced backends")).toBeInTheDocument();
     expect(p.getByText("not priced")).toBeInTheDocument();
-    expect(p.getAllByText("not reported")).toHaveLength(1);
+    // the backend that was called and reported no tokens says so in each count, and in its cost
+    expect(p.getAllByText("not reported")).toHaveLength(4);
+    expect(within(p.getByText("small-3").closest("tr")!).queryByText("0")).toBeNull();
+  });
+  it("the pane counts only what was reported, and says that some was not", async () => {
+    await open();
+    expect(document.querySelector(".nj-aside")).toHaveTextContent(/Tokens.*, some not reported/);
+    cleanup();
+    await open({ ...incident, usage: [{ ...incident.usage[2]! }] });
+    expect(document.querySelector(".nj-aside")).toHaveTextContent(/Tokensnot reported/);
   });
   it("is not there when there was no call", async () => {
     await open({ ...incident, usage: [] });

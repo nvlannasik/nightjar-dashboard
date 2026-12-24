@@ -1,6 +1,6 @@
 import { ratedConfidence } from "../../text/analysis";
 import type { components } from "../../api/schema";
-import { fmtCompact, fmtInt, fmtUsd } from "../../lib/format";
+import { fmtCompact, fmtInt, fmtUsd, unreported } from "../../lib/format";
 import { safeHref } from "../../lib/safeHref";
 import { slackHref } from "../../lib/slack";
 import { Aside, OnThisPage, Section } from "../../ui/page";
@@ -17,7 +17,8 @@ export type Entry = { id: string; title: string; count?: string };
 export function Pane({ d, now, entries }: { d: D; now: Date; entries: Entry[] }) {
   const start = startOf(d);
   const calls = d.usage.reduce((a, b) => a + b.calls, 0);
-  const tokens = d.usage.reduce((a, b) => a + b.input + b.output, 0);
+  const counted = d.usage.filter((l) => !unreported(l));
+  const tokens = counted.reduce((a, b) => a + b.input + b.output, 0);
   const priced = d.usage.flatMap((l) => (l.cost_usd === null ? [] : [l.cost_usd]));
   const confirmed = d.feedback.findLast((f) => f.outcome === "resolved")?.from;
   const rows: [string, React.ReactNode][] = [
@@ -26,7 +27,7 @@ export function Pane({ d, now, entries }: { d: D; now: Date; entries: Entry[] })
     ["Cluster", d.cluster ? <span translate="no">{d.cluster}</span> : "—"],
     ["Confidence", ratedConfidence(d.confidence) ?? "not rated"],
     ["Model calls", calls ? fmtInt(calls) : "none recorded"],
-    ["Tokens", calls ? fmtCompact(tokens) : "—"],
+    ["Tokens", !calls ? "—" : counted.length === 0 ? "not reported" : fmtCompact(tokens) + (counted.length < d.usage.length ? ", some not reported" : "")],
     ...(priced.length ? [["Cost", fmtUsd(priced.reduce((a, b) => a + b, 0))] as [string, React.ReactNode]] : []),
     ...(confirmed ? [["Confirmed by", <Who key="who" p={confirmed} />] as [string, React.ReactNode]] : []),
   ];

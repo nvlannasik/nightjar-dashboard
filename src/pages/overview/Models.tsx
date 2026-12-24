@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema";
-import { fmtInt, fmtUsd } from "../../lib/format";
+import { fmtInt, fmtUsd, unreported } from "../../lib/format";
 import { Cost } from "../../ui/cost";
 import { Section } from "../../ui/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
@@ -28,9 +28,13 @@ export function Models({ lines, id }: { lines: Line[]; id?: string }) {
               <TableRowHead translate="no">{l.backend}</TableRowHead>
               <TableCell label="Model" translate="no">{l.model}</TableCell>
               <TableCell label="Calls" num>{fmtInt(l.calls)}</TableCell>
-              <TableCell label="Input" num>{fmtInt(l.input)}</TableCell>
-              <TableCell label="Output" num>{fmtInt(l.output)}</TableCell>
-              <TableCell label="Cache read" num>{fmtInt(l.cache_read)}</TableCell>
+              {unreported(l)
+                ? ["Input", "Output", "Cache read"].map((h) => <TableCell key={h} label={h} num><span className="nj-muted">not reported</span></TableCell>)
+                : <>
+                  <TableCell label="Input" num>{fmtInt(l.input)}</TableCell>
+                  <TableCell label="Output" num>{fmtInt(l.output)}</TableCell>
+                  <TableCell label="Cache read" num>{fmtInt(l.cache_read)}</TableCell>
+                </>}
               <TableCell label="Cost" num><Cost line={l} /></TableCell>
             </TableRow>
           ))}

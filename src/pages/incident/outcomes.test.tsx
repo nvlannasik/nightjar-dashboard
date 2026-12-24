@@ -98,6 +98,24 @@ describe("what the dialog says is true", () => {
   });
 });
 
+describe("what an answer of 500 or more, or a refusal for the role, is", () => {
+  it.each([500, 502, 520, 524, 530])("an answer of %i is a lost answer: not known, not 'failed'", async (status) => {
+    const { state } = await approving(() => apiError(status, "error", "gateway"));
+    state.detail = () => apiError(503, "unavailable", "down");
+    await press();
+    expect(await within(dialog()).findByRole("alert")).toHaveTextContent("It is not known whether this was taken.");
+  });
+  it("a refusal because the reader is no admin stands in the dialog, and me is read again; the page is not replaced", async () => {
+    const { seen } = await approving(() => apiError(403, "forbidden", "admin only"));
+    const reads = () => seen.filter((s) => s.path === "/auth/me").length;
+    const before = reads();
+    await press();
+    expect(await within(dialog()).findByRole("alert")).toHaveTextContent("Only an admin can decide here.");
+    expect(screen.queryByText(/You cannot open this page/)).toBeNull();
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  });
+});
+
 describe("a decision whose answer was lost is followed as unknown", () => {
   const NOT_KNOWN = "It is not known whether your decision was taken. Reading the incident again.";
   const blockOf = () => document.querySelector<HTMLElement>(".nj-block")!;

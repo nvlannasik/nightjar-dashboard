@@ -58,7 +58,8 @@ export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFoll
       await m.mutateAsync(kind);
       onSent();
     } catch (e) {
-      if (e instanceof ApiError && ![502, 503, 504].includes(e.status)) {
+      // Any answer of 500 or more (Cloudflare's 520 to 530 too) is a gateway or a crash: whether the call was taken is not known.
+      if (e instanceof ApiError && e.status < 500) {
         // Refused for good: nothing else can come of this dialog. Another answer may be tried again (a second decision is refused by the agent).
         sent.current = e.code === "expired" || e.code === "already_decided";
       } else {
@@ -93,7 +94,7 @@ export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFoll
       </>}
       {!approve && fix && <p className="nj-medium">{fix.what}</p>}
       {said && <p role="alert">{said.text}</p>}
-      {!said && m.isError && <p role="alert">{describe(m.error)}</p>}
+      {!said && m.isError && <p role="alert">{describe(m.error, { forbidden: "Only an admin can decide here." })}</p>}
       <div className="nj-actions">
         {close ? <Button kind="primary" onClick={onClose}>Close</Button> : (
           <>

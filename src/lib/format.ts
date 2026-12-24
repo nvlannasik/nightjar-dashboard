@@ -120,3 +120,7 @@ export function fmtElapsed(ms: number): string {
   const [n, unit] = s < 60 ? [s, "second"] : s < 3600 ? [Math.floor(s / 60), "minute"] : s < 86_400 ? [Math.floor(s / 3600), "hour"] : [Math.floor(s / 86_400), "day"];
   return `${n} ${unit}${n === 1 ? "" : "s"}`;
 }
+
+/** A backend that was called and reported no tokens at all: its zeros are "not reported", not "none used". */
+export const unreported = (l: { calls: number; input: number; output: number; cache_read: number; cache_creation: number }): boolean =>
+  l.calls > 0 && l.input + l.output + l.cache_read + l.cache_creation === 0;
