@@ -16,6 +16,8 @@ export function PasswordField({ label, value, onChange, error }: { label: string
       setCopied("no");
     }
   }
+  // A refused copy is for everyone to read; "Copied" only for a screen reader (the icon says it).
+  const seen = copied === "no" ? "nj-small" : "nj-sr";
   return (
     <Field label={label} help="Give it to them yourself. It is not shown again." error={error}>
       {(a) => (
@@ -25,7 +27,7 @@ export function PasswordField({ label, value, onChange, error }: { label: string
               onChange={(e) => { onChange(e.target.value); setCopied(null); }} required />
             <IconButton framed icon={copied === "yes" ? "cleared" : "copy"} label="Copy the password" onClick={() => void copy()} />
           </div>
-          <span className={copied === "no" ? "nj-small" : "nj-sr"} role="status">{copied === "yes" ? "Copied" : copied === "no" ? "Could not copy. Select the text and copy it." : ""}</span>
+          <span className={seen} role="status">{copied === "yes" ? "Copied" : copied === "no" ? "Could not copy. Select the text and copy it." : ""}</span>
         </>
       )}
     </Field>

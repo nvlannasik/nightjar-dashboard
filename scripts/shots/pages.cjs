@@ -12,8 +12,11 @@ const PAGES = [
 ];
 
 // In the page: the incident's way lies across on a wide page and hangs down on a phone, and a block of the page never touches the next.
-function incidentChecks(narrow) {
+function incidentChecks([narrow, width]) {
   const p = [];
+  // the pane stands after the page below 960px, so the thread's link is also at the top
+  const phone = document.querySelector(".nj-only-phone");
+  if (phone && (getComputedStyle(phone).display === "contents") !== (width < 960)) p.push(`the phone's thread link is ${getComputedStyle(phone).display} at ${width}px`);
   const steps = [...document.querySelectorAll(".nj-way > li")].map((li) => li.getBoundingClientRect());
   if (steps.length > 1) {
     const down = steps[1].top >= steps[0].bottom - 1;
@@ -23,6 +26,12 @@ function incidentChecks(narrow) {
     if (a.getBoundingClientRect().height < 24) p.push(`contents entry ${a.textContent} is under 24px tall`);
   });
   return p;
+}
+
+// In the page, on a phone: page numbers and filter chips are 40px high to touch.
+function touch() {
+  return [...document.querySelectorAll(".nj-pages > li > :not([data-off]), .nj-chip")].filter((el) => el.getClientRects().length && el.getBoundingClientRect().height < 40)
+    .slice(0, 3).map((el) => `${el.textContent.trim().slice(0, 16) || el.className} is ${el.getBoundingClientRect().height.toFixed(0)}px high`);
 }
 
 // In the page: the blocks of the sheet stand apart (a margin reset once put a title row flush on the next block).
@@ -45,7 +54,8 @@ async function pages(b, servers) {
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: `${run.out}/${name}-${width}-${scheme}.png`, fullPage: true });
       const problems = [...await page.evaluate(wider), ...await page.evaluate(frames), ...await page.evaluate(gaps), ...await page.evaluate(controls)];
-      if (name === "incident") problems.push(...await page.evaluate(incidentChecks, width < 600));
+      if (name === "incident") problems.push(...await page.evaluate(incidentChecks, [width < 600, width]));
+      if (name.startsWith("incidents") && width < 600) problems.push(...await page.evaluate(touch));
       console.log(name, width, scheme, problems.length ? problems.join("; ") : "ok");
       if (problems.length) fail();
       await page.csp();

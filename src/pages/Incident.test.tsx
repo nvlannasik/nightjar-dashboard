@@ -101,7 +101,7 @@ describe("the pane", () => {
   it("started, namespace, cluster, confidence, calls, tokens, cost, and who confirmed it", async () => {
     await open();
     const kv = Object.fromEntries([...document.querySelectorAll(".nj-aside .nj-kv > div")].map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent]));
-    expect(kv).toEqual({ Started: "Today, 07:55", Namespace: "shop", Cluster: "dev", Confidence: "high", "Model calls": "11", Tokens: "243k", Cost: "$0.42", "Confirmed by": "Alice Example U0AAAA111" });
+    expect(kv).toEqual({ Started: "Today, 07:55", Namespace: "shop", Cluster: "dev", Confidence: "high", "Model calls": "11", Tokens: "243k, some not reported", Cost: "$0.42", "Confirmed by": "Alice Example U0AAAA111" });
   });
   it("a confidence of unknown is not rated", async () => {
     await open({ ...real, confidence: "unknown" });
