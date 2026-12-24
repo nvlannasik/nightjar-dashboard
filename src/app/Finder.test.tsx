@@ -213,6 +213,58 @@ describe("the finder's search", () => {
   });
 });
 
+describe("the finder's order and keys", () => {
+  it("with text, the pages and commands that match come first and the incidents after them", async () => {
+    const { router } = setup((q) => (q.get("q") ? found(row(40, "UsersApiSlow", "shop", "cleared"), row(41, "DarkModeBroken", "shop", "cleared")) : found()));
+    await opened();
+    await userEvent.type(input(), "users");
+    await screen.findByRole("option", { name: /Users api slow/ });
+    expect(options()[0]).toBe("Users");
+    expect(headings()).toEqual(["Pages", "Incidents"]);
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/users"));
+  });
+  it("\"dark\" offers the theme on top, above an incident that says dark", async () => {
+    setup((q) => (q.get("q") ? found(row(41, "DarkModeBroken", "shop", "cleared")) : found()));
+    await opened();
+    await userEvent.type(input(), "dark");
+    await screen.findByRole("option", { name: /Dark mode broken/ });
+    expect(options()[0]).toBe("Dark theme");
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+  });
+  it("nothing typed keeps the open incidents on top", async () => {
+    setup();
+    await opened();
+    await waitFor(() => expect(headings()[0]).toBe("Open incidents"));
+    expect(headings()).toEqual(["Open incidents", "Pages", "Do"]);
+  });
+  it("the arrow key moves the choice down one row and Enter opens that row", async () => {
+    const { router } = setup();
+    await opened();
+    await screen.findByRole("option", { name: /Kube pod crash looping/ });
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/incidents/7"));
+  });
+  it("results that arrive while the choice has been moved do not take it away", async () => {
+    const out: Record<string, (r: Response) => void> = {};
+    const { router } = setup((q) => new Promise<Response>((resolve) => { out[q.get("q")!] = resolve; }));
+    await opened();
+    await userEvent.type(input(), "ent");
+    await screen.findByRole("option", { name: /Settlement worker down/ });
+    expect(options()[0]).toBe("Incidents");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("option", { name: /Settlement worker down/ })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(out.ent).toBeDefined());
+    await act(async () => out.ent!(found(row(50, "EventsLate", "shop", "cleared"))));
+    await screen.findByRole("option", { name: /Events late/ });
+    expect(screen.getByRole("option", { name: /Settlement worker down/ })).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/incidents/1"));
+  });
+});
+
 describe("the key's name", () => {
   const find = async () => (await screen.findByRole("button", { name: /Find anything .+/ })).querySelector("kbd")!;
   it("is Ctrl K on most devices and the Command key on Apple's", async () => {

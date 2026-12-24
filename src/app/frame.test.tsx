@@ -7,7 +7,8 @@ import { ME_KEY } from "../api/client";
 import { queryClient } from "../api/queryClient";
 import { Forbidden } from "../pages/Forbidden";
 import { findRail, json, meOf, mockApi, renderApp } from "../test/harness";
-import { NAV } from "./nav";
+import { NAV, TABS } from "./nav";
+import { Tabs } from "./Tabs";
 
 const signedIn = (role: "admin" | "developer" | "read_only" = "admin") =>
   mockApi({ "GET /auth/me": () => json(200, meOf({ role })), "GET /incidents/open-count": () => json(200, { count: 0, capped: false }), "GET /users": () => json(200, { items: [] }) });
@@ -28,6 +29,16 @@ describe("the tabs", () => {
       renderApp(path);
       expect(current(await tabs())).toEqual([tab]);
     });
+});
+
+describe("the tabs follow the role", () => {
+  const kept = [...TABS];
+  afterEach(() => { TABS.splice(0, TABS.length, ...kept); });
+  it.each([["read_only", ["Overview", "More"]], ["admin", ["Overview", "Users", "More"]]] as const)("a tab for a place only an admin may open: %s sees %j", (role, names) => {
+    TABS.splice(0, TABS.length, "/", "/users");
+    render(<MemoryRouter><Tabs pathname="/" role={role} /></MemoryRouter>);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(names);
+  });
 });
 
 describe("the sidebar", () => {
@@ -92,7 +103,8 @@ describe("the pages that say no", () => {
     queryClient.setQueryData(ME_KEY, meOf({ role: "admin" }));
     render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={["/secret"]}><Forbidden /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByRole("heading", { level: 1, name: "You cannot open this page." })).toBeInTheDocument();
-    expect(screen.getByText("You are signed in as an admin. An admin can change your role.")).toBeInTheDocument();
+    expect(screen.getByText("You are signed in as an admin.")).toBeInTheDocument();
+    expect(screen.queryByText(/can change your role/)).toBeNull();
   });
 });
 

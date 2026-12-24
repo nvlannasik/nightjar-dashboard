@@ -13,7 +13,9 @@ export function Forbidden() {
   const dest = destOf(pathname);
   const title = dest && dest.min !== "read_only" ? `Only ${rolesFrom(dest.min)} can open ${dest.label}.` : "You cannot open this page.";
   const role = me ? ROLE_WORD[me.user.role] : null;
-  const lede = role ? `You are signed in as ${/^[aeiou]/.test(role) ? "an" : "a"} ${role}. An admin can change your role.` : undefined;
+  // An admin has nobody above them to ask.
+  const who = role ? `You are signed in as ${/^[aeiou]/.test(role) ? "an" : "a"} ${role}.` : "";
+  const lede = role ? (me?.user.role === "admin" ? who : `${who} An admin can change your role.`) : undefined;
   return (
     <>
       <PageHead crumbs={[dest?.label ?? "No access"]} title="No access" />

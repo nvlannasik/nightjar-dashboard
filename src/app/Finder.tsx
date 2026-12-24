@@ -92,20 +92,30 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
     { id: "out", label: "Sign out", icon: "sign-out" as const, run: () => { done(); void signOut(); } },
   ].filter((e) => matches(e.label, typed));
 
-  const groups: [string, Entry[]][] = [["Open incidents", mine], ["Incidents", byText], ["Pages", pages], ["Do", todo]];
-  // The choice is the first of what is listed, and goes back to the first whenever the list changes: what the
-  // server found arrives after the typing, above the page or command the choice had already settled on.
+  // Nothing typed: what is open comes first. With text, what the reader named (a page, a command) is the
+  // first answer and the incidents follow: "users" and Enter opens Users, whatever an incident's text says.
+  const groups: [string, Entry[]][] = typed.trim()
+    ? [["Pages", pages], ["Do", todo], ["Open incidents", mine], ["Incidents", byText]]
+    : [["Open incidents", mine], ["Pages", pages], ["Do", todo]];
+  // The choice is the first of what is listed, and goes back to the first when the list changes. A reader who
+  // moved it with the keys keeps it while it is still listed: what the server found arrives below the pages,
+  // and must not take the choice away from the row they are on.
   const ids = groups.flatMap(([, es]) => es.map((e) => e.id));
   const first = ids[0] ?? "";
   const [chosen, setChosen] = useState(first);
+  const [moved, setMoved] = useState(false);
   const [shown, setShown] = useState(ids.join());
-  if (shown !== ids.join()) { setShown(ids.join()); setChosen(first); }
+  if (shown !== ids.join()) {
+    setShown(ids.join());
+    if (!(moved && ids.includes(chosen))) { setChosen(first); setMoved(false); }
+  }
   const none = groups.every(([, es]) => es.length === 0) && !searching && !open.isFetching;
   return (
-    <Command label="Find anything" shouldFilter={false} value={chosen} onValueChange={setChosen}>
+    <Command label="Find anything" shouldFilter={false} value={chosen} onValueChange={setChosen}
+      onKeyDown={(e) => { if (["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(e.key)) setMoved(true); }}>
       <div className="nj-finder__input">
         <Icon name="search" />
-        <Command.Input value={typed} onValueChange={setTyped} aria-label="Find anything" placeholder="An incident or a page" />
+        <Command.Input value={typed} onValueChange={(v) => { setTyped(v); setMoved(false); }} aria-label="Find anything" placeholder="An incident or a page" />
       </div>
       <Command.List>
         {groups.map(([name, es]) => es.length > 0 && <Command.Group heading={name} key={name}>{es.map((e) => <Item key={e.id} e={e} />)}</Command.Group>)}

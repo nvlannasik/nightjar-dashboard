@@ -87,7 +87,9 @@ describe("Account", () => {
       const dl = (await screen.findByText("Username")).closest("dl")!;
       expect(dl).toHaveTextContent("Usernamealice");
       expect(dl).toHaveTextContent("Emailalice@example.com");
-      expect(dl).toHaveTextContent("Signed in2026-12-22 08:12Z");
+      // In the reader's zone and calendar, with the exact UTC stamp one hover away.
+      expect(dl).toHaveTextContent(/^.*Signed in(Today|Yesterday|[A-Z][a-z]{2} \d+(, \d{4})?), \d{2}:\d{2}$/s);
+      expect(within(dl).getByText(/\d{2}:\d{2}$/, { selector: "time" })).toHaveAttribute("title", "2026-12-22 08:12Z");
     });
     it("the look is a choice of System, Light and Dark", async () => {
       at({});

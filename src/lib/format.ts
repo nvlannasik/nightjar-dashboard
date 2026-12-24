@@ -38,6 +38,25 @@ export function fmtAgo(iso: Iso, now: Date): string {
   return t.toISOString().slice(0, 10);
 }
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const MONTH = new Intl.DateTimeFormat("en-US", { month: "short" });
+const dayNo = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+
+/**
+ * A moment written out in the reader's own zone and calendar: "Today, 08:12", "Yesterday, 08:12", "Dec 21, 08:12",
+ * and the year when it is another one. `<At>` keeps the exact UTC stamp in its title.
+ */
+export function fmtWhen(iso: Iso, now: Date): string {
+  const t = parse(iso);
+  if (!t) return MISSING;
+  const clock = `${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
+  const back = dayNo(now) - dayNo(t);
+  if (back === 0) return `Today, ${clock}`;
+  if (back === 1) return `Yesterday, ${clock}`;
+  const year = t.getFullYear() === now.getFullYear() ? "" : `, ${t.getFullYear()}`;
+  return `${MONTH.format(t)} ${t.getDate()}${year}, ${clock}`;
+}
+
 // At most two units: the third is below the precision anything here is measured to. null is not
 // zero: a mean over nothing is "nothing resolved", not an instant.
 export function fmtDuration(ms: number | null | undefined): string {

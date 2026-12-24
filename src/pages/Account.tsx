@@ -7,13 +7,14 @@ import { THEMES, useTheme } from "../app/theme";
 import type { Theme } from "../app/theme";
 import { useSignOut } from "../app/signOut";
 import { useMe } from "../auth/useMe";
-import { fmtDate } from "../lib/format";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
 import { Page, PageHead, Section } from "../ui/page";
 import { Scene } from "../ui/scene";
 import { SegButtons } from "../ui/seg";
 import { Kv } from "../ui/rows";
+import { At } from "../ui/time";
+import { useNow } from "../lib/useNow";
 
 const MAY: Record<Role, string> = {
   read_only: "You can see incidents, postmortems, digests and hosts.",
@@ -69,6 +70,7 @@ export function Account() {
   const { data: me } = useMe();
   const [theme, setTheme] = useTheme();
   const signOut = useSignOut();
+  const now = useNow();
   if (!me) return null;
   const { username, display_name, email, role, last_login_at } = me.user;
   return (
@@ -77,7 +79,7 @@ export function Account() {
       <Scene title={display_name || username} lede={MAY[role]} />
       <Page>
         <Section title="Profile">
-          <div className="nj-form"><Kv rows={[["Username", username], ["Email", email ?? "—"], ["Signed in", fmtDate(last_login_at)]]} /></div>
+          <div className="nj-form"><Kv rows={[["Username", username], ["Email", email ?? "—"], ["Signed in", <At at={last_login_at} now={now} />]]} /></div>
         </Section>
         <Section title="Look">
           <div className="nj-form">

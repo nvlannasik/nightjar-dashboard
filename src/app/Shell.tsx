@@ -41,7 +41,7 @@ export function Shell() {
           {signOutError && <div className="nj-stale" role="alert"><p>{signOutError}</p></div>}
           {forbidden ? <Forbidden /> : <Outlet />}
         </main>
-        <Tabs pathname={pathname} />
+        <Tabs pathname={pathname} role={me.user.role} />
       </div>
       <Finder me={me} />
     </>

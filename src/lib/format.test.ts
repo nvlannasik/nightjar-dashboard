@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { fmtAgo, fmtCompact, fmtDate, fmtDay, fmtDuration, fmtElapsed, fmtInt, fmtLatency, fmtPct, fmtUsd } from "./format";
+import { afterEach, describe, expect, it } from "vitest";
+import { fmtAgo, fmtWhen, fmtCompact, fmtDate, fmtDay, fmtDuration, fmtElapsed, fmtInt, fmtLatency, fmtPct, fmtUsd } from "./format";
 
 // Ported from the TS dashboard's html.test.ts. The Z on fmtDate is load-bearing: these stamps
 // sit beside kubectl and Loki output, and a bare "09:14" read from WIB is seven hours out.
@@ -110,5 +110,28 @@ describe("fmtElapsed", () => {
     expect([0, 1000, 12_000, 59_999, 60_000, 179_000, 3_600_000, 3 * 3_600_000, 86_400_000, 2 * 86_400_000].map(fmtElapsed))
       .toEqual(["0 seconds", "1 second", "12 seconds", "59 seconds", "1 minute", "2 minutes", "1 hour", "3 hours", "1 day", "2 days"]);
     expect(fmtElapsed(-5)).toBe("0 seconds");
+  });
+});
+
+describe("fmtWhen", () => {
+  const TZ = process.env.TZ;
+  afterEach(() => { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; });
+  const now = new Date("2026-12-22T09:00:00Z");
+  it("writes the moment out in the reader's zone and calendar", () => {
+    process.env.TZ = "UTC";
+    expect(fmtWhen("2026-12-22T08:12:00Z", now)).toBe("Today, 08:12");
+    expect(fmtWhen("2026-12-21T08:12:00Z", now)).toBe("Yesterday, 08:12");
+    expect(fmtWhen("2026-12-09T08:12:00Z", now)).toBe("Dec 9, 08:12");
+    expect(fmtWhen("2025-12-21T08:12:00Z", now)).toBe("Dec 21, 2025, 08:12");
+  });
+  it("the day is the reader's: 20:00 UTC is already tomorrow in Jakarta", () => {
+    process.env.TZ = "Asia/Jakarta";
+    expect(fmtWhen("2026-12-21T20:00:00Z", now)).toBe("Today, 03:00");
+    process.env.TZ = "America/Los_Angeles";
+    expect(fmtWhen("2026-12-22T03:00:00Z", now)).toBe("Yesterday, 19:00");
+  });
+  it("a moment that cannot be read is a dash", () => {
+    expect(fmtWhen(null, now)).toBe("—");
+    expect(fmtWhen("nope", now)).toBe("—");
   });
 });
