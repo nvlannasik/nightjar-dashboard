@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, ME_KEY, call } from "../api/client";
-import type { Me, Role } from "../api/client";
+import type { Me } from "../api/client";
+import { atLeast } from "./roles";
 
 export { ME_KEY };
 
@@ -13,5 +14,4 @@ export async function fetchMe(): Promise<Me | null> {
 
 export const useMe = () => useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 30_000 });
 
-const RANK: Record<Role, number> = { read_only: 0, developer: 1, admin: 2 };
-export const atLeast = (have: Role, min: Role): boolean => RANK[have] >= RANK[min];
+export { atLeast };

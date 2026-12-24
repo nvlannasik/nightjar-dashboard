@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router/dom";
 import { expect, vi } from "vitest";
@@ -57,4 +57,13 @@ export function expectPlainTyping(el: HTMLElement) {
   expect(el).toHaveAttribute("autocapitalize", "none");
   expect(el).toHaveAttribute("autocorrect", "off");
   expect(el).toHaveAttribute("spellcheck", "false");
+}
+
+/** The sidebar, once the shell has drawn it (a `header` is a banner to the test library wherever it stands, so the class is the handle). */
+export async function findRail() {
+  return within(await waitFor(() => {
+    const r = document.querySelector<HTMLElement>(".nj-rail");
+    if (!r) throw new Error("no sidebar yet");
+    return r;
+  }));
 }

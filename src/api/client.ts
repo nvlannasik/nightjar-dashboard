@@ -45,8 +45,9 @@ const middleware: Middleware = {
   async onResponse({ response, request }) {
     if (response.status !== 401 && response.status !== 403) return;
     const path = new URL(request.url).pathname.replace(/^\/api\/v1/, "");
-    const body = (await response.clone().json().catch(() => null)) as { error?: { code?: string } } | null;
-    const code = body?.error?.code;
+    const body = (await response.clone().json().catch(() => null)) as { error?: { code?: unknown } } | null;
+    // A body is whatever the other end sent: a code that is not a string is no code.
+    const code = typeof body?.error?.code === "string" ? body.error.code : undefined;
     if (response.status === 403) {
       // A stale CSRF token is not a permission problem: refetch `me` (it carries the token) and
       // let the caller show "try again". A 403 with the API's own code is shared: the page area
@@ -60,7 +61,8 @@ const middleware: Middleware = {
     // Only an ended session redirects. A wrong current password on /auth/password is also a
     // 401 (invalid_credentials), and sending that user to sign-in would throw away what they typed.
     if (code !== "unauthenticated") return;
-    setSessionEnded(true);
+    // Only while someone is signed in: a 401 that arrives after signing out is the sign-out answering, not a session ending.
+    if (queryClient.getQueryData(ME_KEY)) setSessionEnded(true);
     queryClient.setQueryData(ME_KEY, null);
     onUnauthorized();
   },
@@ -92,12 +94,12 @@ type Result<T> = { data?: T; error?: unknown; response: Response };
 export async function call<T>(p: Promise<Result<T>>): Promise<T> {
   const { data, error, response } = await p;
   if (response.ok) return data as T;
-  const e = (error as { error?: { code?: string; message?: string } } | undefined)?.error;
+  const e = (error as { error?: { code?: unknown; message?: unknown } } | undefined)?.error;
   const ra = Number(response.headers.get("Retry-After"));
   throw new ApiError(
     response.status,
-    e?.code ?? "error",
-    e?.message ?? `Request failed (${response.status})`,
+    typeof e?.code === "string" ? e.code : "error",
+    typeof e?.message === "string" ? e.message : `Request failed (${response.status})`,
     ra > 0 ? ra : undefined,
   );
 }

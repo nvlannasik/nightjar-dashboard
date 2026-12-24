@@ -19,12 +19,13 @@ export const useOpenCount = () =>
 
 // The key drops undefined values and defaults the page, so the Overview's recent list and the
 // unfiltered list page ask the same question and share one cache entry.
-export function useIncidents(query: ListQuery, { live: poll }: { live: boolean }) {
+export function useIncidents(query: ListQuery, { live: poll, enabled = true }: { live: boolean; enabled?: boolean }) {
   const params = { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)), page: query.page ?? 1 } as ListQuery;
   return useQuery({
     queryKey: ["incidents", params],
     queryFn: () => call(api.GET("/incidents", { params: { query: params } })),
     placeholderData: keepPreviousData,
+    enabled,
     // Not live: say nothing, so the client's default (retry a failed read every minute) stands.
     ...(poll ? live : {}),
   });

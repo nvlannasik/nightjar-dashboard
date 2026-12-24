@@ -26,3 +26,7 @@ if (!HTMLDialogElement.prototype.showModal) {
 
 // jsdom does not implement scrolling, and ScrollRestoration scrolls on every navigation.
 window.scrollTo = () => {};
+
+// jsdom has neither; cmdk (the finder) measures its list and scrolls the chosen item into view.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+Element.prototype.scrollIntoView ??= () => {};

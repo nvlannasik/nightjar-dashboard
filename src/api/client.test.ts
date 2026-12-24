@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "./client";
+import { api, ApiError, call } from "./client";
+import { setForbidden, useForbidden } from "./forbidden";
+import { useSessionEnded } from "./session";
+import { setSessionEnded } from "./session";
 import { queryClient } from "./queryClient";
 import { ME_KEY } from "./client";
-import { meOf, mockApi, json } from "../test/harness";
+import { apiError, meOf, mockApi, json } from "../test/harness";
+import { renderHook } from "@testing-library/react";
 
 describe("api client", () => {
   it("adds the CSRF header on writes", async () => {
@@ -45,6 +49,41 @@ describe("api client", () => {
       void api.POST("/auth/logout").catch(() => {});
       await vi.advanceTimersByTimeAsync(120_000);
       expect(signals[0]!.aborted).toBe(false);
+    });
+  });
+
+  describe("what an error body may say", () => {
+    it("takes a code and a message only when they are strings", async () => {
+      mockApi({ "GET /users": () => json(500, { error: { code: { a: 1 }, message: ["x"] } }) });
+      const e = await call(api.GET("/users")).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(ApiError);
+      expect(e).toMatchObject({ status: 500, code: "error", message: "Request failed (500)" });
+    });
+    it("a 403 whose code is not a string is not the API's refusal", async () => {
+      mockApi({ "GET /users": () => json(403, { error: { code: { a: 1 } } }) });
+      const forbidden = renderHook(() => useForbidden());
+      await api.GET("/users");
+      expect(forbidden.result.current).toBe(false);
+      setForbidden(false);
+    });
+  });
+
+  describe("a 401", () => {
+    const ended = () => renderHook(() => useSessionEnded());
+    afterEach(() => setSessionEnded(false));
+    it("while signed in says the session ended", async () => {
+      mockApi({ "GET /users": () => apiError(401, "unauthenticated", "x") });
+      queryClient.setQueryData(ME_KEY, meOf());
+      const r = ended();
+      await api.GET("/users");
+      expect(r.result.current).toBe(true);
+    });
+    it("that arrives after the reader signed out does not", async () => {
+      mockApi({ "GET /users": () => apiError(401, "unauthenticated", "x") });
+      queryClient.setQueryData(ME_KEY, null);
+      const r = ended();
+      await api.GET("/users");
+      expect(r.result.current).toBe(false);
     });
   });
 });
