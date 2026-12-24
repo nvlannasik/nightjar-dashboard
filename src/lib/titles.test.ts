@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { describeFix, firstSentence, firstSentences, titleOf } from "./titles";
+import { causeOf, describeFix, firstSentence, firstSentences, titleOf } from "./titles";
 
 const t = (alertname: string, namespace: string | null = null) => titleOf({ alertname, namespace });
 
@@ -171,4 +171,11 @@ it("firstSentences takes the first n, with the same rules, and all there is when
   expect(firstSentences("One only.", 2, 300)).toBe("One only.");
   expect(firstSentences(text, 2, 40)).toBe("The cache grew from 90Mi to 251Mi, e.g.…");
   expect(firstSentence(text)).toBe("The cache grew from 90Mi to 251Mi, e.g. after revision 14.");
+});
+
+it("causeOf: each step of a chain is a sentence, the citation of the tool is left out, two at most", () => {
+  const chain = "1. *Symptom:* `shop/orders-api` is OOMKilled at its `256Mi` limit — _k8s_describe_pod_ `shop/orders-api-7c9f`\n2. *Because:* the order cache grew from `90Mi` to `251Mi`\n3. *Because:* revision 14";
+  expect(causeOf(chain)).toBe("Symptom: shop/orders-api is OOMKilled at its 256Mi limit. Because: the order cache grew from 90Mi to 251Mi.");
+  expect(causeOf("The volume is 91% full. It grows.")).toBe("The volume is 91% full. It grows.");
+  expect(causeOf("")).toBe("");
 });

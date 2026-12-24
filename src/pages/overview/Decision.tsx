@@ -44,7 +44,7 @@ export function Decision({ row, detail, now, small = false }: { row: Row; detail
   const fix = r ? describeFix(r) : null;
   // No remediation on record: the row still waits (its stage says so), and the incident page is the place to look.
   const what = !d ? <Bone w="min(420px, 90%)" h={22} /> : fix?.what ?? titleOf(row);
-  const why = !d ? <Bone w="min(560px, 100%)" h={16} /> : fix?.why ?? (firstSentence(row.root_cause ?? "") || undefined);
+  const why = !d ? <Bone w="min(560px, 100%)" h={16} /> : fix?.why ?? (small ? undefined : firstSentence(row.root_cause ?? "") || undefined);
   return <Block kind={kind} small={small} title={title} meta={meta} what={what} why={why} actions={actions} />;
 }
 

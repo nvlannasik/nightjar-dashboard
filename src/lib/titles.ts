@@ -22,6 +22,15 @@ function words(name: string): string {
   return raise(tokens.map((t) => (acronym(t) ? t : t.toLowerCase())).join(" "));
 }
 
+/**
+ * Two sentences of what an analysis found, from a causal chain ("1. *Symptom:* … — _tool_ `ns/res`\n2. *Because:* …"):
+ * the citation of the tool goes, and a step is a sentence.
+ */
+export function causeOf(rootCause: string, sentences = 2, max = 320): string {
+  const steps = rootCause.split("\n").map((l) => l.replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "").trim()).filter(Boolean);
+  return firstSentences(steps.map((l) => (/[.!?]$/.test(l) ? l : `${l}.`)).join("\n"), sentences, max);
+}
+
 const HEADING = /^\s*#+\s/;
 const BOLD_LINE = /^\s*\*[^*]+\*\s*$/;
 const LIST_MARK = /^\s*(?:[-*•]|\d+[.)])\s+/;

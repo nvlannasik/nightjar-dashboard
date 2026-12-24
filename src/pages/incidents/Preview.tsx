@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { components } from "../../api/schema";
 import { useIncident } from "../../api/queries";
-import { firstSentences, titleOf } from "../../lib/titles";
+import { causeOf, titleOf } from "../../lib/titles";
 import { progressView } from "../../lib/progress";
 import { slackHref } from "../../lib/slack";
 import { LinkButton } from "../../ui/button";
@@ -10,9 +10,6 @@ import { Bone } from "../../ui/read";
 import { Decision } from "../overview/Decision";
 
 type Row = components["schemas"]["IncidentRow"];
-
-const SENTENCES = 2;
-const CAUSE_MAX = 320;
 
 /**
  * The incident beside the list: what the row knows at once (the head and the cause), then what the detail adds (the
@@ -31,7 +28,7 @@ export function Preview({ row, now }: { row: Row; now: Date }) {
   }, [row.progress.stage, refetch]);
 
   const d = detail.data;
-  const cause = firstSentences(row.root_cause ?? "", SENTENCES, CAUSE_MAX);
+  const cause = causeOf(row.root_cause ?? "");
   const decision = progressView(row.progress, now).kind;
   return (
     <Aside label="Preview">

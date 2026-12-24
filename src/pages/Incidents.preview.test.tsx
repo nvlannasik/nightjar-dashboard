@@ -60,7 +60,7 @@ describe("the preview", () => {
     const p = within(aside());
     expect(p.getByRole("heading", { level: 2, name: "Kubernetes container oom killer in shop" })).toBeInTheDocument();
     expect(p.getByText("KubernetesContainerOomKiller, shop")).toBeInTheDocument();
-    expect(p.getByText(/Symptom: shop\/orders-api|`?Symptom/)).toBeTruthy();
+    expect(p.getByText("Symptom: shop/orders-api-7c9f4b6d8-x2k4p is restarting, last exit code 137. Because: the container is OOMKilled at its 256Mi limit.")).toBeInTheDocument();
     expect(p.getByRole("link", { name: "Open the incident" })).toHaveAttribute("href", "/incidents/112");
     expect(await p.findByRole("link", { name: /Slack thread/ })).toHaveAttribute("href", expect.stringContaining("slack.com/app_redirect?channel=C0EXAMPLE1"));
     expect(current()).toHaveLength(1);
