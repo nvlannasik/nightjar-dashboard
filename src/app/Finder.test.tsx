@@ -168,6 +168,8 @@ describe("the finder's search", () => {
     // Found by the text of its analysis: the title does not say "pod", and the finder does not filter it away.
     expect(await screen.findByRole("option", { name: /Orders api latency in shop/ })).toBeInTheDocument();
     expect(headings()).toContain("Incidents");
+    // What arrived above the settled choice becomes the choice: Enter goes to the first thing listed.
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
     expect(asked.filter((q) => q.has("q")).map((q) => q.get("q"))).toEqual(["pod"]);
   });
   it("lists at most eight, and none that the open group already shows", async () => {

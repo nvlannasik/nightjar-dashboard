@@ -69,7 +69,7 @@ describe("after an outage", () => {
       "GET /incidents/open-count": () => json(200, openCount),
     });
     renderApp("/");
-    await screen.findByRole("heading", { name: "Cannot open the dashboard" });
+    await screen.findByRole("heading", { name: "The dashboard cannot open" });
     up = true;
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();

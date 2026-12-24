@@ -41,6 +41,8 @@ export function useFinderKey(): void {
     const on = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
       if (document.querySelector('[role="dialog"]:not(.nj-finder), dialog[open]')) return;
+      // Inside the finder itself the key is already answered (its own input says it has suggestions open).
+      if (e.target instanceof Element && e.target.closest(".nj-finder")) { e.preventDefault(); return; }
       if (e.target instanceof Element && e.target.closest('[aria-expanded="true"]')) return;
       e.preventDefault();
       openFinder();
@@ -91,9 +93,16 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
   ].filter((e) => matches(e.label, typed));
 
   const groups: [string, Entry[]][] = [["Open incidents", mine], ["Incidents", byText], ["Pages", pages], ["Do", todo]];
+  // The choice is the first of what is listed, and goes back to the first whenever the list changes: what the
+  // server found arrives after the typing, above the page or command the choice had already settled on.
+  const ids = groups.flatMap(([, es]) => es.map((e) => e.id));
+  const first = ids[0] ?? "";
+  const [chosen, setChosen] = useState(first);
+  const [shown, setShown] = useState(ids.join());
+  if (shown !== ids.join()) { setShown(ids.join()); setChosen(first); }
   const none = groups.every(([, es]) => es.length === 0) && !searching && !open.isFetching;
   return (
-    <Command label="Find anything" shouldFilter={false}>
+    <Command label="Find anything" shouldFilter={false} value={chosen} onValueChange={setChosen}>
       <div className="nj-finder__input">
         <Icon name="search" />
         <Command.Input value={typed} onValueChange={setTyped} aria-label="Find anything" placeholder="An incident or a page" />

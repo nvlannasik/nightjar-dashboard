@@ -35,7 +35,7 @@ describe("Users", () => {
       "GET /users": () => apiError(403, "forbidden", "forbidden"),
     });
     renderApp("/users");
-    expect(await screen.findByRole("heading", { name: /don.t have access/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Only admins can open Users." })).toBeInTheDocument();
   });
 
   it("a csrf 403 refetches me and does not show Forbidden", async () => {
@@ -48,7 +48,7 @@ describe("Users", () => {
     renderApp("/users");
     await userEvent.click(await screen.findByRole("button", { name: "Disable alice" }));
     await waitFor(() => expect(seen.filter((s) => s.path === "/auth/me").length).toBe(2));
-    expect(screen.queryByRole("heading", { name: /don.t have access/i })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Only admins can open Users." })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Disable alice" }));
     await waitFor(() => expect(seen.filter((s) => s.method === "PATCH").at(-1)?.headers.get("X-CSRF-Token")).toBe("new"));
   });
