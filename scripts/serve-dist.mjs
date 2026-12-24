@@ -9,7 +9,7 @@
 // for looking at the page's other nights.
 // The incident page's variants, by number: 112 the drawn one (five fixes), 301 a real analysis, 302 a fix waiting (approve it: it
 // goes on to applying), 303 a 63-character namespace and an 80-character alert, 304 no analysis, 305 applying, 306 checking,
-// 307 waiting for a pull request, 308 did not hold, 309 held, 106 a merged alert.
+// 307 waiting for a pull request, 308 did not hold, 309 held, 106 a merged alert, 314 an investigation that did not finish, 315 an analysis with talk before its report.
 // Fixture mode: ROLE=admin|developer|read_only (default admin) is what /auth/me says, and every
 // write answers 501. PORT defaults to 4173. Node 26 strips the types of the .ts import itself.
 import { createServer, request as httpRequest } from "node:http";
@@ -130,6 +130,8 @@ const variants = {
   306: at("checking", iso(3 * 60_000), fix({ check: chk({}) }), { id: 306 }),
   307: at("checking", null, fix({ result: "PR opened: https://git.example/shop/deploy/pull/18", check: chk({ status: "awaiting", due_at: null }) }), { id: 307 }),
   308: at("not_held", null, fix({ check: chk({ status: "done", verdict: "unchanged", detail: "1 of 2 pods ready ten minutes later", checked_at: iso(-MIN) }) }), { id: 308 }),
+  314: { ...ic.real, id: 314, confidence: "unknown", rca: "⚠️ Investigation ran out of steps before the model wrote a conclusion. Nothing was lost — re-run it, or ask about one specific symptom to narrow the search." },
+  315: { ...ic.real, id: 315, rca: `The guard is right: a control-plane node is never drained, and I removed that wording. Complete RCA:\n\n*[RCA]*\n\n---\n\n🟠 *Severity:* \`High\` (impact while active)\n\n${ic.realRca}` },
   309: at("held", null, fix({ check: chk({ status: "done", verdict: "recovered", detail: "2 of 2 pods ready, no restart", checked_at: iso(-MIN) }) }), { id: 309 }),
 };
 const variant = (id) => (typeof variants[id] === "function" ? variants[id]() : variants[id]);

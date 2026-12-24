@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { components } from "../../api/schema";
 import { incident, NOW } from "../../test/fixtures";
+import { TIME } from "../../test/unfinished";
 import { eventsOf } from "./events";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -28,6 +29,17 @@ describe("eventsOf", () => {
   it("no analysis, no cause; a row never recorded as fired says it was recorded; no calls adds nothing; no confidence says so", () => {
     expect(lines({ ...bare, rca: "", fired_at: null })).toEqual(["08:20|alert|The alert was recorded|KubernetesContainerOomKiller, shop"]);
     expect(lines({ ...bare, confidence: null })[1]).toBe("08:20|agent|The agent posted the cause|Confidence not rated.");
+  });
+  it.each([[null], ["unknown"]])("a confidence of %s is not rated", (c) => {
+    expect(lines({ ...bare, confidence: c })[1]).toBe("08:20|agent|The agent posted the cause|Confidence not rated.");
+  });
+  it("an investigation that did not finish says so, with what it used", () => {
+    const usage = [{ ...incident.usage[0]!, calls: 4 }];
+    expect(lines({ ...bare, rca: TIME, usage })[1]).toBe("08:20|agent|The investigation did not finish|After 4 model calls.");
+    expect(lines({ ...bare, rca: TIME, usage: [] })[1]).toBe("08:20|agent|The investigation did not finish");
+  });
+  it("an analysis with no cause section is posted", () => {
+    expect(lines({ ...bare, rca: "The pods restart.", usage: [] })[1]).toBe("08:20|agent|The agent posted its analysis|High confidence.");
   });
   it("changes and commits come first, as people, with the fields, the author and the short sha as a link", () => {
     const e = eventsOf({ ...bare, changes: incident.changes }, now);

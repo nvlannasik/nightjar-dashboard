@@ -1,3 +1,4 @@
+import { ratedConfidence } from "../../text/analysis";
 import type { components } from "../../api/schema";
 import { fmtCompact, fmtInt, fmtUsd } from "../../lib/format";
 import { safeHref } from "../../lib/safeHref";
@@ -23,7 +24,7 @@ export function Pane({ d, now, entries }: { d: D; now: Date; entries: Entry[] })
     [start.fired ? "Started" : "Recorded", <At key="at" at={start.at} now={now} />],
     ["Namespace", d.namespace ? <span translate="no">{d.namespace}</span> : "—"],
     ["Cluster", d.cluster ? <span translate="no">{d.cluster}</span> : "—"],
-    ["Confidence", d.confidence ?? "not rated"],
+    ["Confidence", ratedConfidence(d.confidence) ?? "not rated"],
     ["Model calls", calls ? fmtInt(calls) : "none recorded"],
     ["Tokens", calls ? fmtCompact(tokens) : "—"],
     ...(priced.length ? [["Cost", fmtUsd(priced.reduce((a, b) => a + b, 0))] as [string, React.ReactNode]] : []),

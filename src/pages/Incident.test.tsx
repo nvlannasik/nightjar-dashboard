@@ -103,6 +103,10 @@ describe("the pane", () => {
     const kv = Object.fromEntries([...document.querySelectorAll(".nj-aside .nj-kv > div")].map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent]));
     expect(kv).toEqual({ Started: "Today, 07:55", Namespace: "shop", Cluster: "dev", Confidence: "high", "Model calls": "11", Tokens: "243k", Cost: "$0.42", "Confirmed by": "Alice Example U0AAAA111" });
   });
+  it("a confidence of unknown is not rated", async () => {
+    await open({ ...real, confidence: "unknown" });
+    expect(pane().getByText("not rated")).toBeInTheDocument();
+  });
   it("cost is left out when nothing is priced; a row never fired says Recorded", async () => {
     await open({ ...real, fired_at: null });
     expect(pane().queryByText("Cost")).toBeNull();

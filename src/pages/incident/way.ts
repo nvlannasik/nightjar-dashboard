@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { analysisKind, ratedConfidence } from "../../text/analysis";
 import { fmtDuration } from "../../lib/format";
 import type { Step } from "../../lib/progress";
 import { whoText } from "../../ui/who";
@@ -131,9 +132,11 @@ export function wayOf(d: D, now: Date): WayStep[] {
   // analysis, "Merged into the incident in this thread", so the parent alone decides.)
   if (d.parent_id !== null) return [fired, { step: "done", title: `Merged into #${d.parent_id}`, note: "" }, end];
 
-  const cause: WayStep = analysed
-    ? { step: "done", title: "Cause found", note: [at(d.created_at), d.confidence ? `${d.confidence} confidence` : ""].filter(Boolean).join(", ") }
-    : { step: "none", title: "No answer", note: "" };
+  const kind = analysisKind(d.rca);
+  const rated = ratedConfidence(d.confidence);
+  const cause: WayStep = !analysed ? { step: "none", title: "No answer", note: "" }
+    : kind === "unfinished" ? { step: "none", title: "No cause found", note: `${at(d.created_at)}, the investigation did not finish` }
+    : { step: "done", title: kind === "found" ? "Cause found" : "Analysis posted", note: [at(d.created_at), rated ? `${rated} confidence` : ""].filter(Boolean).join(", ") };
   const rs = [...d.remediations].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
   const fixes = rs.map((r, i) => fixView(d, r, now, rs.length === 1, i + 1));
   const last = fixes.at(-1);

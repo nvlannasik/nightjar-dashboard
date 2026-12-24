@@ -1,5 +1,6 @@
 import type { components } from "../../api/schema";
 import { fmtDuration } from "../../lib/format";
+import { analysisKind, ratedConfidence } from "../../text/analysis";
 import { safeHref } from "../../lib/safeHref";
 import { describeFix } from "../../lib/titles";
 import { whoText } from "../../ui/who";
@@ -70,6 +71,17 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
   return out;
 }
 
+/** The agent's analysis as an event: the cause, an analysis with none, or an investigation that ran out. */
+function analysed(d: D, calls: number): Draft {
+  const used = calls ? `${calls} model ${calls === 1 ? "call" : "calls"}` : "";
+  if (analysisKind(d.rca) === "unfinished") return { at: d.created_at, kind: "agent", title: "The investigation did not finish", text: used ? `After ${used}.` : undefined };
+  const rated = ratedConfidence(d.confidence);
+  return {
+    at: d.created_at, kind: "agent", title: analysisKind(d.rca) === "found" ? "The agent posted the cause" : "The agent posted its analysis",
+    text: [rated ? `${rated[0]!.toUpperCase()}${rated.slice(1)} confidence` : "Confidence not rated", used && `after ${used}`].filter(Boolean).join(", ") + ".",
+  };
+}
+
 /**
  * What happened, in the order it happened: the changes before the alert, the alert and what merged into it, the cause, each
  * fix as it was proposed, decided and checked, each reply, the end. An entry with no readable time stands where the data's
@@ -88,10 +100,7 @@ export function eventsOf(d: D, now: Date, last?: number): EventItem[] {
     ...d.children.map((c): Draft => ({
       at: c.fired_at ?? c.created_at, kind: "alert", title: `${c.alertname} ${c.fired_at ? "fired" : "was recorded"} as well`, text: c.subjects.length ? c.subjects.join(", ") : undefined,
     })),
-    ...(d.rca.trim() === "" || d.parent_id !== null ? [] : [{
-      at: d.created_at, kind: "agent", title: "The agent posted the cause",
-      text: [d.confidence ? `${d.confidence[0]!.toUpperCase()}${d.confidence.slice(1)} confidence` : "Confidence not rated", calls ? `after ${calls} model ${calls === 1 ? "call" : "calls"}` : ""].filter(Boolean).join(", ") + ".",
-    } satisfies Draft]),
+    ...(d.rca.trim() === "" || d.parent_id !== null ? [] : [analysed(d, calls)]),
     ...rs.flatMap((r, i) => fix(d, r, now, rs.length === 1, i + 1)),
     ...d.feedback.map((f): Draft => ({
       at: f.created_at, kind: "person", title: `${f.from ? whoText(f.from) : "Somebody"} replied in Slack`,

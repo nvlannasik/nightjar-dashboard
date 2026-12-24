@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { components } from "../../api/schema";
 import { incident, NOW } from "../../test/fixtures";
+import { TIME } from "../../test/unfinished";
 import { checkView, clockOf, startOf, wayOf } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -30,6 +31,16 @@ describe("wayOf", () => {
   it("without an analysis there is no answer, and a confidence that is not rated adds nothing", () => {
     expect(way({ ...base, rca: "" })[1]).toBe("none|No answer|");
     expect(way({ ...base, confidence: null })[1]).toBe("done|Cause found|08:20");
+  });
+  it.each([[null], ["unknown"], ["Unknown"]])("a confidence of %s is not rated: no word about it", (c) => {
+    expect(way({ ...base, confidence: c })[1]).toBe("done|Cause found|08:20");
+  });
+  it("an investigation that did not finish found no cause, and says so", () => {
+    expect(way({ ...base, rca: TIME })[1]).toBe("none|No cause found|08:20, the investigation did not finish");
+    expect(way({ ...base, rca: TIME, confidence: "unknown" })[1]).toBe("none|No cause found|08:20, the investigation did not finish");
+  });
+  it("an analysis with no cause section is posted, not a cause found", () => {
+    expect(way({ ...base, rca: "The pods restart after the rollout." })[1]).toBe("done|Analysis posted|08:20, high confidence");
   });
   it("resolved says when and after how long, from the start it has", () => {
     expect(way({ ...base, resolved_at: at(10 * MIN) }).at(-1)).toBe("done|Resolved|08:50, after 55m");
