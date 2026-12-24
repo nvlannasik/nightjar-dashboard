@@ -1,0 +1,58 @@
+import { describeFix } from "./fixes";
+
+export { describeFix };
+
+/** "KubernetesPodCrashLooping", "shop" as a title: words, acronyms whole, the namespace after "in". */
+export function titleOf(i: { alertname: string; namespace: string | null }): string {
+  const name = i.alertname.trim();
+  const ns = i.namespace?.trim();
+  const base = name ? (name.includes(" ") ? raise(name) : words(name)) : "Unnamed alert";
+  return ns ? `${base} in ${ns}` : base;
+}
+
+const raise = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
+// A run of capitals is one word unless the last of them starts the next word ("APIServer" is API, Server).
+const TOKEN = /[A-Z]+(?![a-z])\d*|[A-Z]?[a-z]+\d*|\d+/g;
+function words(name: string): string {
+  const tokens = name.match(TOKEN);
+  if (!tokens) return raise(name);
+  const acronym = (t: string) => t.length > 1 && t === t.toUpperCase() && /[A-Z]/.test(t);
+  return raise(tokens.map((t) => (acronym(t) ? t : t.toLowerCase())).join(" "));
+}
+
+const HEADING = /^\s*#+\s/;
+const BOLD_LINE = /^\s*\*[^*]+\*\s*$/;
+const LIST_MARK = /^\s*(?:[-*•]|\d+[.)])\s+/;
+const SHORTCODE = /(^|\s):[a-z][a-z0-9_+-]*:(?=\s|$)/gi;
+const NOT_AN_END = /\b(?:e\.g|i\.e)$/i;
+
+function plain(line: string): string {
+  return line.replace(HEADING, "").replace(LIST_MARK, "").replace(SHORTCODE, "$1")
+    .replace(/<([^|>]*)\|([^>]*)>/g, "$2").replace(/<(https?:[^>]*)>/g, "$1")
+    .replace(/`([^`\n]+)`/g, "$1").replace(/\*\*?([^*\n]+)\*\*?/g, "$1")
+    .replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, "$1$2").replace(/\s+/g, " ").trim();
+}
+
+// The first sentence of an analysis: markup off, never cut inside a word, at most `max` characters.
+export function firstSentence(text: string, max = 160): string {
+  const lines = text.split("\n").filter((l) => l.trim());
+  // A heading says what the text is about, not what it says: it goes while something follows it.
+  const body = lines.findIndex((l) => !HEADING.test(l) && !BOLD_LINE.test(l));
+  const flat = lines.slice(Math.max(body, 0)).map(plain).filter(Boolean).join(" ");
+  return cut(flat.slice(0, end(flat)), max);
+}
+
+function end(s: string): number {
+  for (const m of s.matchAll(/[.!?]+(?=\s|$)/g)) {
+    if (!NOT_AN_END.test(s.slice(0, m.index))) return m.index + m[0].length;
+  }
+  return s.length;
+}
+
+function cut(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const head = s.slice(0, max - 1);
+  const at = s[max - 1] === " " ? head.length : head.lastIndexOf(" ");
+  return `${(at > 0 ? head.slice(0, at) : head).trimEnd()}…`;
+}
