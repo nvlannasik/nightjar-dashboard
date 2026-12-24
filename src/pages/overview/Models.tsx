@@ -15,9 +15,9 @@ export function pricedTotal(lines: Line[]): string {
 const COLUMNS: [string, boolean][] = [["Backend", false], ["Model", false], ["Calls", true], ["Input", true], ["Output", true], ["Cache read", true], ["Cost", true]];
 
 /** Per backend AND model: under the router, "which model did that" is the question. */
-export function Models({ lines }: { lines: Line[] }) {
+export function Models({ lines, id }: { lines: Line[]; id?: string }) {
   return (
-    <Section title="What each model used" note={pricedTotal(lines) || undefined}>
+    <Section title="What each model used" id={id} note={pricedTotal(lines) || undefined}>
       <Table label="Tokens by backend and model">
         <TableHeader>
           <TableRow>{COLUMNS.map(([h, num]) => <TableHead key={h} num={num}>{h}</TableHead>)}</TableRow>

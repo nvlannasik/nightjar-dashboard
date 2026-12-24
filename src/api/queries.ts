@@ -38,9 +38,13 @@ export function useIncidents(query: ListQuery, { live: poll, enabled = true }: {
 
 // Live like the list: an open page makes claims about NOW ("firing", "check overdue"), and the
 // clock moves on its own, so the answer it rests on has to as well.
-// `poll: false` is for a pane that reads an incident once and asks again only when told to (the list's preview).
-export const useIncident = (id: number, enabled = true, poll = true) =>
-  useQuery({ queryKey: ["incident", id], enabled, queryFn: () => call(api.GET("/incidents/{id}", { params: { path: { id } } })), ...(poll ? live : { staleTime: Infinity }) });
+// `poll: false` is for a pane that reads an incident once and asks again only when told to (the list's preview); a number
+// is the interval in ms (the page that is waiting for a decision to take effect).
+export const useIncident = (id: number, enabled = true, poll: boolean | number = true) =>
+  useQuery({
+    queryKey: ["incident", id], enabled, queryFn: () => call(api.GET("/incidents/{id}", { params: { path: { id } } })),
+    ...(poll === false ? { staleTime: Infinity } : { refetchInterval: poll === true ? REFRESH_MS : poll }),
+  });
 
 // `enabled` is the caller's role check: a read_only user's request would be a 403, and a 403
 // replaces the whole page with Forbidden.

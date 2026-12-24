@@ -171,3 +171,8 @@
 .nj-form { display: grid; gap: 16px; max-width: 460px; }
 .nj-more { display: grid; gap: 28px; }
 .nj-more .nj-links :is(a, button) { min-height: 48px; font-size: 17px; }
+/* what is only for a phone, where the pane stands after the page: the thread's link is also at the end of the block */
+.nj-only-phone { display: none; }
+@container app (max-width: 599px) {
+  .nj-only-phone { display: contents; }
+}

@@ -67,6 +67,22 @@ describe("the preview", () => {
     expect(rowLinks()[0]).toHaveAttribute("aria-current", "true");
     expect(asked).toEqual([112]);
   });
+  it("under its text it shows what happened, the newest six, in time order, once the detail is there", async () => {
+    api();
+    width(1440);
+    await open("/incidents");
+    await screen.findByText(/^Showing/);
+    const p = within(aside());
+    await p.findByRole("link", { name: /Slack thread/ });
+    const items = [...aside().querySelectorAll<HTMLElement>(".nj-events li:not(.nj-marker)")];
+    expect(items).toHaveLength(6);
+    const times = items.flatMap((li) => li.querySelector("time")!.getAttribute("datetime") ?? []);
+    expect(times).toEqual([...times].sort());
+    // the last is the rejection of the fix proposed 3 minutes ago: it has no time of its own and stands after its proposal
+    expect(items.at(-1)).toHaveTextContent("rejected fix 5");
+    expect(items.at(-2)).toHaveTextContent("The agent proposed fix 5");
+    expect(p.queryByText("deployment/storefront was restarted")).toBeNull();
+  });
   it("follows the pointer after 120 ms of rest, not before, and asks for the rows it rested on only", async () => {
     const asked = api();
     width(1440);

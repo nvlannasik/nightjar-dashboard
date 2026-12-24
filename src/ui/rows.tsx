@@ -58,16 +58,16 @@ type Item = { label: string; to?: string; href?: string; onClick?: () => void; i
 export function Links({ items }: { items: Item[] }) {
   return (
     <div className="nj-links">
-      {items.map((it) => {
+      {items.map((it, i) => {
         const inner = <>{it.icon && <Icon name={it.icon} />}<span>{it.label}</span>{it.note && <small>{it.note}</small>}</>;
-        if (it.to !== undefined) return <Link key={it.label} to={it.to}>{inner}</Link>;
+        if (it.to !== undefined) return <Link key={i} to={it.to}>{inner}</Link>;
         if (it.href !== undefined) {
           const safe = safeHref(it.href);
           return safe
-            ? <a key={it.label} href={safe} target="_blank" rel="noreferrer noopener">{inner}<span className="nj-sr">(opens in a new tab)</span></a>
-            : <span key={it.label}>{it.label}</span>;
+            ? <a key={i} href={safe} target="_blank" rel="noreferrer noopener">{inner}<span className="nj-sr">(opens in a new tab)</span></a>
+            : <span key={i}>{it.label}</span>;
         }
-        return <button key={it.label} type="button" onClick={it.onClick}>{inner}</button>;
+        return <button key={i} type="button" onClick={it.onClick}>{inner}</button>;
       })}
     </div>
   );

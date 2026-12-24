@@ -1,0 +1,54 @@
+import type { components } from "../../api/schema";
+import { describeFix } from "../../lib/titles";
+import { Section } from "../../ui/page";
+import { Kv } from "../../ui/rows";
+import { At } from "../../ui/time";
+import { Who } from "../../ui/who";
+import { Linkified } from "../../text/mrkdwn";
+import { Params } from "./params";
+import { checkView, fixView } from "./way";
+
+type D = components["schemas"]["IncidentDetail"];
+type R = D["remediations"][number];
+
+function verdict(r: R, now: Date): string | null {
+  const v = checkView(r, now);
+  switch (v.kind) {
+    case "verdict": return [v.verdict, v.detail].filter(Boolean).join(": ");
+    case "awaiting": return "Waiting for the pull request to be merged and applied";
+    case "expired": return ["The change was never applied", v.detail].filter(Boolean).join(": ");
+    case "noverdict": return ["No verdict", v.detail].filter(Boolean).join(": ");
+    case "checking": return v.overdue ? "The check is overdue" : "Being checked";
+    default: return null;
+  }
+}
+
+function Fix({ d, r, now, one, n }: { d: D; r: R; now: Date; one: boolean; n: number }) {
+  const fix = describeFix(r);
+  const view = fixView(d, r, now, one, n);
+  const said = verdict(r, now);
+  const rows: [string, React.ReactNode][] = [["State", view.title + (view.note ? `, ${view.note}` : "")]];
+  if (r.approved_by) rows.push(["Decided by", <Who key="who" p={r.approved_by} />]);
+  if (r.executed_at) rows.push(["Ran", <At key="at" at={r.executed_at} now={now} />]);
+  if (said) rows.push(["Check", said]);
+  if (r.result) rows.push(["Result", <Linkified key="res" text={r.result} />]);
+  return (
+    <div className="nj-panel">
+      <p><b>{one ? "" : `Fix ${n}: `}{fix.what}</b>{fix.target && <> <span className="nj-muted" translate="no">{fix.target}</span></>}</p>
+      <Kv rows={rows} />
+      {r.has_backup && <p className="nj-muted">The deleted object&rsquo;s manifest is kept in the Slack thread and the database.</p>}
+      {Object.keys(r.params ?? {}).length > 0 && <details><summary>What was sent</summary><Params params={r.params} /></details>}
+    </div>
+  );
+}
+
+/** Every fix in full, oldest first. */
+export function Fixes({ d, now }: { d: D; now: Date }) {
+  if (d.remediations.length === 0) return null;
+  const rs = [...d.remediations].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+  return (
+    <Section title="Fixes" id="remediation">
+      {rs.map((r, i) => <Fix key={r.id} d={d} r={r} now={now} one={rs.length === 1} n={i + 1} />)}
+    </Section>
+  );
+}

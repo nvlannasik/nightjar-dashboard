@@ -102,7 +102,7 @@ describe("eventsOf", () => {
     expect(e.map((x) => x.day)).toEqual(["Dec 21", "Dec 22", null, "Dec 23"]);
   });
   it("an entry whose time cannot be read stays where the data's order puts it", () => {
-    const e = eventsOf({ ...bare, changes: { changes: [], commits: [{ sha: "abcdef0123", at: "not a date", author: "alice", message: "a commit", url: null }], unread: [] } }, now);
+    const e = eventsOf({ ...bare, changes: { changes: [], commits: [{ sha: "abcdef0123", at: "not a date", author: "alice", message: "a commit", url: "https://git.example/c" }], unread: [] } }, now);
     expect(e.map((x) => `${x.time}|${x.title}`)).toEqual(["|a commit", "07:55|The alert fired", "08:20|The agent posted the cause"]);
     expect(e[0]!.at).toBeNull();
   });

@@ -309,3 +309,6 @@
 .nj-suggest { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; max-height: 360px; overflow-y: auto; padding: 8px; border-radius: var(--radius-block); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-menu); }
 .nj-finder { grid-template-columns: minmax(0, 1fr); }
 .nj-finder__note { padding: 10px 12px; color: var(--ink-2); font-size: 15px; }
+/* a first line of a tool's answer is one long token: it may break anywhere. A run's name ("sub-1") never breaks. */
+.nj-first-line { overflow-wrap: anywhere; }
+.nj-run { white-space: nowrap; }

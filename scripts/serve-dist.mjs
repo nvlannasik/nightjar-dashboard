@@ -7,6 +7,9 @@
 // OVERVIEW=drawn|real|empty (default drawn) picks what the Overview shows; the variants one (1 open, 0 waiting),
 // twelve (12 open, 3 waiting), spike (a day of 60 incidents), openfail and ovfail (that read answers 503) are
 // for looking at the page's other nights.
+// The incident page's variants, by number: 112 the drawn one (five fixes), 301 a real analysis, 302 a fix waiting (approve it: it
+// goes on to applying), 303 a 63-character namespace and an 80-character alert, 304 no analysis, 305 applying, 306 checking,
+// 307 waiting for a pull request, 308 did not hold, 309 held, 106 a merged alert.
 // Fixture mode: ROLE=admin|developer|read_only (default admin) is what /auth/me says, and every
 // write answers 501. PORT defaults to 4173. Node 26 strips the types of the .ts import itself.
 import { createServer, request as httpRequest } from "node:http";
@@ -16,6 +19,7 @@ import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as fx from "../src/test/fixtures.ts";
 import * as ov from "../src/test/overviews.ts";
+import * as ic from "../src/test/incidents.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -94,8 +98,28 @@ const UNAVAILABLE = { error: { code: "unavailable", message: "store down" } };
 const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
 // [status, body]
+const MIN = 60_000;
+const iso = (ms) => new Date(Date.parse(fx.NOW) + ms).toISOString().replace(".000Z", "Z");
+const fix = (o) => ({ ...ic.waiting.remediations[0], status: "succeeded", approved_by: { id: "dashboard:alice", name: null }, executed_at: iso(-9 * 60_000), created_at: iso(-10 * 60_000), ...o });
+const chk = (o) => ({ status: "pending", verdict: null, detail: null, checked_at: null, due_at: iso(3 * 60_000), ...o });
+const at = (stage, until, r, o = {}) => ({ ...ic.waiting, progress: { stage, until }, remediations: [r], ...o });
+let decided = null;
+const variants = {
+  301: ic.real,
+  302: () => (decided === "approve" ? at("applying", null, fix({ status: "executing", executed_at: null })) : decided === "reject" ? at("no_fix", null, fix({ status: "rejected", executed_at: null })) : ic.waiting),
+  303: { ...ic.real, id: 303, alertname: "KubernetesPersistentvolumeclaimPendingWithAnExtremelyLongAlertNameForTheNightWatch1234", namespace: "a-namespace-of-exactly-sixty-three-characters-0123456789-abcdefghij" },
+  304: { ...ic.real, id: 304, rca: "", confidence: null },
+  305: at("applying", null, fix({ status: "executing", executed_at: null }), { id: 305 }),
+  306: at("checking", iso(3 * 60_000), fix({ check: chk({}) }), { id: 306 }),
+  307: at("checking", null, fix({ result: "PR opened: https://git.example/shop/deploy/pull/18", check: chk({ status: "awaiting", due_at: null }) }), { id: 307 }),
+  308: at("not_held", null, fix({ check: chk({ status: "done", verdict: "unchanged", detail: "1 of 2 pods ready ten minutes later", checked_at: iso(-MIN) }) }), { id: 308 }),
+  309: at("held", null, fix({ check: chk({ status: "done", verdict: "recovered", detail: "2 of 2 pods ready, no restart", checked_at: iso(-MIN) }) }), { id: 309 }),
+};
+const variant = (id) => (typeof variants[id] === "function" ? variants[id]() : variants[id]);
+
 function fixtureApi(method, url) {
   const path = url.pathname.replace(/^\/api\/v1/, "");
+  if (method === "POST" && path === "/remediations/501/decision") return [202, { status: "executing" }];
   if (method !== "GET") return [501, { error: { code: "not_implemented", message: "fixture mode answers no writes" } }];
   const id = Number(path.match(/^\/incidents\/(\d+)/)?.[1]);
   switch (true) {
@@ -104,6 +128,7 @@ function fixtureApi(method, url) {
     case path === "/overview": return night === "ovfail" ? [503, UNAVAILABLE] : [200, overviewFor(url.searchParams.get("range") || "30d")];
     case path === "/incidents": return night === "openfail" && url.searchParams.get("state") === "open" ? [503, UNAVAILABLE] : [200, incidents(url.searchParams)];
     case path === "/incidents/open-count": return [200, { count: { real: 0, empty: 0, one: 1, twelve: 12 }[night] ?? 3, capped: false }];
+    case /^\/incidents\/\d+$/.test(path) && variant(id) !== undefined: return [200, variant(id)];
     case /^\/incidents\/\d+$/.test(path): return id === ov.proposed.id || id === 211 || id === 212 ? [200, { ...ov.proposed, id, progress: needsMany.find((r) => r.id === id)?.progress ?? ov.proposed.progress }] : id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : fx.incidents.items.some((r) => r.id === id) ? [200, { ...fx.incident, ...fx.incidents.items.find((r) => r.id === id), remediations: [], slack: null }] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/harness$/.test(path): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : id === fx.incident.id ? [200, fx.harness] : id === fx.incidentEmpty.id ? [200, { items: [] }] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/postmortem$/.test(path): return id === fx.postmortem.incident_id ? [200, fx.postmortem] : [404, NOT_FOUND];
@@ -112,6 +137,9 @@ function fixtureApi(method, url) {
     default: return [404, NOT_FOUND];
   }
 }
+
+// The decision of the fixture incident 302 is remembered, so that the page can be looked at going on from asking to under way.
+function readBody(req, done) { let b = ""; req.on("data", (c) => { b += c; }); req.on("end", () => done(b)); }
 
 function proxy(req, res) {
   const up = httpsOrHttp(upstream)({
@@ -136,9 +164,13 @@ createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname.startsWith("/api/v1/")) {
     if (upstream) return proxy(req, res);
-    const [status, body] = fixtureApi(req.method, url);
-    res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-    return res.end(JSON.stringify(body));
+    const answer = () => {
+      const [status, body] = fixtureApi(req.method, url);
+      res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+      res.end(JSON.stringify(body));
+    };
+    if (req.method !== "POST") return answer();
+    return readBody(req, (b) => { try { decided = JSON.parse(b).decision; } catch { /* not JSON */ } answer(); });
   }
   file(req, res);
 }).listen(port, () => console.log(`dist on http://localhost:${port}  ${upstream ? `api -> ${upstream.origin}` : `fixtures as ${role}`}`));

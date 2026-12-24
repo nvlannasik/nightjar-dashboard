@@ -15,9 +15,9 @@ function Mark({ kind }: { kind: Kind }) {
  * opens it and says the state ("Needs your approval"), so the colour is never the only sign. A small block
  * has no mark and, unless `titled`, says its state to a screen reader only; in a pane beside a list `titled` keeps the words.
  */
-export function Block({ kind, title, meta, what, why, actions, small = false, titled = false }: {
-  kind: Kind; title: string; meta?: ReactNode; what?: ReactNode; why?: ReactNode; actions?: ReactNode; small?: boolean; titled?: boolean;
-}) {
+export type BlockProps = { kind: Kind; title: string; meta?: ReactNode; what?: ReactNode; why?: ReactNode; actions?: ReactNode; small?: boolean; titled?: boolean };
+
+export function Block({ kind, title, meta, what, why, actions, small = false, titled = false }: BlockProps) {
   return (
     <section className={cx("nj-block", `nj-block--${kind}`, small && "nj-block--small")}>
       {!small && <Mark kind={kind} />}

@@ -1,7 +1,6 @@
 import type { components } from "../../api/schema";
 import { fmtDuration } from "../../lib/format";
 import type { Step } from "../../lib/progress";
-import { describeFix } from "../../lib/titles";
 import { whoText } from "../../ui/who";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -72,7 +71,7 @@ export function waitsFor(d: D, r: R, now: Date): boolean {
   return r.status === "proposed" && d.remediations.at(-1)?.id === r.id && d.progress.stage === "needs_you" && until > now.getTime();
 }
 
-const left = (ms: number | null, overdue: boolean) =>
+export const timeLeft = (ms: number | null, overdue: boolean) =>
   overdue ? "overdue" : ms === null ? "" : ms < 60_000 ? "under a minute left" : `${Math.ceil(ms / 60_000)} min left`;
 
 /**
@@ -98,7 +97,7 @@ export function fixView(d: D, r: R, now: Date, one: boolean, n: number): WayStep
     if (v.verdict === "unchanged") return out("unchanged", "failed", `${S} did not hold`, when);
     if (v.verdict === "worse") return out("worse", "failed", `${S} made it worse`, when);
   }
-  if (v.kind === "checking") return out("checking", "working", one ? "Checking the fix" : `Checking fix ${n}`, left(v.waitMs, v.overdue));
+  if (v.kind === "checking") return out("checking", "working", one ? "Checking the fix" : `Checking fix ${n}`, timeLeft(v.waitMs, v.overdue));
   if (v.kind === "awaiting") return out("pr", "working", "Pull request to merge");
   return out("applied", "done", `${S} was applied`, "no verdict");
 }
