@@ -245,7 +245,7 @@ describe("<Rca> on a template RCA", () => {
     expect(li[1]).toHaveAttribute("data-long");
     expect(li[0]).not.toHaveAttribute("data-long");
     expect(li[2]!.querySelector("small")).toBeNull();
-    expect(li[2]).toHaveTextContent("nothing evicts");
+    expect(li[2]).toHaveTextContent("Nothing evicts");
   });
   it("a step with no label keeps its claim and its source", () => {
     const c = dom(["*TL;DR*", "x", "", "*Root Cause*", "1. The pod is killed — _k8s_describe_pod_ `shop/a`", "2. It restarts — _k8s_list_pods_ `shop`"].join("\n"));
