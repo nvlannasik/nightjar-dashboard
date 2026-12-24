@@ -112,3 +112,55 @@ it("anything else is its summary without backticks, or its action in words, and 
   }
   expect(describeFix({ action: "k8s_scale", params: null as unknown as Record<string, unknown> }).what).toBeTruthy();
 });
+
+it("digits belong to the word they lead, and a letter outside ASCII is a letter", () => {
+  expect(t("HighErrorRate5xx")).toBe("High error rate 5xx");
+  expect(t("Http5xxErrors")).toBe("Http 5xx errors");
+  expect(t("k8sPodDown")).toBe("K8s pod down");
+  expect(t("IPv4Conflict")).toBe("IPv4 conflict");
+  expect(t("ÉchecDeSauvegarde")).toBe("Échec de sauvegarde");
+  expect(t("étatCritique")).toBe("État critique");
+});
+
+it("never prints JS internals for a field named like a property of Object", () => {
+  const git = { gitops: true, helmRelease: { name: "h" } };
+  for (const field of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"]) {
+    const what = fix("k8s_set_image", { ...git, changes: [{ field, from: "a", to: "b" }] }).what;
+    expect(what).toBe(`Change ${field} of h from a to b`);
+  }
+});
+
+it("a workload that ends in a slash is named by its last part that is not empty", () => {
+  const git = { gitops: true, helmRelease: { name: "rel" }, changes: [{ field: "image", from: "a", to: "b" }] };
+  expect(fix("k8s_set_image", { ...git, workload: "deployment/shop/" }).what).toBe("Change the image of shop from a to b");
+  expect(fix("k8s_set_image", { ...git, workload: "///" }).what).toBe("Change the image of rel from a to b");
+  expect(fix("k8s_set_image", { ...git, workload: "deployment/shop/" }).target).toBe("HelmRelease rel");
+});
+
+it("no path returns an empty what, whatever the params", () => {
+  const actions = ["k8s_rollout_restart", "k8s_scale", "k8s_set_image", "k8s_set_resources", "k8s_delete_pod", "k8s_delete_orphan", "k8s_cordon",
+    "k8s_uncordon", "k8s_drain", "vm_restart_service", "k8s_rollout_undo", "flux_reconcile", "foo_bar", "", "___", "`"];
+  const odd: Record<string, unknown>[] = [{}, { summary: "``" }, { summary: "`" }, { summary: "   " }, { summary: 5 }, { gitops: true, changes: [{}] },
+    { gitops: true, changes: [null, 5, "x"], workload: "/" }, { gitops: true, revert: true }, { gitops: true, revert: true, sha: "" },
+    { name: "", node: "", pod: "", unit: "", host: "", image: "", replicas: NaN, to_revision: Infinity, memory_limit: {} },
+    { changes: [{ field: "", from: {}, to: [] }], gitops: true, helmRelease: "x", workload: 4 }];
+  for (const action of actions) for (const params of odd) {
+    const d = fix(action, params);
+    expect(d.what.trim(), `${action} ${JSON.stringify(params)}`).not.toBe("");
+    expect(`${d.what} ${d.target} ${d.why}`).not.toMatch(/undefined|NaN|\[object|native code/);
+  }
+});
+
+it("a summary of only backticks falls back to the action in words", () => {
+  expect(fix("foo_bar", { summary: "```" }).what).toBe("Foo bar");
+});
+
+it("a sentence ends after a closing quote or bracket, and a cut never splits a pair of surrogates", () => {
+  expect(fs("It stopped (see below.) Next one.")).toBe("It stopped (see below.)");
+  expect(fs('He said "stop." Then left.')).toBe('He said "stop."');
+  expect(fs("Dr. Smith came. Next.")).toBe("Dr.");
+  const emoji = "\u{1F600}".repeat(40);
+  const out = fs(emoji, 11);
+  expect(out.endsWith("…")).toBe(true);
+  expect([...out].every((c) => c === "…" || c === "\u{1F600}")).toBe(true);
+});

@@ -29,6 +29,7 @@
 .nj-units > * { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column-reverse; gap: 3px; border: 0; padding: 0; border-radius: 4px; background: transparent; cursor: pointer; }
 .nj-units > :hover { background: color-mix(in srgb, var(--twilight) 14%, transparent); }
 .nj-units > * { overflow: clip; }
+.nj-units > [data-dense] { gap: 1px; }
 .nj-units > :focus-visible { outline-offset: -2px; }
 .nj-units i { flex: 0 1 8px; min-height: 2px; border-radius: var(--radius-mark); background: var(--twilight); }
 .nj-units i[data-sev=critical] { background: var(--ember); }

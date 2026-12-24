@@ -73,6 +73,13 @@ describe("Bar", () => {
     expect(c.querySelector(".nj-bar-mark")).toHaveStyle({ width: "25%" });
     expect(c).toHaveTextContent("10");
   });
+  it("draws no bar and a dash for a value that is not a number", () => {
+    for (const v of [NaN, Infinity, -Infinity]) {
+      const c = bar(10, v);
+      expect(c.querySelector(".nj-bar-mark")).toBeNull();
+      expect(c).toHaveTextContent("—");
+    }
+  });
   it("is never under 2%, nor over the whole", () => {
     expect(bar(100, 0).querySelector<HTMLElement>(".nj-bar-mark")!.style.width).toBe("2%");
     expect(bar(0, 5).querySelector<HTMLElement>(".nj-bar-mark")!.style.width).toBe("2%");

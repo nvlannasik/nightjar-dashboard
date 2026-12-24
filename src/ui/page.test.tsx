@@ -1,4 +1,5 @@
 import { act, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -67,10 +68,19 @@ describe("Live", () => {
     act(() => { vi.advanceTimersByTime(3 * 3_600_000); });
     expect(l).toHaveTextContent("Updated 3 hours ago");
   });
+  it("announces a failure that is there from the first render: the status element comes first, its text after", () => {
+    // on the server nothing runs after the first render: the element must already be there, empty
+    expect(renderToString(<Live at={at(60_000)} failed />)).toMatch(/role="status"[^>]*><\/span>/);
+    render(<Live at={at(60_000)} failed />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.getByRole("status")).toHaveTextContent(/^Could not refresh$/);
+  });
   it("says it could not refresh, with how old this is, and announces that once", () => {
     const { rerender } = render(<Live at={at(6 * 60_000)} failed={false} />);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     rerender(<Live at={at(6 * 60_000)} failed />);
+    act(() => { vi.advanceTimersByTime(1); });
     const l = screen.getByText(/^Could not refresh, this is from/);
     expect(l).toHaveAttribute("data-state", "old");
     expect(l).toHaveTextContent("Could not refresh, this is from 6 minutes ago");

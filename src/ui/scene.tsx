@@ -32,9 +32,11 @@ export function Scene({ title, above, lede, actions, foot, children, className, 
 
 export type Unit = { key: string; blocks: ("critical" | "warning" | "lower" | "plain")[]; tip: ReactNode; label: string; to?: string };
 
-// The stylesheet shrinks the blocks to fit forty; more would not be seen, and the tip says the number.
-const MAX_BLOCKS = 40;
-const KEY_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+// The stylesheet shrinks the blocks to fit 32; more would not be seen, and the tip says the number.
+const MAX_BLOCKS = 32;
+// From here the gap between blocks is 1px, so that 32 fit the column on the desktop and on the phone.
+const DENSE_FROM = 21;
+const KEY_STEP = new Map([["ArrowRight", 1], ["ArrowDown", 1], ["ArrowLeft", -1], ["ArrowUp", -1]]);
 
 /**
  * One block is one incident, a column of them one unit (a day), and the bird sits at the newest end. The
@@ -47,10 +49,11 @@ export function Perch({ units, label, bird = "awake", low = false }: { units: Un
   const tabStop = open.some((u) => u.key === stop) ? stop : open.at(-1)?.key;
 
   function move(e: KeyboardEvent<HTMLElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // the browser's own (history, tabs)
     const links = [...e.currentTarget.querySelectorAll("a")];
     const at = links.indexOf(document.activeElement as HTMLAnchorElement);
     if (at < 0) return;
-    const to = e.key === "Home" ? 0 : e.key === "End" ? links.length - 1 : KEY_STEP[e.key] === undefined ? null : Math.min(links.length - 1, Math.max(0, at + KEY_STEP[e.key]!));
+    const to = e.key === "Home" ? 0 : e.key === "End" ? links.length - 1 : (KEY_STEP.has(e.key) ? Math.min(links.length - 1, Math.max(0, at + KEY_STEP.get(e.key)!)) : null);
     if (to === null) return;
     e.preventDefault();
     links[to]!.focus();
@@ -60,8 +63,8 @@ export function Perch({ units, label, bird = "awake", low = false }: { units: Un
     const marks = u.blocks.slice(0, MAX_BLOCKS).map((b, i) => <i key={i} data-sev={b === "plain" ? undefined : b} />);
     return (
       <Tip key={u.key} content={u.tip}>
-        {u.to === undefined ? <span>{marks}</span> : (
-          <Link to={u.to} aria-label={u.label} tabIndex={u.key === tabStop ? 0 : -1} onFocus={() => setStop(u.key)}>{marks}</Link>
+        {u.to === undefined ? <span data-dense={u.blocks.length >= DENSE_FROM ? "" : undefined}>{marks}</span> : (
+          <Link to={u.to} aria-label={u.label} data-dense={u.blocks.length >= DENSE_FROM ? "" : undefined} tabIndex={u.key === tabStop ? 0 : -1} onFocus={() => setStop(u.key)}>{marks}</Link>
         )}
       </Tip>
     );

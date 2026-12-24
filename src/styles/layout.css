@@ -39,9 +39,9 @@
 /* ---- the page: sections one under the other, a line from edge to edge between two ---- */
 .nj-page { --gap: var(--space-8); container: page / inline-size; padding: 32px var(--edge) 44px; display: grid; gap: var(--gap); align-content: start; width: 100%; overflow-x: clip; }
 .nj-page > * { max-width: var(--size-page); }
-.nj-page > :is(.nj-sec, .nj-cols, .nj-rows, .nj-strip, .nj-ruled), .nj-aside > * + *:not(.nj-block, .nj-actions) { position: relative; padding-top: var(--gap); }
-.nj-page > :is(.nj-sec, .nj-cols, .nj-rows, .nj-strip, .nj-ruled)::before, .nj-aside > * + *:not(.nj-block, .nj-actions)::before { content: ""; position: absolute; top: 0; left: -100vw; right: -100vw; height: 1px; background: var(--line); }
-.nj-page > :first-child:not(.nj-block) { padding-top: 0; }
+.nj-page > :is(.nj-sec, .nj-cols, .nj-rows, .nj-strip, .nj-ruled), .nj-aside > * + *:not(.nj-block, .nj-stale, .nj-panel, .nj-actions) { position: relative; padding-top: var(--gap); }
+.nj-page > :is(.nj-sec, .nj-cols, .nj-rows, .nj-strip, .nj-ruled)::before, .nj-aside > * + *:not(.nj-block, .nj-stale, .nj-panel, .nj-actions)::before { content: ""; position: absolute; top: 0; left: -100vw; right: -100vw; height: 1px; background: var(--line); }
+.nj-page > :first-child:not(.nj-block, .nj-stale, .nj-panel) { padding-top: 0; }
 .nj-page > :first-child::before { content: none; }
 .nj-top { display: grid; gap: 14px; }
 .nj-sec { display: grid; gap: 8px; min-width: 0; align-content: start; }

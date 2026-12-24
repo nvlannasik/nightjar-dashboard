@@ -90,10 +90,22 @@ describe("Perch", () => {
     expect(container.querySelector("[tabindex]")).toBeNull();
     expect(screen.getByRole("img", { name: "Incidents per day" })).toHaveClass("nj-units");
   });
-  it("prints at most forty blocks of a unit", () => {
-    const many = unit("Dec 9", "/x", Array.from({ length: 70 }, () => "critical" as const));
-    const { container } = wrap(<Perch units={[many]} label="x" />);
-    expect(container.querySelectorAll(".nj-units i")).toHaveLength(40);
+  it("prints at most 32 blocks of a unit, and from 21 on marks the column dense", () => {
+    const col = (n: number) => wrap(<Perch units={[unit("Dec 9", "/x", Array.from({ length: n }, () => "critical" as const))]} label="x" />).container;
+    expect(col(70).querySelectorAll(".nj-units i")).toHaveLength(32);
+    expect(col(20).querySelector(".nj-units > a")).not.toHaveAttribute("data-dense");
+    expect(col(21).querySelector(".nj-units > a")).toHaveAttribute("data-dense");
+    expect(col(21).querySelectorAll(".nj-units i")).toHaveLength(21);
+  });
+  it("leaves the arrow keys to the browser when Alt, Ctrl or Meta is held", async () => {
+    const user = userEvent.setup();
+    perch();
+    const links = screen.getAllByRole("link");
+    links[2]!.focus();
+    for (const k of ["Alt", "Control", "Meta"]) {
+      await user.keyboard(`{${k}>}{ArrowLeft}{/${k}}`);
+      expect(links[2]).toHaveFocus();
+    }
   });
   it("sleeps alone when there is nothing, and a low one has no bird", () => {
     const { container } = wrap(<Perch units={[]} label="x" bird="asleep" />);

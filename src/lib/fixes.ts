@@ -9,10 +9,11 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 // A value that is shown: a string or a number, never an object.
 const shown = (v: unknown): string | null => str(v) ?? (num(v) === null ? null : String(num(v)));
 
-const FIELDS: Record<string, string> = {
-  image: "image", replicas: "replicas", "limits.memory": "memory limit", "limits.cpu": "CPU limit",
-  "requests.memory": "memory request", "requests.cpu": "CPU request",
-};
+// A Map, not an object: the field comes from outside, and "constructor" must not find a function.
+const FIELDS = new Map([
+  ["image", "image"], ["replicas", "replicas"], ["limits.memory", "memory limit"], ["limits.cpu", "CPU limit"],
+  ["requests.memory", "memory request"], ["requests.cpu", "CPU request"],
+]);
 const RESOURCES: [string, string][] = [["memory_limit", "memory limit"], ["memory_request", "memory request"], ["cpu_limit", "CPU limit"], ["cpu_request", "CPU request"]];
 
 export function describeFix(r: { action: string; params: Record<string, unknown> }): FixText {
@@ -26,7 +27,8 @@ export function describeFix(r: { action: string; params: Record<string, unknown>
 
 const helm = (p: Json) => str(obj(p.helmRelease).name);
 // "deployment/shop/orders-api" names the workload by its last part; without it the release's name stands in.
-const workload = (p: Json) => str(p.workload)?.split("/").pop() ?? helm(p);
+const parts = (w: unknown) => (str(w) ?? "").split("/").filter(Boolean);
+const workload = (p: Json) => parts(p.workload).pop() ?? helm(p);
 
 function revert(p: Json): string {
   const sha = str(p.sha);
@@ -38,15 +40,15 @@ function changed(p: Json): string {
   const parts = (p.changes as unknown[]).map((c) => {
     const { field, from, to } = obj(c);
     const f = str(field);
-    const noun = f ? (FIELDS[f] ? `the ${FIELDS[f]}` : f) : "a value";
+    const noun = f ? (FIELDS.has(f) ? `the ${FIELDS.get(f)}` : f) : "a value";
     return `${noun} of ${name} from ${shown(from) ?? "nothing"} to ${shown(to) ?? "nothing"}`;
   });
   return `Change ${parts.join(" and ")}`;
 }
 
 function gitTarget(p: Json): string | null {
-  const w = str(p.workload)?.split("/");
-  if (w && w.length >= 3) return `${w[0]} ${w.slice(1).join("/")}`;
+  const w = parts(p.workload);
+  if (w.length >= 3) return `${w[0]} ${w.slice(1).join("/")}`;
   const h = obj(p.helmRelease);
   const name = str(h.name);
   return name ? `HelmRelease ${str(h.namespace) ? `${str(h.namespace)}/` : ""}${name}` : null;
@@ -69,7 +71,7 @@ function direct(action: string, p: Json): { what: string; target: string | null 
     case "vm_restart_service": return vm(str(p.unit), str(p.host));
     case "k8s_rollout_undo": { const rev = num(p.to_revision); return { what: `Roll ${w} back to ${rev === null ? "its previous revision" : `revision ${rev}`}`, target }; }
     case "flux_reconcile": return { what: `Restore what Git declares for ${w}`, target };
-    default: return { what: str(p.summary)?.replace(/`/g, "") ?? inWords(action), target: null };
+    default: return { what: str(p.summary)?.replace(/`/g, "").trim() || inWords(action), target: null };
   }
 }
 
@@ -95,6 +97,6 @@ function vm(unit: string | null, host: string | null) {
 }
 
 const inWords = (action: string): string => {
-  const s = action.replace(/[_-]+/g, " ").trim();
+  const s = String(action).replace(/[_-]+/g, " ").trim();
   return s ? s[0]!.toUpperCase() + s.slice(1) : "A change";
 };

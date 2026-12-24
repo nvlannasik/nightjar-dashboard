@@ -136,6 +136,7 @@
 :is(.nj-row, li:has(> .nj-row)) + li > .nj-row::before, .nj-row + .nj-row::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--line); }
 .nj-row:is(:hover, [aria-current=true])::before, .nj-row:is(:hover, [aria-current=true]) + .nj-row::before, li:has(> .nj-row:is(:hover, [aria-current=true])) + li > .nj-row::before { background: transparent; }
 .nj-row__text { flex: 999 1 220px; min-width: 0; }
+.nj-row__text:has(> .nj-bone) { display: grid; gap: 8px; }
 .nj-row__title { display: block; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
 .nj-row__sub { display: block; color: var(--ink-3); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .nj-row > .nj-state { flex: 0 0 190px; }

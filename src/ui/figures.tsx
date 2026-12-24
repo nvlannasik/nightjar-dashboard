@@ -69,6 +69,7 @@ export const Facts = ({ facts }: { facts: { name: string; value: ReactNode; note
 
 /** A mark as wide as `value` is of `of` (never under 2%), with the number behind it. The caller leaves room for the number in `of`. */
 export function Bar({ of, value }: { of: number; value: number }) {
+  if (!Number.isFinite(value)) return <span className="nj-num nj-medium">—</span>;
   const pct = of > 0 ? Math.min(100, Math.max(2, (value / of) * 100)) : 2;
   return (
     <>

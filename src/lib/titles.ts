@@ -13,11 +13,12 @@ export function titleOf(i: { alertname: string; namespace: string | null }): str
 const raise = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 // A run of capitals is one word unless the last of them starts the next word ("APIServer" is API, Server).
-const TOKEN = /[A-Z]+(?![a-z])\d*|[A-Z]?[a-z]+\d*|\d+/g;
+// Digits belong to the word they lead ("5xx"), or sit inside a lowercase one ("k8s") or after a mixed acronym ("IPv4").
+const TOKEN = /\p{Lu}{2,}\p{Ll}\d+|\p{Ll}+\d+\p{Ll}*|\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\d+\p{Ll}*/gu;
 function words(name: string): string {
   const tokens = name.match(TOKEN);
   if (!tokens) return raise(name);
-  const acronym = (t: string) => t.length > 1 && t === t.toUpperCase() && /[A-Z]/.test(t);
+  const acronym = (t: string) => /^\p{Lu}{2,}$/u.test(t) || /^\p{Lu}{2,}\p{Ll}\d+$/u.test(t);
   return raise(tokens.map((t) => (acronym(t) ? t : t.toLowerCase())).join(" "));
 }
 
@@ -25,6 +26,7 @@ const HEADING = /^\s*#+\s/;
 const BOLD_LINE = /^\s*\*[^*]+\*\s*$/;
 const LIST_MARK = /^\s*(?:[-*•]|\d+[.)])\s+/;
 const SHORTCODE = /(^|\s):[a-z][a-z0-9_+-]*:(?=\s|$)/gi;
+const CLOSERS = "[\"')\\]\u201d\u2019\u00bb]*";
 const NOT_AN_END = /\b(?:e\.g|i\.e)$/i;
 
 function plain(line: string): string {
@@ -44,7 +46,7 @@ export function firstSentence(text: string, max = 160): string {
 }
 
 function end(s: string): number {
-  for (const m of s.matchAll(/[.!?]+(?=\s|$)/g)) {
+  for (const m of s.matchAll(new RegExp(`[.!?]+${CLOSERS}(?=\\s|$)`, "g"))) {
     if (!NOT_AN_END.test(s.slice(0, m.index))) return m.index + m[0].length;
   }
   return s.length;
@@ -52,7 +54,9 @@ function end(s: string): number {
 
 function cut(s: string, max: number): string {
   if (s.length <= max) return s;
-  const head = s.slice(0, max - 1);
+  let head = s.slice(0, max - 1);
+  // never half of a surrogate pair
+  if (/[\ud800-\udbff]$/.test(head)) head = head.slice(0, -1);
   const at = s[max - 1] === " " ? head.length : head.lastIndexOf(" ");
   return `${(at > 0 ? head.slice(0, at) : head).trimEnd()}…`;
 }

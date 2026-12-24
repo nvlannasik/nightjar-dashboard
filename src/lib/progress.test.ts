@@ -42,3 +42,16 @@ it("a stage the page does not know reads its own text and has no colour", () => 
   expect(v.words).toBe("Rolled sideways");
   expect(v.kind).toBe("none");
 });
+
+it("a time that cannot be read is like none", () => {
+  expect(view("checking", "not a date").words).toBe("Pull request to merge");
+  expect(view("needs_you", "garbage").kind).toBe("needs");
+});
+
+it("a missing or empty stage reads Unknown", () => {
+  for (const stage of [null, undefined, "", "  ", 5]) {
+    const v = progressView({ stage: stage as never, until: null }, NOW);
+    expect(v.words).toBe("Unknown");
+    expect(v.kind).toBe("none");
+  }
+});

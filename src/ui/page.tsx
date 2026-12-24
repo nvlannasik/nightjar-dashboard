@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { openFinder } from "../app/finder";
 import { fmtElapsed } from "../lib/format";
@@ -44,6 +44,13 @@ export function PageHead({ crumbs, live, title, children }: { crumbs: Crumbs; li
 /** How old what is on the page is. It ages by itself; only the change to "Could not refresh" is announced, once. */
 export function Live({ at, failed }: { at: number; failed: boolean }) {
   const now = useNow(1000);
+  // The status element is there from the first render and gets its words after it: text that is present when
+  // an element appears is not announced, text that arrives in it is.
+  const [said, setSaid] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSaid(failed), 0);
+    return () => clearTimeout(id);
+  }, [failed]);
   // Nothing was ever read (TanStack's dataUpdatedAt is 0): there is no age to tell.
   if (!at) return null;
   const ms = now.getTime() - at;
@@ -53,7 +60,7 @@ export function Live({ at, failed }: { at: number; failed: boolean }) {
       <span className="nj-live" data-state={failed ? "old" : undefined}>
         {failed ? `Could not refresh, this is from ${age} ago` : ms < 5000 ? "Updated just now" : `Updated ${age} ago`}
       </span>
-      <span className="nj-sr" role="status">{failed ? "Could not refresh" : ""}</span>
+      <span className="nj-sr" role="status">{said ? "Could not refresh" : ""}</span>
     </>
   );
 }
