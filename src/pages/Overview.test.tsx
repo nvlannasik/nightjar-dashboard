@@ -187,8 +187,8 @@ describe("the chart", () => {
   it("day labels are UTC dates, whatever the reader's zone", async () => {
     await page();
     const name = screen.getByRole("img", { name: /^incidents per day:/ }).getAttribute("aria-label")!;
-    expect(name).toContain("11-22 2, 11-23 0");
-    expect(name).toMatch(/12-22 1$/);
+    expect(name).toContain("Nov 22 2, Nov 23 0");
+    expect(name).toMatch(/Dec 22 1$/);
   });
   it("hour labels are the reader's own hours", async () => {
     const hours = Array.from({ length: 24 }, (_, i) => bucket(new Date(Date.UTC(2026, 11, 21, 10 + i)).toISOString(), i === 3 ? 4 : 0));

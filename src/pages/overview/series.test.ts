@@ -5,11 +5,15 @@ const TZ = process.env.TZ;
 afterEach(() => { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; });
 
 describe("bucketLabel", () => {
-  it("a day is its UTC date in any zone", () => {
-    for (const tz of ["Asia/Jakarta", "America/Los_Angeles", "UTC"]) {
-      process.env.TZ = tz;
-      expect(bucketLabel("2026-12-22T00:00:00Z", "day")).toBe("12-22");
-    }
+  // Since the API takes the reader's zone (tz), a day's `at` is the instant the reader's day begins: it is read in
+  // that zone. The old test pinned the UTC date because every reader then shared one series of UTC days.
+  it("a day is the reader's own: the instant their day begins reads as that day in their zone", () => {
+    process.env.TZ = "Asia/Jakarta";
+    expect(bucketLabel("2026-12-08T17:00:00Z", "day")).toBe("Dec 9");
+    process.env.TZ = "America/Los_Angeles";
+    expect(bucketLabel("2026-12-09T08:00:00Z", "day")).toBe("Dec 9");
+    process.env.TZ = "UTC";
+    expect(bucketLabel("2026-12-09T00:00:00Z", "day")).toBe("Dec 9");
   });
   it("an hour is the reader's own", () => {
     process.env.TZ = "Asia/Jakarta";

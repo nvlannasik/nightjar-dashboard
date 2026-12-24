@@ -10,8 +10,13 @@ export type Range = NonNullable<operations["getOverview"]["parameters"]["query"]
 
 const live = { refetchInterval: REFRESH_MS };
 
-export const useOverview = (range: NonNullable<Range>) =>
-  useQuery({ queryKey: ["overview", range], queryFn: () => call(api.GET("/overview", { params: { query: { range } } })), ...live });
+// The reader's own zone: the days of the series are the reader's days. Left out when the browser names none (the API says UTC then).
+const zone = (): string | undefined => Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+
+export const useOverview = (range: NonNullable<Range>) => {
+  const tz = zone();
+  return useQuery({ queryKey: ["overview", range, tz], queryFn: () => call(api.GET("/overview", { params: { query: { range, tz } } })), ...live });
+};
 
 /** Unresolved incidents of any age: the rail's count. */
 export const useOpenCount = () =>

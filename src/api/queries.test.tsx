@@ -120,6 +120,23 @@ describe("the other reads", () => {
     await until(() => q(seen, "/incidents/7") === 2);
   });
 
+  it("useOverview sends the reader's zone, and leaves it out when the browser names none", async () => {
+    const asked: URLSearchParams[] = [];
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions");
+    mockApi({ "GET /overview": (req) => { asked.push(new URL(req.url).searchParams); return json(200, {}); } });
+    const { wrapper } = setup();
+    zone.mockReturnValue({ timeZone: "Asia/Jakarta" } as Intl.ResolvedDateTimeFormatOptions);
+    renderHook(() => useOverview("7d"), { wrapper });
+    await until(() => asked.length === 1);
+    expect(asked[0]!.get("tz")).toBe("Asia/Jakarta");
+    expect(asked[0]!.get("range")).toBe("7d");
+    // another zone is another cache entry, never the first one's days
+    zone.mockReturnValue({ timeZone: "" } as Intl.ResolvedDateTimeFormatOptions);
+    renderHook(() => useOverview("7d"), { wrapper });
+    await until(() => asked.length === 2);
+    expect(asked[1]!.has("tz")).toBe(false);
+  });
+
   it("usePostmortem, usePostmortems and useDigests read once", async () => {
     const seen = mockApi({
       "GET /incidents/7/postmortem": () => json(200, { incident_id: 7 }),
