@@ -1,14 +1,14 @@
-import { Link } from "react-router";
+import { LinkButton } from "../ui/button";
+import { PageHead } from "../ui/page";
+import { Perch, Scene } from "../ui/scene";
 
 export function NotFound() {
   return (
-    <div className="doc">
-      <title>Not found · Nightjar</title>
-      <h1>Page not found</h1>
-      <p className="meta">Nothing lives at this address.</p>
-      <p>
-        <Link to="/">Back to the overview</Link>
-      </p>
-    </div>
+    <>
+      <PageHead crumbs={["Not found"]} />
+      <Scene title="There is no page at this address." foot={<LinkButton to="/" kind="primary">Back to the overview</LinkButton>}>
+        <Perch units={[]} label="" bird="asleep" />
+      </Scene>
+    </>
   );
 }

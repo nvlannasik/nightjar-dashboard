@@ -1,14 +1,25 @@
-import { Link } from "react-router";
+import { useLocation } from "react-router";
+import { destOf } from "../app/nav";
+import { ROLE_WORD, rolesFrom } from "../auth/roles";
+import { useMe } from "../auth/useMe";
+import { LinkButton } from "../ui/button";
+import { PageHead } from "../ui/page";
+import { Perch, Scene } from "../ui/scene";
 
+/** What a page says when the role may not open it. The words come from the destination's own entry in nav.ts. */
 export function Forbidden() {
+  const { pathname } = useLocation();
+  const { data: me } = useMe();
+  const dest = destOf(pathname);
+  const title = dest && dest.min !== "read_only" ? `Only ${rolesFrom(dest.min)} can open ${dest.label}.` : "You cannot open this page.";
+  const role = me ? ROLE_WORD[me.user.role] : null;
+  const lede = role ? `You are signed in as ${/^[aeiou]/.test(role) ? "an" : "a"} ${role}. An admin can change your role.` : undefined;
   return (
-    <div className="doc">
-      <title>No access · Nightjar</title>
-      <h1>You don&rsquo;t have access to this page</h1>
-      <p className="meta">Your role does not allow it. An admin can change that.</p>
-      <p>
-        <Link to="/">Back to the overview</Link>
-      </p>
-    </div>
+    <>
+      <PageHead crumbs={[dest?.label ?? "No access"]} title="No access" />
+      <Scene title={title} lede={lede} foot={<LinkButton to="/" kind="primary">Back to the overview</LinkButton>}>
+        <Perch units={[]} label="" bird="asleep" />
+      </Scene>
+    </>
   );
 }

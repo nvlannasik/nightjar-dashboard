@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, call, ME_KEY } from "../api/client";
+import { api, ApiError, call, ME_KEY } from "../api/client";
 import { setSessionEnded, useSessionEnded } from "../api/session";
 import { describe } from "../api/messages";
-import { useBare } from "../app/useBare";
-import { Button } from "../ui/old/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
+import { Button } from "../ui/button";
+import { Field, Input } from "../ui/field";
+import { Gate } from "../ui/gate";
+import { Icon } from "../ui/icon";
 import { safeNext } from "./next";
 
 export function SignIn() {
@@ -16,16 +16,18 @@ export function SignIn() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [error, setError] = useState("");
+  // Only a wrong name or password marks the fields: being throttled or unable to reach the agent is nothing either field did.
+  const [wrong, setWrong] = useState(false);
   const [busy, setBusy] = useState(false);
   const ended = useSessionEnded();
-
-  useBare();
+  const password = useRef<HTMLInputElement>(null);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true);
     setError("");
+    setWrong(false);
     try {
       const me = await call(
         api.POST("/auth/login", {
@@ -39,35 +41,29 @@ export function SignIn() {
       void navigate(safeNext(params.get("next")), { replace: true });
     } catch (err) {
       setError(describe(err));
+      setWrong(err instanceof ApiError && err.code === "invalid_credentials");
       setBusy(false);
+      // The name stays as typed (the form is not reset); the next thing to do is the password.
+      password.current?.focus();
     }
   }
 
   return (
-    <div className="pane">
+    <Gate foot="No account, or a lost password? Ask an admin.">
       <title>Sign in · Nightjar</title>
-      <main id="main">
-        <section className="signin">
-          <h1>Sign in</h1>
-          <p className="signin-lede">
-            {ended ? "Your session ended. Sign in to go back to where you were." : "Nightjar dashboard. Use the account an admin created for you."}
-          </p>
-          {error && (
-            <p className="formerror" role="alert">
-              {error}
-            </p>
-          )}
-          <form onSubmit={(e) => void submit(e)} className="signin-form">
-            <Label htmlFor="username">Username</Label>
-            <Input id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoFocus />
-            <Label htmlFor="password">Password</Label>
-            <Input id="password" name="password" type="password" autoComplete="current-password" required />
-            <Button type="submit" disabled={busy} className="mt-4 w-full h-11">
-              Sign in
-            </Button>
-          </form>
-        </section>
-      </main>
-    </div>
+      <form onSubmit={(e) => void submit(e)}>
+        <div className="nj-top"><h1>Sign in</h1></div>
+        {ended && (
+          <p className="nj-panel nj-panel--row"><Icon name="clock" /><span>Your session ended. Sign in to go back to where you were.</span></p>
+        )}
+        <Field label="Username" invalid={wrong}>
+          {(a) => <Input {...a} name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoFocus />}
+        </Field>
+        <Field label="Password" error={error}>
+          {(a) => <Input {...a} ref={password} name="password" type="password" autoComplete="current-password" required aria-invalid={wrong ? true : undefined} />}
+        </Field>
+        <Button kind="primary" type="submit" busy={busy}>Sign in</Button>
+      </form>
+    </Gate>
   );
 }

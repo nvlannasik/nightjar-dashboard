@@ -4,16 +4,16 @@ import { Icon } from "./icon";
 
 type Aria = { id: string; "aria-describedby"?: string; "aria-invalid"?: true };
 
-/** A label, a control, and the help or error under it, tied to the control by id. */
-export function Field({ label, optional = false, help, error, children }: {
-  label: string; optional?: boolean; help?: ReactNode; error?: ReactNode; children: (a: Aria) => ReactNode;
+/** A label, a control, and the help or error under it, tied to the control by id. `invalid` marks a control whose fault is told elsewhere (under its neighbour). */
+export function Field({ label, optional = false, help, error, invalid = false, children }: {
+  label: string; optional?: boolean; help?: ReactNode; error?: ReactNode; invalid?: boolean; children: (a: Aria) => ReactNode;
 }) {
   const id = useId();
   const described = [help && `${id}-h`, error && `${id}-e`].filter(Boolean).join(" ");
   return (
     <div className="nj-field">
       <label htmlFor={id}>{label}{optional && <> <span className="nj-muted">(optional)</span></>}</label>
-      {children({ id, "aria-describedby": described || undefined, "aria-invalid": error ? true : undefined })}
+      {children({ id, "aria-describedby": described || undefined, "aria-invalid": error || invalid ? true : undefined })}
       {help && <p className="nj-field__help" id={`${id}-h`}>{help}</p>}
       {error && <p className="nj-field__error" id={`${id}-e`} role="alert"><Icon name="failed" size={15} />{error}</p>}
     </div>

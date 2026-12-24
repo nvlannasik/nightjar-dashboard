@@ -156,3 +156,12 @@
   .nj-table td.nj-table__act { grid-row: 1; grid-column: 2; justify-self: end; }
   .nj-table td.nj-table__act::before { content: none; }
 }
+/* the shell's own notice (a sign-out that failed) stands over the page it is on */
+.nj-sheet > .nj-stale { margin: 10px var(--edge) 0; }
+.nj-gate__form > .nj-brand { padding: 0; }
+.nj-gate__form > .nj-panel { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 12px 14px; border-radius: 12px; }
+.nj-gate .nj-empty h1 { font-size: 27px; line-height: 33px; }
+/* a form that is a column of fields on a page; the page's own width is wider than a password needs */
+.nj-form { display: grid; gap: 16px; max-width: 460px; }
+.nj-more { display: grid; gap: 28px; }
+.nj-more .nj-links :is(a, button) { min-height: 48px; font-size: 17px; }

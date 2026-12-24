@@ -88,4 +88,54 @@ describe("sign-in", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Wrong username or password.");
     expect(router.state.location.pathname).toBe("/sign-in");
   });
+
+  const out = (code: number, name: string, headers = {}) => mockApi({
+    "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
+    "POST /auth/login": () => apiError(code, name, "x", headers),
+  });
+
+  it("a wrong name or password is told under the password, as an alert, and marks both fields; the name stays", async () => {
+    out(401, "invalid_credentials");
+    renderApp("/sign-in");
+    await signIn();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Wrong username or password.");
+    const pw = screen.getByLabelText("Password");
+    expect(pw).toHaveAttribute("aria-describedby", alert.id);
+    expect(pw).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Username")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Username")).toHaveValue("alice");
+    expect(pw).toHaveFocus();
+  });
+  it("being throttled is not a fault in either field", async () => {
+    out(429, "throttled", { "Retry-After": "7" });
+    renderApp("/sign-in");
+    await signIn();
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText("Username")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText("Username")).toHaveValue("alice");
+  });
+  it("a second try clears the first one's words and marks", async () => {
+    let n = 0;
+    mockApi({
+      "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
+      "POST /auth/login": () => (n++ === 0 ? apiError(401, "invalid_credentials", "x") : new Promise<Response>(() => {})),
+    });
+    renderApp("/sign-in");
+    await signIn();
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.getByLabelText("Username")).not.toHaveAttribute("aria-invalid");
+  });
+  it("is a page of its own: the name, a main landmark, no sidebar, and a line for who has no account", async () => {
+    out(401, "invalid_credentials");
+    renderApp("/sign-in");
+    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    expect(screen.getByRole("main")).toHaveClass("nj-gate");
+    expect(document.querySelector(".nj-rail")).toBeNull();
+    expect(screen.getByText("No account, or a lost password? Ask an admin.")).toBeInTheDocument();
+    expect(document.title).toBe("Sign in · Nightjar");
+  });
 });

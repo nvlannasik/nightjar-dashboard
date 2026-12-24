@@ -32,6 +32,11 @@ describe("Field", () => {
     expect(err.querySelector("svg")).toHaveAttribute("data-size", "15");
     expect(input).toHaveAccessibleDescription("Help. This name is taken. Choose another.");
   });
+  it("invalid marks a control whose fault is told under its neighbour, with no message of its own", () => {
+    render(<Field label="Username" invalid>{plain}</Field>);
+    expect(screen.getByLabelText("Username")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   it("says optional in the label", () => {
     render(<Field label="Name" optional>{plain}</Field>);
     expect(screen.getByLabelText("Name (optional)")).toBeInTheDocument();

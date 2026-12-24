@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { incidents, openCount, overview } from "../test/fixtures";
-import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
+import { apiError, findRail, json, meOf, mockApi, renderApp } from "../test/harness";
 
 // What the Overview (the landing page) reads, so a test about the shell sees one alert, not three.
 const monitor = { "GET /overview": () => json(200, overview), "GET /incidents": () => json(200, incidents) };
@@ -25,17 +25,29 @@ describe("when /auth/me fails", () => {
     mockApi({ "GET /auth/me": () => apiError(503, "unavailable", "down") });
     const reload = reloads();
     const router = renderApp("/");
-    expect(await screen.findByRole("heading", { name: "Cannot open the dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "The dashboard cannot open" })).toBeInTheDocument();
     expect(screen.getByText(/The agent is running but could not read this\./)).toBeInTheDocument();
-    expect(screen.getByText(/Your session is not affected\./)).toBeInTheDocument();
+    expect(screen.getByText(/You are still signed in/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
     await userEvent.click(screen.getByRole("button", { name: "Reload this page" }));
     expect(reload).toHaveBeenCalledOnce();
   });
+  it("says it tries again every minute because it does: the dashboard opens when the agent answers", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"], shouldAdvanceTime: true });
+    let up = false;
+    mockApi({ ...monitor, "GET /auth/me": () => (up ? json(200, meOf()) : apiError(503, "unavailable", "down")), "GET /incidents/open-count": () => json(200, openCount) });
+    renderApp("/");
+    expect(await screen.findByText(/this page tries again every minute/)).toBeInTheDocument();
+    up = true;
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    await findRail();
+    expect(screen.queryByText(/tries again every minute/)).toBeNull();
+    vi.useRealTimers();
+  });
   it("a network failure is the same", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
     renderApp("/");
-    expect(await screen.findByRole("heading", { name: "Cannot open the dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The dashboard cannot open" })).toBeInTheDocument();
     expect(screen.getByText(/Cannot reach the agent\./)).toBeInTheDocument();
   });
   it("a challenge page in front of the agent is named, not blamed on the agent", async () => {
@@ -53,36 +65,43 @@ describe("a 403", () => {
   it("without the API's own error (a challenge page) is not Forbidden", async () => {
     open(() => new Response("<html>Just a moment</html>", { status: 403, headers: { "content-type": "text/html" } }));
     expect(await screen.findByText("Something in front of the agent refused this request. Reload the page.")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /don.t have access/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /cannot open this page/i })).toBeNull();
   });
   it("with the API's own code is Forbidden", async () => {
     open(() => apiError(403, "forbidden", "forbidden"));
-    expect(await screen.findByRole("heading", { name: /don.t have access/i })).toBeInTheDocument();
+    // The API refused a page every role may open: nothing in nav.ts says who may, so it says only that.
+    expect(await screen.findByRole("heading", { level: 1, name: "You cannot open this page." })).toBeInTheDocument();
   });
 });
 
 describe("sign-out", () => {
-  it("a refused sign-out shows an error and stays signed in", async () => {
-    mockApi({
-      ...monitor,
-      "GET /auth/me": () => json(200, meOf()),
-      "POST /auth/logout": () => apiError(503, "unavailable", "service unavailable"),
-    });
-    const router = renderApp("/");
-    await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not sign out. The agent is running but could not read this.");
-    expect(router.state.location.pathname).toBe("/");
-    expect(screen.getByRole("heading", { name: "Overview" })).toBeInTheDocument();
+  const refused = (code: number, name: string) => mockApi({
+    ...monitor,
+    "GET /auth/me": () => json(200, meOf()),
+    "POST /auth/logout": () => apiError(code, name, "service unavailable"),
   });
-
-  it("a signed-out reply (401) still leaves for sign-in", async () => {
-    mockApi({
-      ...monitor,
-      "GET /auth/me": () => json(200, meOf()),
-      "POST /auth/logout": () => apiError(401, "unauthenticated", "session ended"),
-    });
-    const router = renderApp("/");
-    await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
+  // One function, three places to start it (the account page, More, the finder); the shell says when it failed.
+  const starts: [string, string, () => Promise<void>][] = [
+    ["the account page", "/account", async () => userEvent.click(await screen.findByRole("button", { name: "Sign out" }))],
+    ["More", "/more", async () => userEvent.click(await screen.findByRole("button", { name: "Sign out" }))],
+    ["the finder", "/", async () => {
+      await screen.findByRole("heading", { level: 1 });
+      await userEvent.keyboard("{Control>}k{/Control}");
+      await userEvent.click(await screen.findByRole("option", { name: "Sign out" }));
+    }],
+  ];
+  it.each(starts)("a refused sign-out from %s is said above the page, and the reader stays", async (_n, path, start) => {
+    refused(503, "unavailable");
+    const router = renderApp(path);
+    await start();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not sign out. The agent is running but could not read this.");
+    expect(router.state.location.pathname).toBe(path);
+    await findRail();
+  });
+  it.each(starts)("a signed-out reply (401) from %s still leaves for sign-in", async (_n, path, start) => {
+    refused(401, "unauthenticated");
+    const router = renderApp(path);
+    await start();
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
   });
 });
@@ -132,7 +151,7 @@ describe("a page that fails to render", () => {
     const router = renderApp("/");
     await screen.findByRole("heading", { name: "This page could not be drawn." });
     await act(() => router.navigate("/account"));
-    expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Alice" })).toBeInTheDocument();
   });
 });
 
@@ -140,20 +159,20 @@ describe("the rail's Incidents entry", () => {
   const rail = async (count: () => Response | Promise<Response>) => {
     mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /incidents/open-count": count });
     renderApp("/");
-    return within(await screen.findByRole("navigation", { name: "Primary" }));
+    return within(await screen.findByRole("navigation", { name: "Monitor" }));
   };
   const link = async (r: Awaited<ReturnType<typeof rail>>, name: string | RegExp) => r.findByRole("link", { name });
 
-  it("sits under Overview, and says how many are firing as part of its own name", async () => {
+  it("sits under Overview, and says how many are open as part of its own name", async () => {
     const r = await rail(() => json(200, openCount));
-    const l = await link(r, "Incidents, 3 firing now");
+    const l = await link(r, "Incidents, 3 open");
     expect(l).toHaveAttribute("href", "/incidents");
     expect(l).toHaveTextContent("Incidents3");
     expect(r.getAllByRole("link").map((a) => a.getAttribute("href")).slice(0, 2)).toEqual(["/", "/incidents"]);
   });
   it("caps at 999+", async () => {
     const r = await rail(() => json(200, { count: 5000, capped: true }));
-    expect(await link(r, "Incidents, 999+ firing now")).toHaveTextContent("Incidents999+");
+    expect(await link(r, "Incidents, 999+ open")).toHaveTextContent("Incidents999+");
   });
   it("has no badge for zero", async () => {
     const r = await rail(() => json(200, { count: 0, capped: false }));
@@ -161,9 +180,9 @@ describe("the rail's Incidents entry", () => {
   });
   it("a count that could not be read is a quiet ? in the badge's place, and the link's name says so", async () => {
     const r = await rail(() => apiError(503, "unavailable", "down"));
-    const l = await link(r, "Incidents, the number firing could not be read");
+    const l = await link(r, "Incidents, the number open could not be read");
     expect(l).toHaveTextContent("Incidents?");
-    expect(l.querySelector(".rail-count")).toHaveAttribute("data-unread");
+    expect(l.querySelector(".nj-count")).toHaveAttribute("data-unread");
     expect(r.queryByText("0")).toBeNull();
   });
   it("has no badge while the count is loading for the first time", async () => {
@@ -173,6 +192,6 @@ describe("the rail's Incidents entry", () => {
   it("is current on a list and on an incident under it", async () => {
     mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /incidents/open-count": () => json(200, openCount) });
     renderApp("/incidents?resolved=false");
-    expect(await screen.findByRole("link", { name: "Incidents, 3 firing now" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("link", { name: "Incidents, 3 open" })).toHaveAttribute("aria-current", "page");
   });
 });

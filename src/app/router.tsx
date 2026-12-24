@@ -5,13 +5,16 @@ import { describe } from "../api/messages";
 import { RequireRole } from "../auth/RequireRole";
 import { SignIn } from "../auth/SignIn";
 import { useMe } from "../auth/useMe";
-import { Button } from "../ui/old/button";
-import { useBare } from "./useBare";
+import { Button } from "../ui/button";
+import { PageHead } from "../ui/page";
+import { Scene } from "../ui/scene";
+import { CannotOpen } from "./CannotOpen";
 import { Account } from "../pages/Account";
 import { Digests } from "../pages/Digests";
 import { Incident } from "../pages/Incident";
 import { Incidents } from "../pages/Incidents";
 import { Overview } from "../pages/Overview";
+import { More } from "../pages/More";
 import { NotFound } from "../pages/NotFound";
 import { Postmortem, DraftFile } from "../pages/Postmortem";
 import { Postmortems } from "../pages/Postmortems";
@@ -20,19 +23,8 @@ import { Shell } from "./Shell";
 
 /** /auth/me failed for a reason that is not "signed out": say why, never show sign-in for it. */
 function Unreachable({ error }: { error: unknown }) {
-  useBare();
-  return (
-    <div className="pane">
-      <main id="main">
-        <section className="signin">
-          <h1>Cannot open the dashboard</h1>
-          <p className="signin-lede">{describe(error)} Your session is not affected.</p>
-          {/* A reload, not a refetch: a challenge in front of the agent can only run in a page load. */}
-          <Button className="w-full" onClick={() => window.location.reload()}>Reload this page</Button>
-        </section>
-      </main>
-    </div>
-  );
+  // `me` asks again by itself every minute after a failure (queryClient.ts), so this page goes when the agent answers.
+  return <CannotOpen title="The dashboard cannot open">{describe(error)} You are still signed in, and this page tries again every minute.</CannotOpen>;
 }
 
 /** Everything inside needs a session: no `me` means sign in, and come back to this path. */
@@ -46,35 +38,23 @@ function RequireAuth() {
   return <Navigate replace to={`/sign-in?next=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`} />;
 }
 
-// A render error in a page lands here, inside the shell: the rail stays, and only the page area
-// is replaced. Without it the router's default would blank the whole app.
+// A render error in a page lands here, inside the shell: the sidebar stays, and only the page area is replaced.
+// Without it the router's default would blank the whole app. A flat night and no bird: a bird that sleeps means
+// that nothing is open, and this is not that.
 function PageError() {
   return (
-    <div className="doc" role="alert">
-      <title>This page could not be drawn · Nightjar</title>
-      <h1>This page could not be drawn.</h1>
-      <p className="meta">Reloading may fix it. The rest of the dashboard still works.</p>
-      <p><Button variant="outline" onClick={() => window.location.reload()}>Reload this page</Button></p>
-    </div>
+    <>
+      <PageHead crumbs={["Error"]} title="This page could not be drawn" />
+      <Scene role="alert" title="This page could not be drawn." lede="Reloading may fix it. The rest of the dashboard still works."
+        actions={<Button kind="primary" onClick={() => window.location.reload()}>Reload this page</Button>} />
+    </>
   );
 }
 
-// An error in the shell itself (the rail, the session) lands here, above everything: ours, not the
-// router's default screen with a stack trace. PageError, below it, keeps the rail for page errors.
+// An error in the shell itself (the sidebar, the session) lands here, above everything: ours, not the
+// router's default screen with a stack trace. PageError, below it, keeps the shell for page errors.
 function ShellError() {
-  useBare();
-  return (
-    <div className="pane">
-      <main id="main">
-        <section className="signin" role="alert">
-          <title>The dashboard could not be drawn · Nightjar</title>
-          <h1>The dashboard could not be drawn.</h1>
-          <p className="signin-lede">Reloading may fix it. Your session is not affected.</p>
-          <Button className="w-full" onClick={() => window.location.reload()}>Reload this page</Button>
-        </section>
-      </main>
-    </div>
-  );
+  return <CannotOpen title="The dashboard could not be drawn.">Reloading may fix it. You are still signed in.</CannotOpen>;
 }
 
 // A new page starts at its top, and Back returns to where it was. Outside framework mode
@@ -108,6 +88,7 @@ const routes: RouteObject[] = [
                 { path: "digests", element: <Digests /> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
+                { path: "more", element: <More /> },
                 { path: "*", element: <NotFound /> },
               ],
             }],
