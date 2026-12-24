@@ -8,7 +8,7 @@ import { Block, type BlockProps } from "../../ui/block";
 import { Button, LinkButton } from "../../ui/button";
 import { decisionBlock } from "../overview/Decision";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { Decision } from "./DecideDialog";
+import { isPullRequest, type Decision } from "./DecideDialog";
 import { checkView, closing, HOST_REPORTS, queued, QUEUED, RESTARTED, swept, timeLeft, troubleOf } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -28,7 +28,7 @@ export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, followi
   const v = progressView(d.progress, now);
   const last = d.remediations.at(-1);
   // The window ended by this clock and no read has said what became of the fix: no buttons, and nothing is claimed.
-  if (last && closing(d, last, now)) return { kind: "working", title: "The approval window has passed", what: describeFix(last).what, why: "Reading the incident again." };
+  if (last && closing(d, last, now)) return { kind: "working", title: "The approval window has passed", what: describeFix(last).what, why: following ?? "Reading the incident again." };
   if (v.kind === "needs") {
     const open = d.remediations.findLast((r) => r.status === "proposed");
     const thread = d.slack && <LinkButton href={slackHref(d.slack)} kind="primary" icon="thread">Decide in Slack</LinkButton>;
@@ -44,6 +44,10 @@ export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, followi
   }
   // The write is done and its check is not stored yet: the page says so for a moment instead of dropping the block.
   if (last && unchecked && v.kind === "none") {
+    if (isPullRequest(last)) {
+      const pr = pullRequest(last);
+      return { kind: "working", title: "Pull request opened", what: describeFix(last).what, actions: <>{pr && <LinkButton href={pr}>Open the pull request</LinkButton>}{phoneThread(d)}</> };
+    }
     return queued(last)
       ? { kind: "working", title: QUEUED, what: describeFix(last).what, why: HOST_REPORTS, actions: phoneThread(d) }
       : { kind: "working", title: "The fix ran", meta: "Waiting for the check", what: describeFix(last).what, actions: phoneThread(d) };

@@ -63,13 +63,14 @@ function Loaded({ id }: { id: number }) {
 
   const last = d?.remediations.at(-1);
   // The window ended and the last read still says it is open: the read happens now, and again until it says what became of it.
-  useRereading(!!d && !!last && closing(d, last, now), id);
+  useRereading(!!d && !!last && closing(d, last, now) && !(follow !== null && slowed === follow.at), id);
   const waiting = unchecked.observe(d, now);
   if (follow !== null && d && q.dataUpdatedAt >= follow.at) {
     // The first read made after a lost answer: a fix still proposed was not taken; anything else goes on as after an accepted one.
+    // After 3 minutes a follow with a read behind it ends whatever the stage says.
     const fix = d.remediations.find((r) => r.id === follow.fix);
     if (follow.fix !== undefined) setFollow(fix?.status === "proposed" ? null : { at: follow.at });
-    else if (stage !== undefined && stage !== "needs_you" && stage !== "applying" && !waiting) setFollow(null);
+    else if (slowed === follow.at || (stage !== undefined && stage !== "needs_you" && stage !== "applying" && !waiting)) setFollow(null);
   }
   const said = follow === null ? null : follow.fix === undefined ? SENT : NOT_KNOWN;
 

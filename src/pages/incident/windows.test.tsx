@@ -28,7 +28,7 @@ const clock = () => { vi.useRealTimers(); vi.useFakeTimers({ toFake: ["Date", "s
 const reread = () => act(async () => { await queryClient.invalidateQueries({ queryKey: ["incident", 302] }); });
 const run = async (ms: number, step = 1_000) => { for (let t = 0; t < ms; t += step) await settle(step); };
 const block = () => document.querySelector<HTMLElement>(".nj-block");
-const reads = (seen: { method: string; path: string }[]) => seen.filter((s) => s.method === "GET" && s.path === "/incidents/302").length;
+const reads = (seen: { method: string; path: string }[], path = "/incidents/302") => seen.filter((s) => s.method === "GET" && s.path === path).length;
 
 describe("the window of a proposal ends", () => {
   afterEach(() => { vi.useRealTimers(); queryClient.clear(); });
@@ -157,5 +157,88 @@ describe("the dialog says what is true while it is open", () => {
     state.d = () => json(200, proposed());
     await run(3_000);
     expect(dialog().getByRole("alert")).toHaveTextContent("The approval window has passed. Nothing ran.");
+  });
+});
+
+describe("residuals of the last review", () => {
+  afterEach(() => { vi.useRealTimers(); queryClient.clear(); });
+  const applying = (): D => proposed({ progress: { stage: "applying", until: null }, remediations: [{ ...waiting.remediations[0]!, status: "executing", approved_by: { id: "U2", name: "Bob" } }] });
+  const slow = (ms: number, f: () => Response) => () => new Promise<Response>((r) => setTimeout(() => r(f()), ms));
+  const press = async () => {
+    fireEvent.click(within(block()!).getByRole("button", { name: "Approve" }));
+    await settle(700);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Approve and/ }));
+  };
+  const up = async (state: { d: () => Response | Promise<Response> }, extra: Record<string, () => Response | Promise<Response>> = {}) => {
+    clock();
+    const seen = mockApi(routes(state, extra));
+    renderApp("/incidents/302");
+    await settle(); await settle();
+    return seen;
+  };
+
+  it("reads that take 2.5 s are not dropped by the next one: the first answer is used", { timeout: 60_000 }, async () => {
+    const state = { d: () => json(200, ends(5_000)) as Response | Promise<Response> };
+    await up(state);
+    state.d = slow(2_500, () => json(200, applying()));
+    await run(12_000, 500);
+    expect(block()).toHaveTextContent("Applying the fix");
+  });
+  it("a lost decision past the window's end: the block, the way and the dialog say it is not known, and no button is live", { timeout: 120_000 }, async () => {
+    const state = { d: () => json(200, ends(60_000)) as Response | Promise<Response> };
+    const seen = await up(state, { "POST /remediations/501/decision": () => apiError(504, "error", "gateway timeout") });
+    await press();
+    state.d = () => apiError(503, "unavailable", "down");
+    await run(2_000);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    await settle();
+    expect(block()).toHaveTextContent(NOT_KNOWN);
+    await run(70_000, 5_000);
+    expect(block()).toHaveTextContent(NOT_KNOWN);
+    expect(block()).toHaveTextContent("The approval window has passed");
+    expect(document.querySelector(".nj-way")).toHaveTextContent("The approval window has passed");
+    expect(screen.queryByRole("button", { name: /^(Approve|Reject)/ })).toBeNull();
+    // After 3 minutes the reading goes at the normal interval, not every 2 s.
+    await run(3 * MIN, 5_000);
+    const n = reads(seen);
+    await run(3 * MIN, 5_000);
+    expect(reads(seen) - n).toBeLessThanOrEqual(4);
+    expect(block()).toHaveTextContent(NOT_KNOWN);
+  });
+  it("an accepted decision followed by 3 minutes of failed reads is still followed, until a read made after it comes", { timeout: 120_000 }, async () => {
+    const state = { d: () => json(200, waiting) as Response | Promise<Response> };
+    await up(state, { "POST /remediations/501/decision": () => json(202, { status: "executing" }) });
+    await press();
+    state.d = () => apiError(503, "unavailable", "down");
+    await run(4 * MIN, 5_000);
+    expect(block()).toHaveTextContent("Your decision was sent");
+    expect(screen.queryByRole("button", { name: /^(Approve|Reject)/ })).toBeNull();
+    state.d = () => json(200, ends(10 * MIN));
+    await run(70_000, 5_000);
+    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+  });
+  it("a refusal for a role (403) keeps the page: the harness is not read again, and the dialog has only Close", async () => {
+    const state = { d: () => json(200, waiting) as Response | Promise<Response> };
+    let denied = false;
+    const seen = await up(state, {
+      "GET /incidents/302/harness": () => (denied ? apiError(403, "forbidden", "your role cannot do this") : json(200, { items: [] })),
+      "POST /remediations/501/decision": () => apiError(403, "forbidden", "your role cannot do this"),
+    });
+    denied = true;
+    const n = reads(seen, "/incidents/302/harness");
+    await press();
+    await settle(300);
+    expect(reads(seen, "/incidents/302/harness")).toBe(n);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("alert")).toHaveTextContent("Only an admin can decide here.");
+    expect(dialog.queryByRole("button", { name: /^Approve and/ })).toBeNull();
+    expect(dialog.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+  it("a pull request opened a moment ago says so, with its link and no word about a check", async () => {
+    const r = { ...waiting.remediations[0]!, status: "succeeded" as const, params: { ...waiting.remediations[0]!.params, gitops: true }, result: "https://git.example/pr/1", executed_at: ago(5_000), approved_by: { id: "U1", name: "Alice" } };
+    await up({ d: () => json(200, proposed({ remediations: [r] })) });
+    expect(block()).toHaveTextContent("Pull request opened");
+    expect(within(block()!).getByRole("link", { name: /^Open the pull request/ })).toHaveAttribute("href", "https://git.example/pr/1");
+    expect(block()).not.toHaveTextContent(/check|The fix ran/);
   });
 });

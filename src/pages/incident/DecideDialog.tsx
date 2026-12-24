@@ -47,7 +47,9 @@ export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFoll
 
   // The agent says that what was sent never landed: the buttons are back, and one more press may be made.
   const notTaken = lost !== null && said?.text === NOT_TAKEN;
-  const close = said !== null && (said.final || said.text === UNKNOWN);
+  // A role that may not decide cannot by pressing again.
+  const forbidden = m.error instanceof ApiError && m.error.status === 403;
+  const close = forbidden || (said !== null && (said.final || said.text === UNKNOWN));
 
   async function send() {
     // Whatever the press (a tap, Enter, Space), it is the same click: one too soon is not an answer to the question.
@@ -70,7 +72,7 @@ export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFoll
       }
     }
     // The page's own reading of the fix follows what the agent says now.
-    void qc.invalidateQueries({ queryKey: ["incident", d.id] });
+    void qc.invalidateQueries({ queryKey: ["incident", d.id], exact: true });
   }
   const fix = r ? describeFix(r) : null;
   const pr = !!r && isPullRequest(r);
