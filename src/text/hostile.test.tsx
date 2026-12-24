@@ -62,3 +62,23 @@ describe("a cause with 200,000 blank lines", () => {
     under1s(() => render(<Rca text={raw} />).unmount());
   });
 });
+
+describe("200 KB before the first heading", () => {
+  const page = (before: string) => `${before}\n*⚡ TL;DR*\nx\n\n*📍 Root Cause*\ny\n\n*📊 Evidence*\n• a — b`;
+  it.each([
+    ["lines of talk", "a talk line\n"],
+    ["rule lines", "---\n"],
+    ["one long line", "["],
+  ])("%s is rendered in under a second", (_n, unit) => {
+    under1s(() => render(<Rca text={page(unit.repeat(N / unit.length))} />).unmount());
+  });
+  // Marked-up lines make a node each, and a Pi spends seconds on 200 KB of them: what is checked is how the time grows (linear is
+  // about 10 from 20 KB to 200 KB, quadratic about 100).
+  it.each([
+    ["severity-like lines", "🔴 → *🟠 Severity:* `High`\n"],
+    ["brackets and asterisks", "*[RCA]*\n"],
+  ])("%s grow linearly", { timeout: 120_000 }, (_n, unit) => {
+    const run = (bytes: number) => { const raw = page(unit.repeat(Math.ceil(bytes / unit.length))); return timed(() => render(<Rca text={raw} />).unmount()); };
+    expect(run(200_000) / Math.max(run(20_000), 1)).toBeLessThan(40);
+  });
+});

@@ -5,19 +5,15 @@ import { Chain } from "../ui/events";
 import { Kv } from "../ui/rows";
 import { cx } from "../lib/cx";
 import { inlineMrkdwn } from "./mrkdwn";
+import { HEADINGS, splitReport } from "./preface";
 import { parseRca, type RcaBody, type RcaField, type RcaRow } from "./rca";
 
 /** One section of an analysis, ready to stand in a page: `late` ones come after "What happened". */
 export type Part = { id: string; title: string; count?: string; late: boolean; node: ReactNode };
 
-// The headings of the template's sections, as the page says them (keys: the model's title, lower-cased).
-const HEADINGS = new Map(Object.entries({
-  "tl;dr": "In short", "impact if unresolved": "If nothing is done", "recommended actions": "What to do", runbook: "Runbook",
-  "root cause": "Why it happens", evidence: "Evidence", "ruled out": "Ruled out",
-}));
 const LATE = new Set(["evidence", "ruled out"]);
 // The ids the page itself uses, so that a section a model titled "Changes" cannot take one over.
-const TAKEN = new Set(["rca", "changes", "related", "remediation", "feedback", "usage", "harness", "happened", "details", "rating"]);
+const TAKEN = new Set(["note", "before", "rca", "changes", "related", "remediation", "feedback", "usage", "harness", "happened", "details", "rating"]);
 
 // A model separates paragraphs with a blank line; the newlines INSIDE one are its own (the stylesheet keeps them).
 const Paragraphs = ({ text }: { text: string }) =>
@@ -131,21 +127,25 @@ const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").rep
  * `late`. `lede` is the first sentence of its TL;DR (of its first section without one). A text that does not follow the
  * template is one section of plain paragraphs. `rca` is the id `#rca` lands on: the cause when there is one.
  */
-export function analysisOf(text: string): { parts: Part[]; lede: string } {
+export function analysisOf(raw: string): { parts: Part[]; lede: string } {
+  const r = splitReport(raw);
+  const text = r.report;
   const parsed = parseRca(text);
-  if (!parsed) return { parts: [{ id: "rca", title: "The analysis", late: false, node: <Doc model>{text.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}</Doc> }], lede: ledeOf(text) };
+  if (!parsed) return { parts: [{ id: "rca", title: "The analysis", late: false, node: <Doc model>{r.all.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}</Doc> }], lede: ledeOf(r.all) };
 
   const ids = new Set(TAKEN);
   const parts: Part[] = parsed.sections.map((s) => {
     const key = s.title.toLowerCase();
     const heading = HEADINGS.get(key);
-    let id = slug(heading ?? s.title);
+    // A heading in brackets is shown without them; one that opens none keeps its closing bracket out too.
+    const shown = s.title.replace(/^\[(.*)\]$/, "$1").replace(/^([^[]*)\]$/, "$1");
+    let id = slug(heading ?? shown);
     while (ids.has(id)) id += "-2";
     ids.add(id);
-    return { id, title: heading ?? (s.title || "Analysis"), count: countOf(s.body), late: LATE.has(key), node: bodyNode(key, s.body, key === "root cause" ? rawSection(text, key) : null) };
+    return { id, title: heading ?? (shown || "Analysis"), count: countOf(s.body), late: LATE.has(key), node: bodyNode(key, s.body, key === "root cause" ? rawSection(text, key) : null) };
   });
   // The verdicts a model closes with (Severity, Confidence) and the fields it wrote first: a line each, as it wrote them.
-  const rated: RcaField[] = [...parsed.fields];
+  const rated: RcaField[] = [...r.rated, ...parsed.fields];
   const keep = parsed.sections.flatMap((s, i) => (["severity", "confidence"].includes(s.title.toLowerCase()) && s.body.kind === "prose" && s.body.blocks.length === 1 && !s.body.blocks[0]!.code && !s.body.blocks[0]!.text.includes("\n") ? [i] : []));
   keep.forEach((i) => rated.push({ label: parsed.sections[i]!.title, value: textOf(parsed.sections[i]!.body) }));
   const shown = parts.filter((_, i) => !keep.includes(i));
@@ -153,6 +153,9 @@ export function analysisOf(text: string): { parts: Part[]; lede: string } {
 
   const cause = shown.find((p) => p.title === "Why it happens") ?? shown[0];
   if (cause) cause.id = "rca";
+  // What stood before the report: the agent's own note first, the talk last (after Ruled out).
+  if (r.note) shown.unshift({ id: "note", title: "A note from the agent", late: false, node: <Doc model><Paragraphs text={r.note} /></Doc> });
+  if (r.before) shown.push({ id: "before", title: "Before the report", late: true, node: <Doc model><Paragraphs text={r.before} /></Doc> });
   const tldr = parsed.sections.find((s) => s.title.toLowerCase() === "tl;dr");
   const first = parsed.sections.find((s) => textOf(s.body) !== "");
   return { parts: shown, lede: ledeOf(textOf((tldr ?? first)?.body ?? { kind: "prose", blocks: [{ code: false, text }] })) };
