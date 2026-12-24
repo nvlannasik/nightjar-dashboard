@@ -34,7 +34,7 @@ export function Incidents() {
   // The rows and the total on screen answer the PREVIOUS request while this one loads: the figures about them
   // are withheld, and an old empty answer is not claimed for new filters.
   const pending = q.isPlaceholderData;
-  const changed = useChanged(p?.items ?? [], toSearch({ ...f, page: f.page }), pending, live);
+  const changed = useChanged(p?.items ?? [], toSearch(f), pending || !p, live);
   const [pointed, point] = usePointed(p?.items.map((r) => r.id) ?? []);
   const link = (patch: Partial<Filters>) => incidentsHref({ ...f, ...patch, page: 1 });
   const said = p && !pending ? headline(f, p, open.isError ? null : open.data, now) : null;

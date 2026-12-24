@@ -73,14 +73,20 @@ function incidents(q) {
   if (st === "open") return openPage();
   if (st === "resolved") return resolvedPage();
   if (st === "needs_you") return night === "twelve" ? { ...twelve, items: needsMany, total: 3, has_more: false } : ov.drawnNeeds;
-  let rows = fx.incidents.items;
+  // The list's own states: a fresh database, a quiet month that really happened, and the drawn one.
+  if (night === "empty" && !q.get("q")) return ov.emptyPage;
+  let rows = night === "real" ? ov.realResolved.items : fx.incidents.items;
+  const text = q.get("q")?.toLowerCase();
+  if (text) rows = rows.filter((r) => `${r.alertname} ${r.namespace} ${r.root_cause}`.toLowerCase().includes(text));
   const eq = (k, v) => v && (rows = rows.filter((r) => (r[k] ?? "unknown") === v));
   eq("alertname", q.get("alertname")); eq("namespace", q.get("namespace")); eq("severity", q.get("severity")); eq("cluster", q.get("cluster"));
   const state = q.get("state");
   if (state) rows = rows.filter((r) => (r.resolved_at === null) === (state === "open"));
-  const filtered = rows.length !== fx.incidents.items.length;
+  const filtered = rows.length !== (night === "real" ? ov.realResolved.items : fx.incidents.items).length;
   const page = Number(q.get("page") || 1);
-  if (page > 1) return { ...fx.incidents, items: [], has_more: false };
+  // Later pages of the drawn list are its rows again with other numbers; 54 incidents are six pages.
+  if (page > 1) return { ...fx.incidents, items: rows.map((r) => ({ ...r, id: r.id - 10 * (page - 1) })), has_more: page < 6 };
+  if (night === "real") return { ...fx.incidents, items: rows, total: ov.realResolved.total, has_more: ov.realResolved.has_more, clusters: ["dev"] };
   return filtered ? { ...fx.incidents, items: rows, total: rows.length, has_more: false } : fx.incidents;
 }
 
@@ -98,7 +104,7 @@ function fixtureApi(method, url) {
     case path === "/overview": return night === "ovfail" ? [503, UNAVAILABLE] : [200, overviewFor(url.searchParams.get("range") || "30d")];
     case path === "/incidents": return night === "openfail" && url.searchParams.get("state") === "open" ? [503, UNAVAILABLE] : [200, incidents(url.searchParams)];
     case path === "/incidents/open-count": return [200, { count: { real: 0, empty: 0, one: 1, twelve: 12 }[night] ?? 3, capped: false }];
-    case /^\/incidents\/\d+$/.test(path): return id === ov.proposed.id || id === 211 || id === 212 ? [200, { ...ov.proposed, id, progress: needsMany.find((r) => r.id === id)?.progress ?? ov.proposed.progress }] : id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : [404, NOT_FOUND];
+    case /^\/incidents\/\d+$/.test(path): return id === ov.proposed.id || id === 211 || id === 212 ? [200, { ...ov.proposed, id, progress: needsMany.find((r) => r.id === id)?.progress ?? ov.proposed.progress }] : id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : fx.incidents.items.some((r) => r.id === id) ? [200, { ...fx.incident, ...fx.incidents.items.find((r) => r.id === id), remediations: [], slack: null }] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/harness$/.test(path): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : id === fx.incident.id ? [200, fx.harness] : id === fx.incidentEmpty.id ? [200, { items: [] }] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/postmortem$/.test(path): return id === fx.postmortem.incident_id ? [200, fx.postmortem] : [404, NOT_FOUND];
     case path === "/postmortems": return [200, fx.postmortems];
