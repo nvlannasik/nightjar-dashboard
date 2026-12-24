@@ -133,8 +133,8 @@ describe("page plumbing", () => {
 
 describe("a page that fails to render", () => {
   it("is replaced inside the shell: the rail stays, the page says so, and Reload reloads", async () => {
-    // severity null is a response the generated types forbid; a page that trusts them throws.
-    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /overview": () => json(200, { ...overview, severity: null }) });
+    // a series of null is a response the generated types forbid; a page that trusts them throws.
+    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /overview": () => json(200, { ...overview, series: null }) });
     vi.spyOn(console, "error").mockImplementation(() => {});
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
@@ -146,7 +146,7 @@ describe("a page that fails to render", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
   it("another page of the same shell still opens", async () => {
-    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /overview": () => json(200, { ...overview, severity: null }) });
+    mockApi({ ...monitor, "GET /auth/me": () => json(200, meOf()), "GET /overview": () => json(200, { ...overview, series: null }) });
     vi.spyOn(console, "error").mockImplementation(() => {});
     const router = renderApp("/");
     await screen.findByRole("heading", { name: "This page could not be drawn." });

@@ -4,6 +4,9 @@
 //   - an unknown path answers index.html (the SPA's history routes);
 //   - /api/v1 is answered from src/test/fixtures.ts, or proxied to API=<url> with the browser's
 //     own Host (the agent refuses a sign-in whose Origin does not match Host).
+// OVERVIEW=drawn|real|empty (default drawn) picks what the Overview shows; the variants one (1 open, 0 waiting),
+// twelve (12 open, 3 waiting), spike (a day of 60 incidents), openfail and ovfail (that read answers 503) are
+// for looking at the page's other nights.
 // Fixture mode: ROLE=admin|developer|read_only (default admin) is what /auth/me says, and every
 // write answers 501. PORT defaults to 4173. Node 26 strips the types of the .ts import itself.
 import { createServer, request as httpRequest } from "node:http";
@@ -12,6 +15,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as fx from "../src/test/fixtures.ts";
+import * as ov from "../src/test/overviews.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -37,18 +41,38 @@ const users = [me,
 // One 30-day overview: 7d is its tail, and 24h is 25 hourly buckets (the one in progress and the
 // 24 before it, as the API returns them) with the same counts cycled, so each range link shows
 // something different.
-const overview = (range) => {
+const state = process.env.OVERVIEW || "drawn";
+const STATES = ["drawn", "real", "empty", "one", "twelve", "spike", "openfail", "ovfail"];
+if (!STATES.includes(state)) throw new Error(`OVERVIEW must be one of ${STATES.join(", ")}, got ${state}`);
+const needsMany = [ov.needsRow, { ...ov.needsRow, id: 211, progress: { stage: "needs_you", until: new Date(Date.parse(fx.NOW) + 7 * 60_000).toISOString() } },
+  { ...ov.needsRow, id: 212, progress: { stage: "needs_you", until: new Date(Date.parse(fx.NOW) + 20 * 60_000).toISOString() } }];
+const quiet = ov.drawnOpen.items.filter((r) => r.progress.stage !== "needs_you");
+const twelve = { ...ov.drawnOpen, items: [...Array.from({ length: 9 }, (_, i) => ({ ...quiet[i % 2], id: 220 + i })), needsMany[2]], total: 12, has_more: true };
+const openPage = () => ({ one: { ...ov.drawnOpen, items: [quiet[0]], total: 1, has_more: false }, twelve, real: ov.realOpen, empty: ov.emptyPage }[state] ?? ov.drawnOpen);
+const resolvedPage = () => ({ real: ov.realResolved, empty: ov.emptyPage }[state] ?? ov.drawnResolved);
+const overviewFor = (range) => {
+  const base = { real: ov.overviewReal, empty: ov.overviewEmpty }[state] ?? fx.overview;
+  const o = overview(range, base);
+  if (state === "spike") o.series[o.series.length - 12] = { ...o.series[o.series.length - 12], count: 60, critical: 35, warning: 15, lower: 10 };
+  return o;
+};
+
+const overview = (range, base) => {
   if (range === "24h") {
     const hour = Date.parse(fx.NOW) - (Date.parse(fx.NOW) % 3_600_000);
-    const counts = fx.overview.series.map((p) => p.count);
+    const counts = base.series.map((p) => p.count);
     const series = Array.from({ length: 25 }, (_, i) => fx.bucket(new Date(hour - (24 - i) * 3_600_000).toISOString().replace(".000Z", "Z"), counts[i % counts.length]));
-    return { ...fx.overview, range, bucket: "hour", series };
+    return { ...base, range, bucket: "hour", series };
   }
   const n = { "7d": 7, "30d": 31 }[range] ?? 31;
-  return { ...fx.overview, range, bucket: "day", series: fx.overview.series.slice(-n) };
+  return { ...base, range, bucket: "day", series: base.series.slice(-n) };
 };
 
 function incidents(q) {
+  const st = q.get("state");
+  if (st === "open") return openPage();
+  if (st === "resolved") return resolvedPage();
+  if (st === "needs_you") return state === "twelve" ? { ...twelve, items: needsMany, total: 3, has_more: false } : ov.drawnNeeds;
   let rows = fx.incidents.items;
   const eq = (k, v) => v && (rows = rows.filter((r) => (r[k] ?? "unknown") === v));
   eq("alertname", q.get("alertname")); eq("namespace", q.get("namespace")); eq("severity", q.get("severity")); eq("cluster", q.get("cluster"));
@@ -60,6 +84,7 @@ function incidents(q) {
   return filtered ? { ...fx.incidents, items: rows, total: rows.length, has_more: false } : fx.incidents;
 }
 
+const UNAVAILABLE = { error: { code: "unavailable", message: "store down" } };
 const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
 // [status, body]
@@ -70,10 +95,10 @@ function fixtureApi(method, url) {
   switch (true) {
     case path === "/auth/me": return [200, { user: me, csrf_token: "t" }];
     case path === "/users": return [200, { items: users }];
-    case path === "/overview": return [200, overview(url.searchParams.get("range") || "30d")];
-    case path === "/incidents": return [200, incidents(url.searchParams)];
+    case path === "/overview": return state === "ovfail" ? [503, UNAVAILABLE] : [200, overviewFor(url.searchParams.get("range") || "30d")];
+    case path === "/incidents": return state === "openfail" && url.searchParams.get("state") === "open" ? [503, UNAVAILABLE] : [200, incidents(url.searchParams)];
     case path === "/incidents/open-count": return [200, fx.openCount];
-    case /^\/incidents\/\d+$/.test(path): return id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : [404, NOT_FOUND];
+    case /^\/incidents\/\d+$/.test(path): return id === ov.proposed.id || id === 211 || id === 212 ? [200, { ...ov.proposed, id, progress: needsMany.find((r) => r.id === id)?.progress ?? ov.proposed.progress }] : id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/harness$/.test(path): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : id === fx.incident.id ? [200, fx.harness] : id === fx.incidentEmpty.id ? [200, { items: [] }] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/postmortem$/.test(path): return id === fx.postmortem.incident_id ? [200, fx.postmortem] : [404, NOT_FOUND];
     case path === "/postmortems": return [200, fx.postmortems];

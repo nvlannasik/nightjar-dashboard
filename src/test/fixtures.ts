@@ -28,17 +28,34 @@ const recurring = (alertname: string, namespace: string | null, count: number, l
 export const bucket = (at: string, count: number): S["SeriesPoint"] => ({ at, count, critical: 0, warning: 0, lower: count, resolved: 0,
   mttr_ms: null, checked: 0, held: 0, tokens: 0, cost_usd: null });
 
+// The drawn window: more than half critical, a share of warnings, the rest lower; all resolved but the last
+// days'; priced like the one priced backend (the buckets add up to its 21.37).
+const drawn = (count: number, i: number): S["SeriesPoint"] => {
+  const critical = Math.ceil(count * 0.55);
+  const warning = Math.floor((count - critical) * 0.7);
+  const checked = Math.floor(count / 2);
+  const tokens = Math.round((byBackend.reduce((a, b) => a + b.input + b.output, 0) * count) / total);
+  return { at: new Date(Date.UTC(2026, 10, 22 + i)).toISOString().replace(".000Z", "Z"), count, critical, warning, lower: count - critical - warning,
+    resolved: i >= counts.length - 2 ? Math.floor(count / 2) : count, mttr_ms: count ? (25 + ((i * 7) % 50)) * MIN : null,
+    checked, held: Math.ceil(checked * 0.7), tokens, cost_usd: count ? Math.round((21.37 * count * 100) / total) / 100 : null };
+};
+
+// The buckets' cents add up to the priced backend's 21.37: the rounding is settled on the last bucket with a cost.
+const series = counts.map((count, i) => drawn(count, i));
+const last = series.findLast((p) => p.cost_usd !== null)!;
+last.cost_usd = Math.round((21.37 - series.reduce((a, p) => a + (p === last ? 0 : (p.cost_usd ?? 0)), 0)) * 100) / 100;
+
 export const overview: S["Overview"] = {
   range: "30d",
   bucket: "day",
-  series: counts.map((count, i) => bucket(new Date(Date.UTC(2026, 10, 22 + i)).toISOString().replace(".000Z", "Z"), count)),
+  series,
   total,
   resolved: total - 3,
   mttr_ms: 47 * MIN,
   severity: [{ severity: "critical", count: 29 }, { severity: "warning", count: 17 }, { severity: "medium", count: 5 },
     { severity: "low", count: 2 }, { severity: "unknown", count: 1 }],
   remediations: { succeeded: 9, failed: 1 },
-  verdicts: { recovered: 6, unchanged: 2, worse: 1, inconclusive: 1, pending: 1 },
+  verdicts: { recovered: 6, unchanged: 3, worse: 1, inconclusive: 1, pending: 1 },
   feedback: { total: 7, resolved: 5 },
   recurring: [
     recurring("PodCrashLooping", "shop", 12, 2 * H),

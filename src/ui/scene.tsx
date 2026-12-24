@@ -7,11 +7,11 @@ import type { Step } from "./status";
 import { Tip } from "./tip";
 
 type SceneProps = Omit<ComponentProps<"section">, "title" | "children"> & {
-  title: ReactNode; above?: ReactNode; lede?: ReactNode; actions?: ReactNode; foot?: ReactNode; children?: ReactNode;
+  title: ReactNode; above?: ReactNode; lede?: ReactNode; actions?: ReactNode; foot?: ReactNode; footEnds?: boolean; children?: ReactNode;
 };
 
-/** How a page opens: a night with one sentence on how things are. With nothing standing in it, it is flat. */
-export function Scene({ title, above, lede, actions, foot, children, className, ...rest }: SceneProps) {
+/** How a page opens: a night with one sentence on how things are. With nothing standing in it, it is flat. `footEnds`: on a phone the foot's first and last parts stand at the two ends of the branch. */
+export function Scene({ title, above, lede, actions, foot, footEnds = false, children, className, ...rest }: SceneProps) {
   const head = (
     <>
       {above && <p className="nj-scene__above">{above}</p>}
@@ -25,7 +25,7 @@ export function Scene({ title, above, lede, actions, foot, children, className, 
         {actions ? <><div className="nj-top">{head}</div><div className="nj-actions">{actions}</div></> : head}
       </div>
       {children}
-      {foot && <div className="nj-scene__foot">{foot}</div>}
+      {foot && <div className={cx("nj-scene__foot", footEnds && "nj-scene__foot--ends")}>{foot}</div>}
     </section>
   );
 }

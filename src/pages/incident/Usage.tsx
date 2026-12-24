@@ -3,7 +3,7 @@ import { fmtInt } from "../../lib/format";
 import { Panel } from "../../ui/blocks";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/old/table";
 import { Cost } from "../../ui/cost";
-import { pricedTotal } from "../overview/Tokens";
+import { pricedTotal } from "../overview/Models";
 
 export function Usage({ lines }: { lines: components["schemas"]["TokenLine"][] }) {
   const total = pricedTotal(lines);

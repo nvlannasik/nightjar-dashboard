@@ -39,7 +39,6 @@ export function fmtAgo(iso: Iso, now: Date): string {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const MONTH = new Intl.DateTimeFormat("en-US", { month: "short" });
 const dayNo = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
 
 /**
@@ -54,7 +53,7 @@ export function fmtWhen(iso: Iso, now: Date): string {
   if (back === 0) return `Today, ${clock}`;
   if (back === 1) return `Yesterday, ${clock}`;
   const year = t.getFullYear() === now.getFullYear() ? "" : `, ${t.getFullYear()}`;
-  return `${MONTH.format(t)} ${t.getDate()}${year}, ${clock}`;
+  return `${t.toLocaleDateString("en-US", { month: "short", day: "numeric" })}${year}, ${clock}`;
 }
 
 // At most two units: the third is below the precision anything here is measured to. null is not

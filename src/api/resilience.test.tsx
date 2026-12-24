@@ -72,7 +72,7 @@ describe("after an outage", () => {
     await screen.findByRole("heading", { name: "The dashboard cannot open" });
     up = true;
     act(() => { vi.advanceTimersByTime(60_000); });
-    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    expect(await within(await screen.findByRole("navigation", { name: "Breadcrumb" })).findByText("Overview")).toBeInTheDocument();
   });
 });
 
