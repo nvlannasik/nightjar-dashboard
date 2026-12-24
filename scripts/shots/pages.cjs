@@ -1,0 +1,75 @@
+// Every page, in both schemes at 390, 820, 1440 and 1920, held to the checks of lib.cjs and to its own.
+const { run, fail, watch, wider, controls, frames } = require("./lib.cjs");
+
+const WIDTHS = [390, 820, 1440, 1920];
+// [name, path, the Overview's state or "", extra check]
+const PAGES = [
+  ["overview", "/", "drawn"], ["overview-real", "/", "real"], ["overview-empty", "/", "empty"],
+  ["incidents", "/incidents"], ["incidents-filtered", "/incidents?severity=critical&verdict=worse"],
+  ["incident", "/incidents/112"], ["incident-bare", "/incidents/106"], ["incident-long", "/incidents/303"],
+  ["postmortems", "/postmortems"], ["postmortem", "/incidents/112/postmortem"], ["digests", "/digests"],
+  ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
+];
+
+// In the page: the incident's way lies across on a wide page and hangs down on a phone, and a block of the page never touches the next.
+function incidentChecks(narrow) {
+  const p = [];
+  const steps = [...document.querySelectorAll(".nj-way > li")].map((li) => li.getBoundingClientRect());
+  if (steps.length > 1) {
+    const down = steps[1].top >= steps[0].bottom - 1;
+    if (down !== narrow) p.push(`the way ${down ? "hangs down" : "lies across"} where it should ${narrow ? "hang down" : "lie across"}`);
+  }
+  document.querySelectorAll(".nj-aside nav a, nav[aria-labelledby=on-this-page] a").forEach((a) => {
+    if (a.getBoundingClientRect().height < 24) p.push(`contents entry ${a.textContent} is under 24px tall`);
+  });
+  return p;
+}
+
+// In the page: the blocks of the sheet stand apart (a margin reset once put a title row flush on the next block).
+function gaps() {
+  const kids = [...document.querySelector("main").children].filter((e) => e.getClientRects().length && !e.classList.contains("nj-sr"));
+  return kids.slice(1).flatMap((e, i) => {
+    const gap = e.getBoundingClientRect().top - kids[i].getBoundingClientRect().bottom;
+    return gap < 0 ? [`${kids[i].className.split(" ")[0] || kids[i].tagName} overlaps ${e.className.split(" ")[0] || e.tagName} (${gap.toFixed(0)}px)`] : [];
+  });
+}
+
+async function pages(b, servers) {
+  for (const scheme of ["light", "dark"]) for (const width of WIDTHS) {
+    const ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, colorScheme: scheme });
+    for (const [name, path, state = "drawn"] of PAGES) {
+      // The fixtures have no harness for incident 303: the page asks, is told 404 and leaves the section out; the browser logs it.
+      const page = await watch(await ctx.newPage(), `${name} ${width} ${scheme}`, (t) => name === "incident-long" && /status of 404/.test(t));
+      await page.goto(`${servers[state] || servers.drawn}${path}`);
+      await page.waitForSelector("main h1");
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({ path: `${run.out}/${name}-${width}-${scheme}.png`, fullPage: true });
+      const problems = [...await page.evaluate(wider), ...await page.evaluate(frames), ...await page.evaluate(gaps), ...await page.evaluate(controls)];
+      if (name === "incident") problems.push(...await page.evaluate(incidentChecks, width < 600));
+      console.log(name, width, scheme, problems.length ? problems.join("; ") : "ok");
+      if (problems.length) fail();
+      await page.csp();
+      await page.close();
+    }
+    await ctx.close();
+  }
+}
+
+// The sign-in page is no part of the shell: it is shot signed out, which the interception below says.
+async function signIn(b, base) {
+  for (const scheme of ["light", "dark"]) for (const width of WIDTHS) {
+    const ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, colorScheme: scheme });
+    const page = await watch(await ctx.newPage(), `sign-in ${width} ${scheme}`);
+    await page.route("**/api/v1/auth/me", (r) => r.fulfill({ status: 401, json: { error: { code: "unauthenticated", message: "x" } } }));
+    await page.goto(`${base}/sign-in`);
+    await page.waitForSelector("form");
+    await page.screenshot({ path: `${run.out}/sign-in-${width}-${scheme}.png` });
+    const problems = [...await page.evaluate(wider), ...await page.evaluate(controls)];
+    console.log("sign-in", width, scheme, problems.length ? problems.join("; ") : "ok");
+    if (problems.length) fail();
+    await page.csp();
+    await ctx.close();
+  }
+}
+
+module.exports = { pages, signIn, PAGES };
