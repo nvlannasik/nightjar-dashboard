@@ -34,6 +34,7 @@ const LONG_STEP = 160;
 const STEP = /^\s*\d+[.)]\s+(.*)$/;
 // Only these two labels are dropped: the chain says them. "Hypothesis:", "Unconfirmed:", "Because (hypothesis):" stay, they are what the claim is.
 const DROPPED = /^(?:\*(?:symptom|because):\*|(?:symptom|because):)\s*/i;
+const MARK = /^\s*(?:\p{Extended_Pictographic}|:[a-z0-9_+-]+:)/u;
 const SECTION_HEADING = /^\*([^*\n]+)\*$/;
 const FENCE = /^\s*```/;
 
@@ -62,14 +63,14 @@ function causeNode(lines: string[]): ReactNode {
   const lead: string[] = [];
   const steps: string[] = [];
   const tail: string[] = [];
-  for (const line of lines) {
+  lines.forEach((line, i) => {
     const m = STEP.exec(line);
     if (tail.length === 0 && m) steps.push(m[1]!.trim());
     else if (steps.length === 0) lead.push(line);
-    // after the steps, a blank line or a line that opens with a mark (⛔) ends them; any other line wraps the step
-    else if (tail.length > 0 || line.trim() === "" || /^\s*[^\p{L}\p{N}\s*_`"'([-]/u.test(line)) tail.push(line);
-    else steps[steps.length - 1] += ` ${line.trim()}`;
-  }
+    // after the steps: a blank line ends them unless a step follows, a pictograph or an emoji code ends them; any other line wraps the step
+    else if (tail.length > 0 || (line.trim() === "" ? !STEP.test(lines.slice(i + 1).find((l) => l.trim() !== "") ?? "") : MARK.test(line))) tail.push(line);
+    else if (line.trim() !== "") steps[steps.length - 1] += ` ${line.trim()}`;
+  });
   if (steps.length === 0) return null;
   const items = steps.map((t) => {
     const text = t.replace(DROPPED, "");

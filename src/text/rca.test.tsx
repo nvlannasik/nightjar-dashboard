@@ -303,6 +303,8 @@ describe("<Rca> on a template RCA", () => {
     ["numbers inside", "*Root Cause*\n1. *Symptom:* exit code 137, 6 restarts in 40 minutes\n2. *Because:* limit 256Mi, peak 251Mi"],
     ["bullets", "*Root Cause*\n• the pods restart\n• the cache grows — _loki_"],
     ["prose", "*Root Cause*\nThe probe moved. The port did not."],
+    ["blank lines between steps", "*Root Cause*\n1. *Symptom:* slow\n\n2. *Because:* the cache grows\n\n3. *Because:* no eviction"],
+    ["a wrapped line that opens with a dash", "*Root Cause*\n1. *Symptom:* slow\n2. *Because:* the cache grows\n— _k8s_events_ `orders-api`\n3. *Because:* no eviction"],
     ["emoji marks", "*📍 Root Cause*\n1. *Symptom:* slow ⚠️\n⛔ *Not visible from here:* x"],
   ])("every word of the cause (%s) is on the page, but for the two labels, the marks and the step numbers", (_n, cause) => {
     const text = `${cause.replace(/\\n/g, "\n")}\n\n*Evidence*\n• a — b`.replace(/\\"/g, '"');
@@ -316,6 +318,17 @@ describe("<Rca> on a template RCA", () => {
     // the two labels are the only words allowed to go (once each, as many times as a step has one)
     const dropped = new Set(["symptom", "because"]);
     for (const w of words) if (!dropped.has(w)) expect(` ${page} `.includes(` ${w} `), `"${w}" is missing`).toBe(true);
+  });
+  it("blank lines between the steps do not end the chain; a dash that opens a wrapped line stays in its step", () => {
+    const c = dom(["*Root Cause*", "1. *Symptom:* slow", "", "2. *Because:* the cache grows", "— _k8s_events_ `orders-api`", "", "3. *Because:* no eviction", "", "A closing remark.", "", "*Evidence*", "• a — b"].join("\n"));
+    expect(c.querySelectorAll("ol.nj-chain > li")).toHaveLength(3);
+    expect(c.querySelectorAll(".nj-chain li")[1]).toHaveTextContent("orders-api");
+    expect(c.querySelector(".nj-chain")!.nextElementSibling).toHaveTextContent("A closing remark.");
+  });
+  it("an emoji code ends the steps like a pictograph", () => {
+    const c = dom(["*Root Cause*", "1. *Symptom:* slow", ":no_entry: *Not visible from here:* x", "", "*Evidence*", "• a — b"].join("\n"));
+    expect(c.querySelectorAll(".nj-chain li")).toHaveLength(1);
+    expect(c.querySelector(".nj-chain")!.nextElementSibling).toHaveTextContent(":no_entry:");
   });
   it("a cause that is not steps is text", () => {
     const c = dom(["*Root Cause*", "The probe moved.", "", "*Evidence*", "• a — b"].join("\n"));
