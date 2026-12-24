@@ -39,6 +39,13 @@ describe("the four facts, drawn", () => {
     expect(fact("Resolved").querySelector(".nj-spark")).toHaveAttribute("data-tone", "leaf");
     expect(fact("Model cost").querySelector(".nj-spark")).toHaveAttribute("data-tone", "twilight");
   });
+  it("the lines are running figures: quiet days do not cut them to pieces", async () => {
+    await mount();
+    for (const name of ["Resolved", "Time to resolve"]) {
+      const d = fact(name).querySelector(".nj-spark path[stroke]")!.getAttribute("d")!;
+      expect(d.match(/M/g)).toHaveLength(1);
+    }
+  });
   it("what the old Overview showed and the new one drops is not there", async () => {
     await mount();
     for (const gone of ["Replies", "Made it worse", "Outcomes", "Token usage", "updates every 60s"]) expect(screen.queryByText(gone)).toBeNull();
@@ -62,6 +69,10 @@ describe("a figure without a base is a dash with its reason, never a 0", () => {
     await mount({ overview: { ...overview, previous: { ...overview.previous, total: 54, open: 3 } } });
     expect(text("Resolved")).toBe("94%as before");
   });
+  it("a difference that rounds to no seconds is as before, not '0s faster'", async () => {
+    await mount({ overview: { ...overview, mttr_ms: overview.previous.mttr_ms! + 400 } });
+    expect(text("Time to resolve")).toBe("1h 2mas before");
+  });
   it("a lower share is down, and a longer time is slower, both the way of the worse", async () => {
     await mount({ overview: { ...overview, resolved: 45, previous: { total: 54, open: 3, mttr_ms: 32 * 60_000, feedback_total: 0 } } });
     expect(text("Resolved")).toBe("83%down 11 points");
@@ -72,7 +83,8 @@ describe("a figure without a base is a dash with its reason, never a 0", () => {
   it.each([
     ["nothing concluded, two being checked", { pending: 2 }, undefined, "—2 being checked"],
     ["nothing concluded and no remediation ran", {}, { succeeded: 0, failed: 0 }, "—none tried"],
-    ["nothing concluded though a remediation ran", { inconclusive: 1 }, { succeeded: 1, failed: 0 }, "—none concluded"],
+    ["nothing concluded, but one without a verdict", { inconclusive: 1 }, { succeeded: 1, failed: 0 }, "—1 without a verdict"],
+    ["nothing concluded, nothing pending, a remediation ran", {}, { succeeded: 1, failed: 0 }, "—none concluded"],
     ["all held", { recovered: 4 }, undefined, "4 of 4"],
     ["one made it worse outranks the checks", { recovered: 1, worse: 1, pending: 3 }, undefined, "1 of 21 made it worse"],
     ["being checked outranks no verdict", { recovered: 2, unchanged: 1, pending: 2, inconclusive: 1 }, undefined, "2 of 32 being checked"],
@@ -98,7 +110,7 @@ describe("a figure without a base is a dash with its reason, never a 0", () => {
     expect(fact("Resolved").querySelector(".nj-spark")).not.toBeNull();
   });
   it("one point is not a line", async () => {
-    await mount({ overview: { ...overview, series: overview.series.map((p, i) => ({ ...p, mttr_ms: i === 3 ? 5 * 60_000 : null })) } });
+    await mount({ overview: { ...overview, series: overview.series.map((p, i, all) => ({ ...p, mttr_ms: i === all.length - 1 ? 5 * 60_000 : null })) } });
     expect(fact("Time to resolve").querySelector(".nj-spark")).toBeNull();
     expect(fact("Resolved").querySelector(".nj-spark")).not.toBeNull();
   });

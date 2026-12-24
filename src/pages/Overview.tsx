@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { describe } from "../api/messages";
 import { useIncident, useIncidents, useOverview } from "../api/queries";
@@ -27,16 +28,30 @@ export function Overview() {
   // The open list is one page: when it holds fewer than there are, the ones that wait are asked for by themselves.
   const short = !!open.data && open.data.total > open.data.items.length;
   const needs = useIncidents({ state: "needs_you" }, { live: true, enabled: short });
-  const now = useNowAt([...(open.data?.items ?? []), ...(needs.data?.items ?? [])].map((r) => r.progress.until));
-  const q = queue(open.data, short ? needs.data : undefined, now);
-  const detail = useIncident(q.first?.id ?? 0, q.first !== null);
+  const rows = [...(open.data?.items ?? []), ...(needs.data?.items ?? [])];
+  const now = useNowAt(rows.filter((r) => r.progress.stage === "needs_you").map((r) => r.progress.until), rows.map((r) => r.progress.until));
+  // The detail is fresher than the list (up to a minute): when it says an incident no longer waits, that is believed, and
+  // the incident leaves the sentence, the block and the waiting rows together. The first three that wait are looked at.
+  const wait = queue(open.data, short ? needs.data : undefined, now);
+  const details = [useIncident(wait.byEnd[0]?.id ?? 0, wait.byEnd.length > 0), useIncident(wait.byEnd[1]?.id ?? 0, wait.byEnd.length > 1), useIncident(wait.byEnd[2]?.id ?? 0, wait.byEnd.length > 2)];
+  const decided = new Set(details.flatMap((d) => (d.data && d.data.progress.stage !== "needs_you" ? [d.data.id] : [])));
+  const q = queue(open.data, short ? needs.data : undefined, now, decided);
+  const detail = details[Math.max(0, wait.byEnd.findIndex((r) => r.id === q.first?.id))]!;
+  // Once per decision: the lists are asked again at once, instead of at the next minute.
+  const decidedKey = [...decided].sort().join();
+  const refetchLists = () => { void open.refetch(); if (short) void needs.refetch(); };
+  useEffect(() => { if (decidedKey) refetchLists(); }, [decidedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const o = ov.data;
   const total = open.data?.total;
   // The age of the oldest read the top of the page rests on, and whether one of them could not be refreshed.
-  const reads = [open, ov, ...(short ? [needs] : []), ...(q.first ? [detail] : [])].filter((r) => r.data !== undefined);
+  const all = [open, ov, ...(short ? [needs] : []), ...(q.first ? [detail] : [])];
+  const reads = all.filter((r) => r.data !== undefined);
   const at = reads.length ? Math.min(...reads.map((r) => r.dataUpdatedAt)) : 0;
-  const failed = reads.some((r) => r.isError);
+  // A read that failed counts, also when it never had data: something the top rests on is missing.
+  const failed = all.some((r) => r.isError);
+  // The open list is longer than its page: until the rows that wait are known, the page does not say that nothing does.
+  const waitsUnknown = short && needs.data === undefined;
   // No incident ever and no call: the resolved list is of any age, so it settles "ever". While it loads, the page waits as if it were so.
   const quiet = total === 0 && o?.total === 0 && o.tokens.calls === 0;
   const nothing = quiet && (resolved.data ? resolved.data.total === 0 : !resolved.isError);
@@ -68,7 +83,9 @@ export function Overview() {
   return (
     <>
       {head}
-      <Night o={o} asleep={total === 0} title={openSentence(total ?? 0, q.count)} />
+      <Night o={o} asleep={total === 0} title={openSentence(total ?? 0, waitsUnknown ? 0 : q.count)}
+        lede={waitsUnknown ? (needs.isError ? "What waits for you could not be read." : "Checking what waits for you.") : undefined}
+        actions={waitsUnknown && needs.isError ? <Button icon="refresh" busy={needs.isFetching} onClick={() => void needs.refetch()}>Try again</Button> : undefined} />
       <Page>
         {(q.first || q.rows.length > 0) && (
           <div className="nj-top">

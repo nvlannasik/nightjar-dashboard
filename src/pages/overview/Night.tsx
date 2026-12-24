@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import type { components } from "../../api/schema";
 import { Perch, Scene, type Unit } from "../../ui/scene";
 import { fmtInt } from "../../lib/format";
@@ -46,7 +46,7 @@ function Foot({ o }: { o: O }) {
 }
 
 /** The opening of the Overview: the sentence, then the window's incidents as blocks on the branch, one column per day or hour. */
-export function Night({ title, lede, actions, o, asleep }: { title: ReactNode; lede?: ReactNode; actions?: ReactNode; o: O | undefined; asleep: boolean }) {
+function NightView({ title, lede, actions, o, asleep }: { title: ReactNode; lede?: ReactNode; actions?: ReactNode; o: O | undefined; asleep: boolean }) {
   const bird = asleep ? "asleep" : "awake";
   if (!o || o.series.length === 0) {
     return <Scene title={title} lede={lede} actions={actions}><Perch units={[]} label="" bird={bird} /></Scene>;
@@ -57,3 +57,6 @@ export function Night({ title, lede, actions, o, asleep }: { title: ReactNode; l
     </Scene>
   );
 }
+
+/** Memoised: a tick of the page's clock does not draw the picture again. */
+export const Night = memo(NightView);

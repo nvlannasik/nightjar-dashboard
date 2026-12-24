@@ -46,14 +46,41 @@ const byUntil = (a: Row, b: Row) => (end(a) < end(b) ? -1 : end(a) > end(b) ? 1 
  * What waits for a person and what does not, as of `now`. The open list is one page; when it is shorter than its
  * total the `needs_you` list names the rows that wait. `count` also counts the waiting rows that neither list shows.
  */
-export function queue(open: Page | undefined, needs: Page | undefined, now: Date) {
+export function queue(open: Page | undefined, needs: Page | undefined, now: Date, decided: ReadonlySet<number> = new Set()) {
   const rows = new Map<number, Row>();
   for (const r of [...(needs?.items ?? []), ...(open?.items ?? [])]) rows.set(r.id, r);
   const all = [...rows.values()];
   // A proposal whose window ended is no proposal: progressView says so, and so does everything built on it.
-  const waits = (r: Row) => progressView(r.progress, now).kind === "needs";
+  // `decided`: incidents whose own detail (fresher than the list) says they no longer wait.
+  const waits = (r: Row) => !decided.has(r.id) && progressView(r.progress, now).kind === "needs";
   const waiting = all.filter(waits);
-  const first = [...waiting].sort(byUntil)[0] ?? null;
+  const byEnd = [...waiting].sort(byUntil);
+  const first = byEnd[0] ?? null;
   const hidden = needs ? Math.max(0, needs.total - needs.items.length) : 0;
-  return { first, count: waiting.length + hidden, rows: [...waiting.filter((r) => r !== first), ...all.filter((r) => !waits(r))] };
+  return { first, byEnd, count: waiting.length + hidden, rows: [...waiting.filter((r) => r !== first), ...all.filter((r) => !waits(r))] };
 }
+
+/** How many buckets a running figure takes in: a week of a month, three days of a week, six hours of a day. */
+const SPAN = { "30d": 7, "7d": 3, "24h": 6 } as const;
+
+/**
+ * The line of a fact as running figures: each point is taken over the last buckets up to it, as a sum over a sum
+ * (never a mean of percentages), so that quiet days do not cut the line to pieces. null only where the whole stretch has no base.
+ */
+export function running(series: Point[], range: O["range"], part: (p: Point) => [number, number]): (number | null)[] {
+  const span = SPAN[range];
+  return series.map((_, i) => {
+    const [num, den] = series.slice(Math.max(0, i - span + 1), i + 1).map(part).reduce(([a, b], [n, d]) => [a + n, b + d], [0, 0]);
+    return den > 0 ? num / den : null;
+  });
+}
+
+export const resolvedShare = (p: Point): [number, number] => [p.resolved, p.count];
+/** Weighted by the incidents each bucket resolved: a bucket with no mean has no weight. */
+export const resolveTime = (p: Point): [number, number] => (p.mttr_ms === null ? [0, 0] : [p.mttr_ms * p.resolved, p.resolved]);
+export const heldShare = (p: Point): [number, number] => [p.held, p.checked];
+
+/** Tokens per bucket; a bucket with no call is 0, not a gap. */
+export const tokensOf = (series: Point[]): number[] => series.map((p) => p.tokens);
+/** Cost per bucket: 0 where there was no call, null where there were calls and none has a price. */
+export const costOf = (series: Point[]): (number | null)[] => series.map((p) => (p.tokens === 0 ? 0 : p.cost_usd));

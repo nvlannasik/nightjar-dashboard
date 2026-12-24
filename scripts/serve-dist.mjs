@@ -97,7 +97,7 @@ function fixtureApi(method, url) {
     case path === "/users": return [200, { items: users }];
     case path === "/overview": return night === "ovfail" ? [503, UNAVAILABLE] : [200, overviewFor(url.searchParams.get("range") || "30d")];
     case path === "/incidents": return night === "openfail" && url.searchParams.get("state") === "open" ? [503, UNAVAILABLE] : [200, incidents(url.searchParams)];
-    case path === "/incidents/open-count": return [200, fx.openCount];
+    case path === "/incidents/open-count": return [200, { count: { real: 0, empty: 0, one: 1, twelve: 12 }[night] ?? 3, capped: false }];
     case /^\/incidents\/\d+$/.test(path): return id === ov.proposed.id || id === 211 || id === 212 ? [200, { ...ov.proposed, id, progress: needsMany.find((r) => r.id === id)?.progress ?? ov.proposed.progress }] : id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/harness$/.test(path): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : id === fx.incident.id ? [200, fx.harness] : id === fx.incidentEmpty.id ? [200, { items: [] }] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/postmortem$/.test(path): return id === fx.postmortem.incident_id ? [200, fx.postmortem] : [404, NOT_FOUND];

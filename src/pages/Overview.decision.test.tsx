@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { queryClient } from "../api/queryClient";
 import { apiError, json, mockApi, renderApp, meOf } from "../test/harness";
 import { overview, openCount } from "../test/fixtures";
 import { drawnOpen, drawnResolved, needsRow, proposed } from "../test/overviews";
-import { mount, readerInJakarta, sentence } from "../test/overview";
+import { api, mount, readerInJakarta, sentence } from "../test/overview";
 import type { Page, Row } from "../test/overview";
 
 readerInJakarta();
@@ -55,13 +55,19 @@ describe("the block that asks", () => {
     expect(screen.getByRole("link", { name: "Two more wait for you" })).toHaveAttribute("href", "/incidents?resolved=false");
     expect(sentence()).toBe("Three incidents are open and waiting for you.");
   });
-  it("goes at the moment its window ends, and the sentence changes with it", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  it("goes at the moment its window ends, and the sentence changes with it (on a clock that is moved by hand)", async () => {
+    vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-22T09:00:00Z"));
     const soon = { ...drawnOpen, items: drawnOpen.items.map((r) => (r.id === 201 ? stage(r, "needs_you", "2026-12-22T09:00:02Z") : r)) } as Page;
-    await mount({ open: soon });
+    api({ open: soon });
+    renderApp("/");
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(sentence()).toBe("Three incidents are open. One is waiting for you.");
-    await waitFor(() => expect(screen.queryByText("Needs your approval")).toBeNull(), { timeout: 4000 });
+    expect(screen.getByText("Needs your approval")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.getByText("Needs your approval")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.queryByText("Needs your approval")).toBeNull();
     expect(sentence()).toBe("Three incidents are open.");
     expect(queryClient.getQueryState(["incident", 201])).toBeDefined();
   });
