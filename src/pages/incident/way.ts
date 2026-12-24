@@ -127,8 +127,9 @@ export function wayOf(d: D, now: Date): WayStep[] {
     ? { step: "done", title: "Resolved", note: [at(d.resolved_at), `after ${fmtDuration(Date.parse(d.resolved_at) - from)}`].filter((s) => s !== "after —").join(", ") }
     : { step: "todo", title: "Resolved", note: "" };
   const analysed = d.rca.trim() !== "";
-  // A merged alert was handled inside another incident: it has no way of its own to tell.
-  if (d.parent_id !== null && !analysed && d.remediations.length === 0) return [fired, { step: "done", title: `Merged into #${d.parent_id}`, note: "" }, end];
+  // A merged alert was handled inside another incident: it has no way of its own to tell. (The agent stores a line of its own as its
+  // analysis, "Merged into the incident in this thread", so the parent alone decides.)
+  if (d.parent_id !== null) return [fired, { step: "done", title: `Merged into #${d.parent_id}`, note: "" }, end];
 
   const cause: WayStep = analysed
     ? { step: "done", title: "Cause found", note: [at(d.created_at), d.confidence ? `${d.confidence} confidence` : ""].filter(Boolean).join(", ") }

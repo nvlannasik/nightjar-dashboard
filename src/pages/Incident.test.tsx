@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { queryClient } from "../api/queryClient";
 import { incident, incidentEmpty, incidents, openCount } from "../test/fixtures";
-import { real } from "../test/incidents";
+import { merged, real } from "../test/incidents";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 import { ago, api, fixedClock, MIN, open, section } from "../test/incident";
 
@@ -70,10 +70,19 @@ describe("the night", () => {
     await open(real);
     expect(way()).toEqual(["done|Fired|03:00", "done|Cause found|03:24, high confidence", "none|No fix proposed|", "done|Resolved|04:36, after 1h 36m"]);
   });
-  it("a merged alert says where it was handled, links there, and its way is fired, merged, resolved", async () => {
+  it("a merged alert says where it was handled, links there, and its way is fired, merged, resolved: the text the agent stores for it is no analysis", async () => {
+    await open(merged);
+    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("This alert is part of incident #301. Its investigation and any fix are recorded there.");
+    expect(within(document.querySelector<HTMLElement>(".nj-scene__lede")!).getByRole("link", { name: "#301" })).toHaveAttribute("href", "/incidents/301");
+    expect(way().map((w) => w.split("|")[1])).toEqual(["Fired", "Merged into #301", "Resolved"]);
+    // the alert's own words, as text, and nothing said that is not so
+    expect(section("The agent's note on this alert")).toHaveTextContent("Merged into the incident in this thread (same node).");
+    expect(screen.queryByText("The agent posted the cause")).toBeNull();
+    expect(screen.queryByText(/Cause found|No fix proposed/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "In short" })).toBeNull();
+  });
+  it("a merged alert with no analysis at all is the same", async () => {
     await open(incidentEmpty);
-    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("This alert is part of incident #112. Its investigation and any fix are recorded there.");
-    expect(within(document.querySelector<HTMLElement>(".nj-scene__lede")!).getByRole("link", { name: "#112" })).toHaveAttribute("href", "/incidents/112");
     expect(way().map((w) => w.split("|")[1])).toEqual(["Recorded", "Merged into #112", "Resolved"]);
     expect(screen.queryByRole("heading", { name: "Fixes" })).toBeNull();
   });
@@ -125,6 +134,31 @@ describe("the pane", () => {
     await open({ ...incident, trace_url: "javascript:alert(1)" });
     expect(screen.queryByRole("link", { name: /Trace in Jaeger/ })).toBeNull();
     expect(screen.queryByText("Trace in Jaeger")).toBeNull();
+  });
+  it("says how to reply while nobody confirmed what fixed it, and not after", async () => {
+    await open(real);
+    expect(pane().getByText("Reply in the Slack thread to record what actually fixed it.")).toBeInTheDocument();
+    cleanup();
+    await open();
+    expect(pane().queryByText(/Reply in the Slack thread/)).toBeNull();
+  });
+  it("the alerts that fired with it say when, and that a time is the time it was recorded", async () => {
+    await open();
+    const rel = within(section("Fired with it"));
+    expect(rel.getByRole("link", { name: /HighErrorRate/ })).toHaveTextContent("open, 08:27");
+    expect(rel.getByRole("link", { name: /PodNotReady/ })).toHaveTextContent("resolved, recorded 08:24");
+  });
+  it("the times of what happened carry the exact instant", async () => {
+    await open();
+    expect(section("What happened").querySelector("time[title='2026-12-22 07:55Z']")).not.toBeNull();
+  });
+  it("On this page is a navigation, and the way has no current step once the incident is over", async () => {
+    await open({ ...real });
+    expect(screen.getByRole("navigation", { name: "On this page" })).toBeInTheDocument();
+    expect(document.querySelector(".nj-way [aria-current]")).toBeNull();
+    cleanup();
+    await open();
+    expect(document.querySelector(".nj-way [aria-current=step]")).not.toBeNull();
   });
   it("comes after the page in the markup, so on a phone it is at the end", async () => {
     await open();

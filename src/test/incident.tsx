@@ -34,6 +34,6 @@ export const open = async (d: D = incident, role = "admin", path = `/incidents/$
   return { seen, router };
 };
 /** A section by its heading. */
-export const section = (name: string) => screen.getByRole("heading", { level: 2, name }).closest("section")!;
+export const section = (name: string) => screen.getByRole("heading", { level: 2, name }).closest<HTMLElement>("section, nav")!;
 export const withRem = (o: Partial<R>, extra: Partial<D> = {}): D => ({ ...incident, remediations: [{ ...incident.remediations[0]!, check: null, ...o }], ...extra });
 export const check = (o: Partial<NonNullable<R["check"]>>): NonNullable<R["check"]> => ({ status: "pending", verdict: null, detail: null, checked_at: null, due_at: ago(-4 * MIN), ...o });

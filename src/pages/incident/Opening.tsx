@@ -24,7 +24,7 @@ export function openFor(d: D, now: Date): string {
 
 /** The night of one incident: how bad and how long, what it is, the first sentence of the answer, and the way it has gone. */
 export function Opening({ d, now, lede, clusters, block }: { d: D; now: Date; lede: string; clusters: boolean; block: boolean }) {
-  const merged = d.parent_id !== null && d.rca.trim() === "" && d.remediations.length === 0;
+  const merged = d.parent_id !== null;
   const said = merged
     ? <>This alert is part of incident <Link className="nj-link" to={`/incidents/${d.parent_id}`}>#{d.parent_id}</Link>. Its investigation and any fix are recorded there.</>
     : d.rca.trim() === "" ? "The investigation ended before it had an answer. The Slack thread has the run." : lede;
@@ -41,7 +41,7 @@ export function Opening({ d, now, lede, clusters, block }: { d: D; now: Date; le
       // On a phone the pane is at the end of the page: with no block to carry the thread's link, it stands here.
       foot={!block && d.slack ? <span className="nj-only-phone"><LinkButton href={slackHref(d.slack)} kind="quiet" icon="thread">Open the Slack thread</LinkButton></span> : undefined}
     >
-      <Way steps={wayOf(d, now)} />
+      <Way steps={wayOf(d, now)} over={d.resolved_at !== null} />
     </Scene>
   );
 }

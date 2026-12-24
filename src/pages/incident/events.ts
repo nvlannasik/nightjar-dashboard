@@ -32,10 +32,15 @@ const parse = (at: string | null | undefined): Date | null => {
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
+const VERBS: Record<string, string> = {
+  created: "was created", deployed: "was deployed", "chart-upgrade": "had its chart upgraded", "values-changed": "had its values changed", restart: "was restarted", "spec-change": "was changed",
+};
+
 function change(c: NonNullable<D["changes"]>["changes"][number]): Draft {
-  const rolled = c.kind === "spec-change" ? (c.revision ? `rolled out revision ${c.revision}` : "was changed") : c.kind === "restart" ? "was restarted" : `had a change (${c.kind})`;
+  // A spec change that has a revision is a rollout; every other kind shows its revision, when it has one, after its words.
+  const verb = c.kind === "spec-change" && c.revision ? `rolled out revision ${c.revision}` : `${VERBS[c.kind] ?? `had a change (${c.kind})`}${c.revision ? ` (revision ${c.revision})` : ""}`;
   const fields = (c.diff ?? []).map((d) => `${d.field} ${d.from} → ${d.to}`).join("; ");
-  return { at: c.at, kind: "person", title: `${c.workload} ${rolled}`, text: fields || undefined };
+  return { at: c.at, kind: "person", title: `${c.workload} ${verb}`, text: fields || undefined };
 }
 
 function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
@@ -70,7 +75,7 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
  * fix as it was proposed, decided and checked, each reply, the end. An entry with no readable time stands where the data's
  * order puts it (after the one before it) and shows no time. The day is written where it changes.
  */
-export function eventsOf(d: D, now: Date): EventItem[] {
+export function eventsOf(d: D, now: Date, last?: number): EventItem[] {
   const start = startOf(d);
   const calls = d.usage.reduce((a, b) => a + b.calls, 0);
   const rs = [...d.remediations].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
@@ -81,9 +86,9 @@ export function eventsOf(d: D, now: Date): EventItem[] {
     })),
     { at: start.at, kind: "alert", title: start.fired ? "The alert fired" : "The alert was recorded", text: [d.alertname, d.namespace].filter(Boolean).join(", ") },
     ...d.children.map((c): Draft => ({
-      at: c.fired_at ?? c.created_at, kind: "alert", title: `${c.alertname} fired as well`, text: c.subjects.length ? c.subjects.join(", ") : undefined,
+      at: c.fired_at ?? c.created_at, kind: "alert", title: `${c.alertname} ${c.fired_at ? "fired" : "was recorded"} as well`, text: c.subjects.length ? c.subjects.join(", ") : undefined,
     })),
-    ...(d.rca.trim() === "" ? [] : [{
+    ...(d.rca.trim() === "" || d.parent_id !== null ? [] : [{
       at: d.created_at, kind: "agent", title: "The agent posted the cause",
       text: [d.confidence ? `${d.confidence[0]!.toUpperCase()}${d.confidence.slice(1)} confidence` : "Confidence not rated", calls ? `after ${calls} model ${calls === 1 ? "call" : "calls"}` : ""].filter(Boolean).join(", ") + ".",
     } satisfies Draft]),
@@ -104,7 +109,7 @@ export function eventsOf(d: D, now: Date): EventItem[] {
 
   const own = new Date(start.at);
   let current = Number.isFinite(own.getTime()) ? own : null;
-  return order.map(({ e }) => {
+  const all = order.map(({ e }) => {
     const t = parse(e.at);
     let day: string | null = null;
     if (t) {
@@ -113,4 +118,10 @@ export function eventsOf(d: D, now: Date): EventItem[] {
     }
     return { ...e, at: t ? t.toISOString() : null, time: t ? `${pad(t.getHours())}:${pad(t.getMinutes())}` : "", day };
   });
+  if (last === undefined || all.length <= last) return all;
+  // The newest few keep the day they belong to: the first of them writes it, whatever the entries before it said.
+  const shown = all.slice(-last);
+  const first = shown[0]!;
+  const t = parse(first.at);
+  return t && first.day === null ? [{ ...first, day: dayOf(t, new Date(now)) }, ...shown.slice(1)] : shown;
 }

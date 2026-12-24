@@ -41,8 +41,8 @@ describe("wayOf", () => {
   });
   it("a merged alert is fired, merged into the other one, resolved", () => {
     expect(way({ ...base, rca: "", parent_id: 7, resolved_at: at(MIN) })).toEqual(["done|Fired|07:55", "done|Merged into #7|", "done|Resolved|08:59, after 1h 4m"]);
-    // its own fix is still what it is
-    expect(way({ ...base, parent_id: 7, remediations: [rem()] })[2]).toMatch(/^done\|The fix was applied/);
+    // the agent stores a line of its own as the analysis of a merged alert: the parent alone decides, whatever else is stored
+    expect(way({ ...base, parent_id: 7, rca: "Merged into the incident in this thread (same node)." }).map((w) => w.split("|")[1])).toEqual(["Fired", "Merged into #7", "Resolved"]);
   });
 
   describe("one fix", () => {

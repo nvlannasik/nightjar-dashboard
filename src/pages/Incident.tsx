@@ -69,10 +69,16 @@ function Loaded({ id }: { id: number }) {
   const block = d ? blockOf(q, now, !!role && atLeast(role, "admin"), follow !== null, (kind, rid) => setAsking({ kind, id: rid })) : null;
   // Parsed once per text, not on every tick of the clock.
   const rca = d?.rca ?? "";
-  const { parts, lede } = useMemo(() => partsOf(rca), [rca]);
+  const merged = d?.parent_id != null;
+  const { parts, lede } = useMemo(() => partsOf(rca, merged), [rca, merged]);
 
-  function sent() {
+  // The button that opened the dialog may be gone when it closes (the block has moved on): the focus goes to the block, or what took its place.
+  function closed() {
     setAsking(null);
+    setTimeout(() => document.querySelector<HTMLElement>(".nj-block")?.focus(), 50);
+  }
+  function sent() {
+    closed();
     setFollow(Date.now());
     void qc.invalidateQueries({ queryKey: ["incident", id] });
     void qc.invalidateQueries({ queryKey: ["incidents"] });
@@ -86,7 +92,7 @@ function Loaded({ id }: { id: number }) {
           <>
             <Opening d={d} now={now} lede={lede} clusters={list.isError || (list.data?.clusters.length ?? 0) > 1} block={block !== null} />
             <Body d={d} now={now} block={block} harness={harness} parts={parts} />
-            {asking && <DecideDialog d={d} id={asking.id} kind={asking.kind} now={now} readAt={q.dataUpdatedAt} onClose={() => setAsking(null)} onSent={sent} onFollow={() => setFollow(Date.now())} />}
+            {asking && <DecideDialog d={d} id={asking.id} kind={asking.kind} now={now} readAt={q.dataUpdatedAt} onClose={closed} onSent={sent} onFollow={() => setFollow(Date.now())} />}
             <p className="nj-sr" role="status">{follow !== null ? "Your decision was sent. Reading the incident again." : ""}</p>
           </>
         )}

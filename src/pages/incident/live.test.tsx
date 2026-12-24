@@ -143,7 +143,7 @@ describe("the contents are addresses the page can open", () => {
   });
   it("an entry is a navigation: Back goes entry by entry, and the path never changes", async () => {
     const { router } = await open();
-    const toc = within(screen.getByRole("heading", { level: 2, name: "On this page" }).closest("section")!);
+    const toc = within(screen.getByRole("navigation", { name: "On this page" }));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.click(toc.getByRole("link", { name: /Fixes/ }));
     await user.click(toc.getByRole("link", { name: /What happened/ }));

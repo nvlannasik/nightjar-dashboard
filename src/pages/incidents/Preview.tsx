@@ -42,7 +42,7 @@ export function Preview({ row, now }: { row: Row; now: Date }) {
       </div>
       {!detail.isError && (decision === "needs" || decision === "working" || decision === "failed") && <Decision small row={row} detail={detail} now={now} />}
       {/* What happened, the newest six, once the detail is there. */}
-      {d && <Events items={eventsOf(d, now).slice(-6).map(drawn)} />}
+      {d && <Events items={eventsOf(d, now, 6).map(drawn)} />}
       <div className="nj-actions">
         {/* A block that asks already leads here with its own button. */}
         <LinkButton to={`/incidents/${row.id}`} kind={decision === "needs" ? "secondary" : "primary"}>Open the incident</LinkButton>

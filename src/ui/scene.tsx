@@ -87,8 +87,9 @@ const WORDS: Record<Step, string> = {
 };
 
 /** The way of one incident along the branch. Each step says its state in words; the first one not done is the current one. */
-export function Way({ steps }: { steps: { step: Step; title: ReactNode; note?: ReactNode }[] }) {
-  const now = steps.findIndex((s) => s.step !== "done");
+export function Way({ steps, over = false }: { steps: { step: Step; title: ReactNode; note?: ReactNode }[]; over?: boolean }) {
+  // An incident that is over has no current step.
+  const now = over ? -1 : steps.findIndex((s) => s.step !== "done");
   return (
     <ol className="nj-way">
       {steps.map((s, i) => (

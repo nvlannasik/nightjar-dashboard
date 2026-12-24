@@ -19,7 +19,7 @@ export type BlockProps = { kind: Kind; title: string; meta?: ReactNode; what?: R
 
 export function Block({ kind, title, meta, what, why, actions, small = false, titled = false }: BlockProps) {
   return (
-    <section className={cx("nj-block", `nj-block--${kind}`, small && "nj-block--small")}>
+    <section tabIndex={-1} className={cx("nj-block", `nj-block--${kind}`, small && "nj-block--small")}>
       {!small && <Mark kind={kind} />}
       <div className="nj-block__text">
         <p className={cx("nj-block__kind", small && !titled && "nj-sr")}>{title}{meta && <> <span>{meta}</span></>}</p>

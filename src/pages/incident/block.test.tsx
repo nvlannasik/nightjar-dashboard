@@ -188,6 +188,15 @@ describe("the decision", () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(post(seen)).toHaveLength(0);
   });
+  it("closing the dialog puts the focus on the block, which is what the button became", async () => {
+    await open(waiting, "admin", "/incidents/302", answers(() => json(202, { status: "executing" })));
+    await user().click(screen.getByRole("button", { name: "Approve" }));
+    await screen.findByRole("dialog");
+    later();
+    await user().click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(block()));
+  });
   it("a double press, a held Enter, sends one call", async () => {
     let n = 0;
     const { seen } = await open(waiting, "admin", "/incidents/302", answers(async () => { n++; await new Promise((r) => setTimeout(r, 400)); return json(202, { status: "executing" }); }));

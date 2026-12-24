@@ -43,4 +43,9 @@ export function Body({ d, now, block, harness, parts }: {
   );
 }
 
-export const partsOf = (rca: string): { parts: Part[]; lede: string } => (rca.trim() === "" ? { parts: [], lede: "" } : analysisOf(rca));
+/** The analysis's sections. A merged alert's text is the agent's own line about it, shown as it is. */
+export function partsOf(rca: string, merged: boolean): { parts: Part[]; lede: string } {
+  if (rca.trim() === "") return { parts: [], lede: "" };
+  const a = analysisOf(rca);
+  return merged ? { parts: a.parts.map((p) => ({ ...p, title: "The agent's note on this alert" })), lede: "" } : a;
+}

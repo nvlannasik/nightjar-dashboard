@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { fmtDate } from "../lib/format";
 
 /** What happened, in the order it happened. `at` is the instant (for `time`'s datetime), `time` what is printed. */
 export function Events({ items }: {
@@ -10,7 +11,7 @@ export function Events({ items }: {
         <Fragment key={i}>
           {e.day && <li className="nj-marker">{e.day}</li>}
           <li data-kind={e.kind}>
-            <time dateTime={e.at ?? undefined}>{e.time}</time>
+            <time dateTime={e.at ?? undefined} title={e.at ? fmtDate(e.at) : undefined}>{e.time}</time>
             <i aria-hidden="true" />
             <p><b>{e.title}</b>{e.text}</p>
           </li>

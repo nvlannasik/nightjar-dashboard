@@ -48,7 +48,7 @@ describe("eventsOf", () => {
   it("each merged alert is an alert of its own", () => {
     // a child with no recorded start stands at the time it was recorded
     expect(lines({ ...bare, children: incident.children }).filter((l) => l.includes("|alert|"))).toEqual([
-      "07:55|alert|The alert fired|KubernetesContainerOomKiller, shop", "08:24|alert|PodNotReady fired as well", "08:27|alert|HighErrorRate fired as well|checkout-gateway",
+      "07:55|alert|The alert fired|KubernetesContainerOomKiller, shop", "08:24|alert|PodNotReady was recorded as well", "08:27|alert|HighErrorRate fired as well|checkout-gateway",
     ]);
   });
 
@@ -113,5 +113,25 @@ describe("eventsOf", () => {
     const e = eventsOf({ ...bare, changes: { changes: [], commits: [{ sha: "abcdef0123", at: "not a date", author: "alice", message: "a commit", url: "https://git.example/c" }], unread: [] } }, now);
     expect(e.map((x) => `${x.time}|${x.title}`)).toEqual(["|a commit", "07:55|The alert fired", "08:20|The agent posted the cause"]);
     expect(e[0]!.at).toBeNull();
+  });
+  it("every kind of change shows its revision when it has one", () => {
+    const c = (kind: string) => ({ at: at(80 * MIN), kind, workload: "deployment/shop", revision: "7", diff: [] });
+    const t = (kind: string) => eventsOf({ ...bare, changes: { changes: [c(kind)], commits: [], unread: [] } }, now)[0]!.title;
+    expect(["created", "deployed", "chart-upgrade", "values-changed", "restart", "spec-change"].map(t)).toEqual([
+      "deployment/shop was created (revision 7)", "deployment/shop was deployed (revision 7)", "deployment/shop had its chart upgraded (revision 7)",
+      "deployment/shop had its values changed (revision 7)", "deployment/shop was restarted (revision 7)", "deployment/shop rolled out revision 7",
+    ]);
+    expect(t("mystery")).toBe("deployment/shop had a change (mystery) (revision 7)");
+  });
+  it("an alert merged into it with no recorded start was recorded, not fired", () => {
+    expect(lines({ ...bare, children: incident.children }).filter((l) => l.includes("PodNotReady"))).toEqual(["08:24|alert|PodNotReady was recorded as well"]);
+  });
+  it("a merged alert has no analysis of its own to announce: the agent's stored line is no cause", () => {
+    expect(lines({ ...bare, parent_id: 301, rca: "Merged into the incident in this thread (same node)." })).toEqual(["07:55|alert|The alert fired|KubernetesContainerOomKiller, shop"]);
+  });
+  it("the newest few keep the day they belong to", () => {
+    const d = { ...bare, resolved_at: new Date(now.getTime() + 20 * 3600_000).toISOString() };
+    expect(eventsOf(d, now, 2).map((e) => `${e.day}|${e.title}`)).toEqual(["Dec 22|The agent posted the cause", "Dec 23|The alert cleared"]);
+    expect(eventsOf(d, now, 9)).toHaveLength(3);
   });
 });

@@ -190,6 +190,8 @@ const remediations: S["Remediation"][] = [
 
 export const incident: S["IncidentDetail"] = {
   ...incidentRows[0]!,
+  // Its last fix was rejected by a person and none is waiting: the stage says so (the drawn incident, with the fix that waits, is `drawn` in serve-dist).
+  progress: { stage: "no_fix", until: null },
   confidence: "high",
   rca,
   slack: { channel: "C0EXAMPLE1", thread_ts: "1797900000.000100" },

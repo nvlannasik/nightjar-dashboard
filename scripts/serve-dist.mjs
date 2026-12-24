@@ -107,7 +107,21 @@ const chk = (o) => ({ status: "pending", verdict: null, detail: null, checked_at
 const at = (stage, until, r, o = {}) => ({ ...waitingNow(), progress: { stage, until }, remediations: [r], ...o });
 let decided = null;
 let repeated = false;
+// The incident as D/pages/Incident.html draws it: fired 65 minutes ago, the cause at 40, fix 1 did not hold, fix 2 waits since 4 minutes.
+const drawn = () => ({
+  ...fx.incident, id: 112, fired_at: iso(-65 * MIN), created_at: iso(-40 * MIN), resolved_at: null, progress: { stage: "needs_you", until: iso(11 * MIN) },
+  remediations: [
+    { ...fx.incident.remediations[0], id: 31, created_at: iso(-34 * MIN), executed_at: iso(-33 * MIN), check: { status: "done", verdict: "unchanged", detail: "1 of 2 pods was ready ten minutes later", checked_at: iso(-23 * MIN), due_at: null } },
+    { ...ic.waiting.remediations[0], id: 501, created_at: iso(-4 * MIN) },
+  ],
+  feedback: [{ ...fx.incident.feedback[0], created_at: iso(-5 * MIN) }],
+});
 const variants = {
+  112: () => drawn(),
+  310: { ...fx.incident, id: 310 },
+  311: { ...ic.merged, id: 311, parent_id: 301 },
+  312: { ...ic.real, id: 312, rca: ic.realRca.replace(/\*📍 Root Cause\*[\s\S]*?\n\n/, "*📍 Root Cause*\nThe checkout slowed down after revision 14 of orders-api.\n1. *Symptom:* `checkout-gateway` returns `504` for `12%` of its requests — _prometheus_query_range_ `rate(x[5m])`\n2. *Because (hypothesis):* the order cache never evicts\n3. *Unconfirmed:* the second pod is next\n⛔ *Not visible from here:* which request pattern fills the cache\n\n") },
+  313: at("held", null, fix({ params: { gitops: true, workload: "deployment/shop/orders-api", helmRelease: { name: "orders-api", namespace: "shop" }, changes: [{ field: "limits.memory", from: "256Mi", to: "384Mi" }] }, result: "PR opened: https://git.example/shop/deploy/pull/18", check: chk({ status: "expired", detail: "closed without merging", checked_at: iso(-MIN) }) }), { id: 313, resolved_at: iso(-30 * MIN) }),
   301: ic.real,
   302: () => (decided === "approve" ? at("applying", null, fix({ status: "executing", executed_at: null })) : decided === "reject" ? at("no_fix", null, fix({ status: "rejected", executed_at: null })) : waitingNow()),
   303: { ...ic.real, id: 303, alertname: "KubernetesPersistentvolumeclaimPendingWithAnExtremelyLongAlertNameForTheNightWatch1234", namespace: "a-namespace-of-exactly-sixty-three-characters-0123456789-abcdefghij" },

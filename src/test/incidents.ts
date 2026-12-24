@@ -95,3 +95,9 @@ export const waiting: S["IncidentDetail"] = {
     params: { kind: "deployment", namespace: "shop", name: "orders-api", container: "orders-api", memory_limit: "384Mi", reason: "Its order cache grew from 90Mi to 251Mi, so the container is killed at its limit." },
   }],
 };
+
+/** An alert the agent merged into another incident: its analysis is the line the agent stores for it. */
+export const merged: S["IncidentDetail"] = {
+  ...real, id: 303, parent_id: 301, rca: "Merged into the incident in this thread (same node).", confidence: null, fired_at: ago(5 * H + 50 * MIN), created_at: ago(5 * H + 40 * MIN),
+  resolved_at: ago(4 * H + 24 * MIN), progress: { stage: "merged", until: null }, usage: [], slack: { channel: "C0EXAMPLE1", thread_ts: "1797900000.000100" },
+};

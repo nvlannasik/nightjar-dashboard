@@ -6,7 +6,7 @@ import { Aside, Section } from "../../ui/page";
 import { Kv, Links } from "../../ui/rows";
 import { At } from "../../ui/time";
 import { Who } from "../../ui/who";
-import { startOf } from "./way";
+import { clockOf, startOf } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 
@@ -38,14 +38,16 @@ export function Pane({ d, now, entries }: { d: D; now: Date; entries: Entry[] })
   return (
     <Aside label="Details">
       <Kv rows={rows} />
+      {!confirmed && <p className="nj-muted nj-small">Reply in the Slack thread to record what actually fixed it.</p>}
       {d.children.length > 0 && (
         <Section title="Fired with it" id="related">
-          <Links items={d.children.map((c) => ({ label: c.alertname, to: `/incidents/${c.id}`, note: c.resolved_at ? "resolved" : "open" }))} />
+          <Links items={d.children.map((c) => ({ label: c.alertname, to: `/incidents/${c.id}`, note: [c.resolved_at ? "resolved" : "open", c.fired_at ? clockOf(c.fired_at, start.at) : `recorded ${clockOf(c.created_at, start.at)}`].join(", ") }))} />
         </Section>
       )}
-      <Section title="On this page">
+      <nav className="nj-sec" aria-labelledby="on-this-page">
+        <h2 id="on-this-page">On this page</h2>
         <Links items={entries.map((e) => ({ label: e.title, to: `#${e.id}`, note: e.count }))} />
-      </Section>
+      </nav>
       {elsewhere.length > 0 && <Section title="Elsewhere"><Links items={elsewhere} /></Section>}
     </Aside>
   );
