@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { digests } from "../test/fixtures";
-import { DigestBody, parseDigest } from "./digest";
+import { DigestBody, digestPlain, parseDigest } from "./digest";
 
 const TEXT = [
   "*🩺 Daily health — 2026-11-24*",
@@ -51,26 +51,29 @@ describe("parseDigest", () => {
 });
 
 describe("<DigestBody>", () => {
-  it("renders sections, rows with the warning tone, hanging subs and separators", () => {
+  it("renders sections of the page, a row with a Warning word, hanging subs and the text of its marks", () => {
     const c = body(TEXT);
-    const sec = c.querySelector("section.digest-sec")!;
-    expect(sec.querySelector("h3.digest-head")).toHaveTextContent("🖥️ Hosts lowest available in 24 h");
-    expect(sec.querySelector(".digest-note")).toHaveTextContent("lowest available in 24 h");
-    const [warn, plain] = [...sec.querySelectorAll("ul.digest-list > li")];
-    expect(warn).toHaveAttribute("data-tone", "warning");
-    expect(warn!.querySelector("p.digest-line")).toHaveTextContent("⚠️ node-a — low 1200Mi of 4000Mi · disk 77%, full in ~9.5 d");
+    const sec = c.querySelector("section.nj-sec")!;
+    expect(sec.querySelector("h2")).toHaveTextContent("Hosts");
+    expect(sec.querySelector("header > span")).toHaveTextContent("lowest available in 24 h");
+    const [warn, plain] = [...sec.querySelectorAll(".nj-lines > .nj-line")];
+    expect(warn!.querySelector(".nj-bad")).toHaveTextContent("Warning");
+    expect(warn!.querySelector(".nj-line__grow > span")).toHaveTextContent("⚠️ node-a — low 1200Mi of 4000Mi · disk 77%, full in ~9.5 d");
     expect(warn!.querySelector("code")).toHaveAttribute("translate", "no");
-    expect(warn!.querySelector(".digest-sep")).toHaveTextContent("·");
-    expect(warn!.querySelector("p.digest-sub")).toHaveTextContent("↳ root disk full in ~9.5 days at -150Mi/day");
-    expect(plain).not.toHaveAttribute("data-tone");
+    expect(warn!.querySelector(".nj-muted")).toHaveTextContent("↳ root disk full in ~9.5 days at -150Mi/day");
+    expect(plain!.querySelector(".nj-bad")).toBeNull();
     expect(plain).toHaveTextContent("node-b — low 480Mi, last heard 2026-11-20 10:00 UTC");
+  });
+  it("names a section by its words: the emoji it starts with is the digest's decoration", () => {
+    const c = body("*🩺 Daily health*\nfine\n\n*🖥️ Hosts*\n• x\n\n*❔ Not read*\n• y");
+    expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Hosts", "Not read"]);
   });
   it("renders the fixture days: a warning on the day that needs a look, none on the others", () => {
     const [bad, ok] = digests.items.map((d) => body(d.text));
-    expect(bad!.querySelectorAll("li[data-tone=warning]")).toHaveLength(1);
-    expect(ok!.querySelector("li[data-tone]")).toBeNull();
-    expect(bad!.querySelectorAll("section.digest-sec")).toHaveLength(4);
-    expect(bad!.querySelector(".digest-note")).toHaveTextContent("lowest available in 24 h · biggest mover · root disk");
+    expect(bad!.querySelectorAll(".nj-bad")).toHaveLength(1);
+    expect(ok!.querySelector(".nj-bad")).toBeNull();
+    expect(bad!.querySelectorAll("section.nj-sec")).toHaveLength(4);
+    expect(bad!.querySelector("header > span")).toHaveTextContent("lowest available in 24 h · biggest mover · root disk");
   });
   it("keeps emphasis out of code spans and honours bold and italic outside them", () => {
     const c = body("*S*\n• `a *b* c` and *bold* with _it_ · end");
@@ -80,13 +83,19 @@ describe("<DigestBody>", () => {
   });
 });
 
+describe("digestPlain", () => {
+  it("takes the markers off a line and keeps every word", () => {
+    expect(digestPlain("2 hosts healthy, *1 needs a look* · `etcd.service` up _a lot_ · snake_case_name")).toBe("2 hosts healthy, 1 needs a look · etcd.service up a lot · snake_case_name");
+  });
+});
+
 describe("<DigestBody> never builds markup from the text", () => {
   it.each([`<img src=x onerror="alert(1)">`, "</section>", "&lt;b&gt;", "[x](javascript:alert(1))"])("%s, in every position", (h) => {
     const t = `*${h}*\n${h}\n\n*Sec ${h}* _(${h})_\n• ${h} \`${h}\`\n↳ ${h}\n${h}`;
     const d = parseDigest(t);
     const c = render(<DigestBody digest={d} />).container;
     expect(c.querySelector("img, script, b, a, [onerror]")).toBeNull();
-    expect(c.querySelectorAll("section.digest-sec")).toHaveLength(1);
+    expect(c.querySelectorAll("section.nj-sec")).toHaveLength(1);
     expect(c.textContent!.split(h).length - 1).toBeGreaterThanOrEqual(5);
   });
 });

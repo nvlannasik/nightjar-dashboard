@@ -1,5 +1,7 @@
 import { Fragment } from "react";
 import type { ReactNode } from "react";
+import { Section } from "../ui/page";
+import { Lines } from "../ui/rows";
 import { weave, type Rule } from "./mrkdwn";
 
 // Ported from the TS dashboard's digest-views.ts. The digest is Slack mrkdwn written by code, not
@@ -72,46 +74,47 @@ const DIGEST: Rule[] = [
   [/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,:;])/g, "strong"],
   [/(^|[\s(])_([^_\n]+)_(?=$|[\s).,:;])/g, "em"],
 ];
-const sep = (s: string): ReactNode =>
-  s.split(" · ").map((p, i) => <Fragment key={i}>{i > 0 && <> <span className="digest-sep">·</span> </>}{p}</Fragment>);
 
-/** One digest line as inline nodes: `*bold*`, `_italic_`, `code` and the ` · ` separators. */
+/** One digest line as inline nodes: `*bold*`, `_italic_` and `code`. */
 export const digestInline = (s: string): ReactNode =>
   s.split(/(`[^`]+`)/).map((part, i) =>
-    i % 2 === 1 ? <code key={i} translate="no">{part.slice(1, -1)}</code> : <Fragment key={i}>{weave(part, DIGEST, sep)}</Fragment>,
+    i % 2 === 1 ? <code key={i} translate="no">{part.slice(1, -1)}</code> : <Fragment key={i}>{weave(part, DIGEST)}</Fragment>,
   );
 
+/** One digest line as plain text, the markers of `digestInline` taken off (for a heading and a pick). */
+export const digestPlain = (s: string): string =>
+  s.replace(/`([^`]+)`/g, "$1").replace(/(^|[\s(])([*_])([^*_\n]+)\2(?=$|[\s).,:;])/g, "$1$3");
+
+// The emoji a section's title starts with is the digest's own decoration: the page names a part by its words.
+const bare = (title: string) => title.replace(/^[^\p{L}\p{N}]+/u, "");
+
 function Block({ block }: { block: DigestBlock }) {
-  if (block.kind === "text") return <p className="digest-text">{digestInline(block.text)}</p>;
+  if (block.kind === "text") return <p>{digestInline(block.text)}</p>;
   return (
-    <ul className="digest-list">
+    <Lines>
       {block.items.map((it, i) => (
-        <li key={i} data-tone={it.warning ? "warning" : undefined}>
-          <p className="digest-line">{digestInline(it.text)}</p>
-          {it.subs.map((s, k) => <p key={k} className="digest-sub">↳ {digestInline(s)}</p>)}
-        </li>
+        <div key={i} className="nj-line">
+          <span className="nj-line__grow">
+            <span>{digestInline(it.text)}</span>
+            {it.subs.map((s, k) => <span key={k} className="nj-muted nj-small">↳ {digestInline(s)}</span>)}
+          </span>
+          {/* the mark stays in the text; the word is for a reader the mark does not reach */}
+          {it.warning && <span className="nj-bad nj-medium">Warning</span>}
+        </div>
       ))}
-    </ul>
+    </Lines>
   );
 }
 
-/** The sections of one digest (the page's card head carries the day and the summary). */
+/** The sections of one digest, each a `Section` of the page (the title and the summary are the page's own). */
 export function DigestBody({ digest }: { digest: Digest }) {
   return (
-    <div className="digest">
+    <>
       {digest.sections.map((s, i) => {
         const blocks = s.blocks.map((b, k) => <Block key={k} block={b} />);
         if (!s.title) return <Fragment key={i}>{blocks}</Fragment>;
-        return (
-          <section key={i} className="digest-sec">
-            <h3 className="digest-head">
-              <span>{digestInline(s.title)}</span>
-              {s.note !== null && <> <span className="digest-note">{digestInline(s.note)}</span></>}
-            </h3>
-            {blocks}
-          </section>
-        );
+        return <Section key={i} title={digestInline(bare(s.title) || s.title)} note={s.note !== null ? digestInline(s.note) : undefined}>{blocks}</Section>;
       })}
-    </div>
+    </>
   );
 }

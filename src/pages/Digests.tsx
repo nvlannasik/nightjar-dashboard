@@ -1,65 +1,75 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { IconRepeat } from "../app/icons";
 import { useDigests } from "../api/queries";
-import type { components } from "../api/schema";
-import { fmtDay, fmtInt } from "../lib/format";
+import { fmtInt } from "../lib/format";
 import { useHashScroll } from "../lib/useHashScroll";
-import { Empty, PageHead } from "../ui/blocks";
-import { QueryView } from "../ui/query";
-import { DigestBody, digestInline, parseDigest } from "../text/digest";
-
-type Row = components["schemas"]["Digest"];
-
-// A <summary> takes phrasing and heading content only, so the day (a heading) and the summary
-// line (a span) are its direct children, laid out by the stylesheet's grid.
-function Day({ row, first }: { row: Row; first: boolean }) {
-  const id = `digest-${row.day}`;
-  const d = parseDigest(row.text);
-  const el = useRef<HTMLDetailsElement>(null);
-  // Where the day STARTS: a newer day arriving makes this one no longer the first, and React
-  // would then shut it under the reader. After mount only the reader and the hash change it.
-  const [start] = useState(first);
-  // A link to a folded day opens it, on the DOM element itself: the browser owns the open state
-  // (the reader's own clicks), and `first` only sets where it starts. The hash is followed on
-  // the open page too; a day the reader folded stays folded until a navigation names it again.
-  const { hash, key } = useLocation();
-  useEffect(() => {
-    let h = hash.slice(1);
-    try { h = decodeURIComponent(h); } catch { /* the raw text is the best guess */ }
-    if (h === id && el.current) el.current.open = true;
-  }, [hash, key, id]);
-  return (
-    <details ref={el} className="card flush digest-day" id={id} open={start}>
-      <summary>
-        <h2 className="card-title"><time dateTime={row.day}>{fmtDay(row.day)}</time></h2>
-        {d.summary && <span className="digest-gist">{digestInline(d.summary)}</span>}
-      </summary>
-      <DigestBody digest={d} />
-    </details>
-  );
-}
+import { useNow } from "../lib/useNow";
+import { DigestBody, digestPlain, parseDigest } from "../text/digest";
+import { Live, Page, PageHead, Pick, Picks, Split } from "../ui/page";
+import { Bone, Read, SceneBones } from "../ui/read";
+import { Scene } from "../ui/scene";
+import { dayInWords, dayName, dayOfHash } from "./digests/days";
 
 /** The API returns at most this many days (the newest); a list of exactly this many is cut. */
 const DIGEST_CUT = 30;
 
-/** What the agent posted each morning, newest first; only the newest day is open. */
+const Waiting = () => (
+  <>
+    <SceneBones label="Loading the digests" />
+    <Page><Bone w="min(560px, 90%)" h={24} /><Bone w="min(640px, 100%)" h={160} /></Page>
+  </>
+);
+
+/** What the agent posted each morning, newest first; one day at a time, the one the address names or the newest. */
 export function Digests() {
   const q = useDigests();
-  const n = q.data?.items.length;
-  // The days are not there until the data is: a hash in the address scrolls once they are.
-  useHashScroll(q.data !== undefined);
+  const now = useNow();
+  const { hash } = useLocation();
+  const items = q.data?.items;
+  // Parsed once per read, not on every tick of the clock.
+  const parsed = useMemo(() => new Map((items ?? []).map((r) => [r.day, parseDigest(r.text)])), [items]);
+  // The day the reader found: a newer one that arrives while the page is open does not move them.
+  const [first, setFirst] = useState<string | null>(null);
+  if (first === null && items?.length) setFirst(items[0]!.day);
+  const named = dayOfHash(hash);
+  const shown = items?.find((r) => r.day === named) ?? items?.find((r) => r.day === first) ?? items?.[0];
+  // On a phone the days are a strip: it is scrolled so that the one shown is seen.
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = strip.current;
+    const at = nav?.querySelector<HTMLElement>("[aria-current=true]");
+    if (!nav || !at) return;
+    const a = at.getBoundingClientRect();
+    const n = nav.getBoundingClientRect();
+    nav.scrollTo?.({ left: nav.scrollLeft + a.left - n.left - (n.width - a.width) / 2 });
+  }, [shown?.day]);
+  useHashScroll(items !== undefined);
+
+  const note = items?.length ? `${items.length === DIGEST_CUT ? "The latest " : ""}${fmtInt(items.length)} day${items.length === 1 ? "" : "s"}` : null;
   return (
     <>
-      <title>Daily digests · Nightjar</title>
-      <PageHead eyebrow="Monitor" title="Daily digests"
-        lede={<>{n ? `${n === DIGEST_CUT ? "The latest " : ""}${fmtInt(n)} day${n === 1 ? "" : "s"} · ` : ""}what the agent posted each morning, newest first: hosts, control plane, what was firing, GitOps, the last day's investigations and the noisy alerts. Built from data, no model.</>} />
-      <QueryView query={q}>
-        {({ items }) => items.length === 0 ? (
-          <Empty headline="No digest yet." icon={<IconRepeat />}
-            next="The first one is posted to the alert channel at DIGEST_TIME (08:00 Asia/Jakarta on dev); @agent digest shows today's in Slack." />
-        ) : <>{items.map((r, i) => <Day key={r.day} row={r} first={i === 0} />)}</>}
-      </QueryView>
+      <PageHead crumbs={["Digests"]} live={q.data && <><Live at={q.dataUpdatedAt} failed={q.isError} />{note && <span className="nj-muted nj-small">{note}</span>}</>} />
+      <Read query={q} what="The daily digests" loading={<Waiting />}>
+        {({ items }) => {
+          if (!shown) return <Scene title="No digest yet" lede={<>The first one is posted to the alert channel at the time set for it. <code translate="no">@agent digest</code> shows today&apos;s in Slack.</>} />;
+          const d = parsed.get(shown.day)!;
+          const words = dayInWords(shown.day, now);
+          return (
+            <>
+              <Scene id={`digest-${shown.day}`} title={d.summary ? digestPlain(d.summary) : `The digest of ${words}`} lede={`${words}. Counted from the record, no model was asked.`} />
+              <Split side="left">
+                <Picks label="Days" ref={strip}>
+                  {items.map((r) => {
+                    const line = parsed.get(r.day)!.summary;
+                    return <Pick key={r.day} to={`#digest-${r.day}`} title={dayName(r.day, now)} sub={line ? digestPlain(line) : undefined} current={r.day === shown.day} />;
+                  })}
+                </Picks>
+                <Page><DigestBody digest={d} /></Page>
+              </Split>
+            </>
+          );
+        }}
+      </Read>
     </>
   );
 }

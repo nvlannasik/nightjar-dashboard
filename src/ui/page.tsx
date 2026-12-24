@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
 import { openFinder } from "../app/finder";
 import { fmtElapsed } from "../lib/format";
@@ -69,7 +69,7 @@ export function Live({ at, failed }: { at: number; failed: boolean }) {
 export const Page = ({ busy, children }: { busy?: boolean; children: ReactNode }) => <div className="nj-page" aria-busy={busy || undefined}>{children}</div>;
 
 /** A part of a page under its title (a heading, not a landmark: a page has many). With a note or a way on, they stand in its header. */
-export function Section({ title, id, note, more, children }: { title: string; id?: string; note?: ReactNode; more?: ReactNode; children?: ReactNode }) {
+export function Section({ title, id, note, more, children }: { title: ReactNode; id?: string; note?: ReactNode; more?: ReactNode; children?: ReactNode }) {
   const heading = <h2>{title}</h2>;
   return (
     <section className="nj-sec" id={id}>
@@ -88,7 +88,7 @@ export const Split = ({ side, children }: { side: keyof typeof SIDE; children: R
 export const Aside = ({ label, children }: { label: string; children: ReactNode }) => <aside className="nj-aside" aria-label={label}>{children}</aside>;
 
 /** The things to pick from, on the left of a `Split`. */
-export const Picks = ({ label, children }: { label: string; children: ReactNode }) => <nav className="nj-picks" aria-label={label}>{children}</nav>;
+export const Picks = ({ label, children, ref }: { label: string; children: ReactNode; ref?: Ref<HTMLElement> }) => <nav ref={ref} className="nj-picks" aria-label={label}>{children}</nav>;
 
 /** One thing to pick, a link directly in `Picks` (the stylesheet lays its children out as a column, or a strip on the phone). */
 export const Pick = ({ to, title, sub, current }: { to: string; title: string; sub?: string; current?: boolean }) => (

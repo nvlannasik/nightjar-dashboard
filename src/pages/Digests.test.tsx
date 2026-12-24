@@ -8,7 +8,7 @@ import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 const scrolled: (string | null)[] = [];
 Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.id); };
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
-afterEach(() => { vi.useRealTimers(); scrolled.length = 0; });
+afterEach(() => { vi.useRealTimers(); scrolled.length = 0; delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
 
 const api = (answer: () => Response = () => json(200, digests)) =>
   mockApi({
@@ -16,54 +16,62 @@ const api = (answer: () => Response = () => json(200, digests)) =>
     "GET /digests": answer,
     "GET /incidents/open-count": () => json(200, openCount),
   });
+const SUMMARY = "2 hosts healthy, 1 needs a look · 1 alert firing · 3 investigations";
 const open = async (path = "/digests") => {
   const router = renderApp(path);
-  await screen.findByRole("heading", { level: 1, name: "Daily digests" });
-  await screen.findByText("Tue 22 Dec 2026");
+  await screen.findByRole("navigation", { name: "Days" });
   return router;
 };
-const day = (d: string) => document.getElementById(`digest-${d}`) as HTMLDetailsElement;
+const days = () => within(screen.getByRole("navigation", { name: "Days" }));
+const h1 = () => screen.getByRole("heading", { level: 1 });
 
 describe("an archive that is cut", () => {
-  const days = (n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ ...digests.items[0]!, day: new Date(Date.UTC(2026, 11, 22 - i)).toISOString().slice(0, 10) })) });
-  const first = (n: number) => { api(() => json(200, days(n))); renderApp("/digests"); return screen.findByRole("heading", { level: 1, name: "Daily digests" }); };
+  const many = (n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ ...digests.items[0]!, day: new Date(Date.UTC(2026, 11, 22 - i)).toISOString().slice(0, 10) })) });
   it("says the latest 30 days when it holds exactly 30", async () => {
-    await first(30);
-    expect(await screen.findByText(/^The latest 30 days/)).toBeInTheDocument();
+    api(() => json(200, many(30)));
+    await open();
+    expect(screen.getByText("The latest 30 days")).toBeInTheDocument();
   });
   it("does not at 29", async () => {
-    await first(29);
-    expect(await screen.findByText(/^29 days/)).toBeInTheDocument();
+    api(() => json(200, many(29)));
+    await open();
+    expect(screen.getByText("29 days")).toBeInTheDocument();
     expect(screen.queryByText(/latest/i)).toBeNull();
+  });
+  it("a single day is singular", async () => {
+    api(() => json(200, { items: digests.items.slice(0, 1) }));
+    await open();
+    expect(screen.getByText("1 day")).toBeInTheDocument();
   });
 });
 
-describe("the archive", () => {
-  it("is one card per day, newest first, and only the newest is open", async () => {
+describe("the days", () => {
+  it("lists each day by name with the first line of its summary, the newest marked", async () => {
     api();
     await open();
-    expect(document.title).toBe("Daily digests · Nightjar");
-    expect(screen.getByText(/^3 days/)).toBeInTheDocument();
-    const cards = [...document.querySelectorAll("details.digest-day")];
-    expect(cards.map((c) => c.id)).toEqual(["digest-2026-12-22", "digest-2026-12-21", "digest-2026-12-20"]);
-    expect(cards.map((c) => (c as HTMLDetailsElement).open)).toEqual([true, false, false]);
+    expect(document.title).toBe("Digests · Nightjar");
+    const links = days().getAllByRole<HTMLAnchorElement>("link");
+    expect(links.map((a) => a.firstElementChild!.textContent)).toEqual(["Today", "Yesterday", "Sun 20 Dec"]);
+    expect(links[0]).toHaveTextContent(SUMMARY);
+    expect(links[1]).toHaveTextContent("3 hosts healthy · nothing firing · 1 investigation");
+    expect(links.map((a) => a.getAttribute("aria-current"))).toEqual(["true", null, null]);
+    expect(links.map((a) => new URL(a.href).hash)).toEqual(["#digest-2026-12-22", "#digest-2026-12-21", "#digest-2026-12-20"]);
+    expect(days().queryByText(/\*/)).toBeNull();
   });
-  it("a folded day still shows its summary line, with its mrkdwn read rather than shown raw", async () => {
+  it("shows the newest day when no hash names one: its words as the lede, its summary as the headline", async () => {
     api();
     await open();
-    const folded = day("2026-12-21");
-    const gist = folded.querySelector("summary .digest-gist")!;
-    expect(gist).toHaveTextContent("3 hosts healthy · nothing firing · 1 investigation");
-    expect(day("2026-12-22").querySelector("summary .digest-gist strong")).toHaveTextContent("1 needs a look");
-    expect(day("2026-12-22").querySelector("summary")!.textContent).not.toContain("*");
+    expect(h1()).toHaveTextContent(SUMMARY);
+    expect(screen.getByText("Tuesday, December 22. Counted from the record, no model was asked.")).toBeInTheDocument();
+    expect(screen.queryByText(/Sun 20 Dec/, { selector: "h1" })).toBeNull();
   });
-  it("a summary holds phrasing and heading content only", async () => {
-    api();
+  it("a day with no summary line is headed 'The digest of ...'", async () => {
+    api(() => json(200, { items: [{ day: "2026-12-22", text: "*Hosts*\n• `node-a` · fine", posted_at: "2026-12-22T01:00:00Z" }] }));
     await open();
-    for (const s of document.querySelectorAll("details.digest-day > summary")) expect(s.querySelector("p, div, ul, section")).toBeNull();
-    expect(within(day("2026-12-22").querySelector("summary")!).getByRole("heading", { level: 2 })).toBeInTheDocument();
+    expect(h1()).toHaveTextContent("The digest of Tuesday, December 22");
+    expect(days().getByRole("link")).not.toHaveTextContent("fine");
   });
-  it("reads a calendar day the same in every zone, west of UTC included", async () => {
+  it("is a calendar day in every zone, west of UTC and east of it", async () => {
     const tz = process.env.TZ;
     try {
       for (const z of ["America/Los_Angeles", "Pacific/Kiritimati", "UTC"]) {
@@ -71,86 +79,99 @@ describe("the archive", () => {
         api();
         document.body.innerHTML = "";
         await open();
-        expect(screen.getByText("Tue 22 Dec 2026")).toHaveAttribute("datetime", "2026-12-22");
-        expect(screen.getByText("Mon 21 Dec 2026")).toBeInTheDocument();
-        expect(screen.getByText("Sun 20 Dec 2026")).toBeInTheDocument();
+        expect(screen.getByText("Tuesday, December 22. Counted from the record, no model was asked.")).toBeInTheDocument();
+        expect(days().getAllByRole("link")[2]!.firstElementChild).toHaveTextContent("Sun 20 Dec");
       }
     } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
   });
-  it("shows the sections of an open day, a warning row with its mark, and a ↳ line", async () => {
+  it("shows only one day: the sections of the shown one, a warning row with its mark and a word, a sub line", async () => {
     api();
     await open();
-    const body = day("2026-12-22");
-    expect(within(body).getByRole("heading", { level: 3, name: /Hosts/ })).toBeInTheDocument();
-    expect(body.querySelector('li[data-tone="warning"]')).toHaveTextContent("⚠️ node-b");
-    expect(body.querySelector(".digest-sub")).toHaveTextContent("↳ the lowest point was at 04:10Z");
-  });
-  it("a day can be opened and folded by hand", async () => {
-    api();
-    await open();
-    await userEvent.click(day("2026-12-21").querySelector("summary")!);
-    expect(day("2026-12-21").open).toBe(true);
-    await userEvent.click(day("2026-12-22").querySelector("summary")!);
-    expect(day("2026-12-22").open).toBe(false);
+    const page = document.querySelector<HTMLElement>(".nj-page")!;
+    expect(within(page).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Hosts", "Firing now", "Noisy this week", "Not read"]);
+    expect(within(page).getByText("lowest available in 24 h · biggest mover · root disk")).toBeInTheDocument();
+    const warn = page.querySelector(".nj-line:has(.nj-bad)")!;
+    expect(warn).toHaveTextContent("⚠️ node-b");
+    expect(warn.querySelector(".nj-bad")).toHaveTextContent("Warning");
+    expect(page.querySelectorAll(".nj-bad")).toHaveLength(1);
+    expect(page).toHaveTextContent("↳ the lowest point was at 04:10Z");
+    expect(document.querySelector("details")).toBeNull();
   });
 });
 
-describe("a link to one day", () => {
-  it("#digest-2026-12-20 opens that day and scrolls to it, though the data arrives after the page", async () => {
-    api();
-    await open("/digests#digest-2026-12-20");
-    await waitFor(() => expect(day("2026-12-20").open).toBe(true));
-    expect(scrolled).toContain("digest-2026-12-20");
-    expect(day("2026-12-22").open).toBe(true);
-  });
-  it("a hash that changes on the open page opens that day too, and leaves the others as they were", async () => {
+describe("going to a day", () => {
+  it("a click is a navigation to its hash, so Back goes day by day", async () => {
     api();
     const router = await open();
-    expect(day("2026-12-21").open).toBe(false);
-    await act(() => router.navigate("/digests#digest-2026-12-21"));
-    await waitFor(() => expect(day("2026-12-21").open).toBe(true));
-    expect(scrolled).toContain("digest-2026-12-21");
-    expect(day("2026-12-20").open).toBe(false);
+    await userEvent.click(days().getByRole("link", { name: /Yesterday/ }));
+    expect(router.state.location.hash).toBe("#digest-2026-12-21");
+    expect(h1()).toHaveTextContent("3 hosts healthy · nothing firing · 1 investigation");
+    expect(days().getByRole("link", { name: /Yesterday/ })).toHaveAttribute("aria-current", "true");
+    expect(days().getByRole("link", { name: /Today/ })).not.toHaveAttribute("aria-current");
+    await act(() => router.navigate(-1));
+    expect(h1()).toHaveTextContent(SUMMARY);
   });
-  it("a hash that names no day opens nothing more", async () => {
+  it("a link to a day opens that day, and scrolls to it once the data is there", async () => {
+    api();
+    await open("/digests#digest-2026-12-20");
+    expect(days().getByRole("link", { name: /Sun 20 Dec/ })).toHaveAttribute("aria-current", "true");
+    expect(scrolled).toContain("digest-2026-12-20");
+  });
+  it("a hash that names no day, or no digest, shows the newest", async () => {
     api();
     await open("/digests#digest-1999-01-01");
-    expect([...document.querySelectorAll<HTMLDetailsElement>("details.digest-day")].map((d) => d.open)).toEqual([true, false, false]);
+    expect(days().getAllByRole("link")[0]).toHaveAttribute("aria-current", "true");
+    expect(h1()).toHaveTextContent(SUMMARY);
+  });
+  it("scrolls the strip of the phone so that the day shown is seen", async () => {
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    api();
+    await open("/digests#digest-2026-12-20");
+    expect(scrollTo).toHaveBeenCalled();
   });
 });
 
 describe("the states", () => {
-  it("with no digest says when the first is posted", async () => {
+  it("with no digest says when the first is posted, with none of one cluster's private settings", async () => {
     api(() => json(200, { items: [] }));
     renderApp("/digests");
-    expect(await screen.findByText("No digest yet.")).toBeInTheDocument();
-    expect(screen.getByText(/@agent digest/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "No digest yet" })).toBeInTheDocument();
+    expect(screen.getByText(/The first one is posted to the alert channel at the time set for it\./)).toBeInTheDocument();
+    expect(screen.getByText("@agent digest").tagName).toBe("CODE");
+    expect(screen.queryByText(/DIGEST_TIME|Jakarta/)).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Days" })).toBeNull();
   });
   it("a failed read says so and is not 'No digest yet'", async () => {
     api(() => apiError(503, "unavailable", "down"));
     renderApp("/digests");
-    expect(await screen.findByText("Could not load this.")).toBeInTheDocument();
-    expect(screen.queryByText("No digest yet.")).toBeNull();
-  });
-  it("a single day is singular", async () => {
-    api(() => json(200, { items: digests.items.slice(0, 1) }));
-    renderApp("/digests");
-    expect(await screen.findByText(/^1 day ·/)).toBeInTheDocument();
+    expect(await screen.findByText("The daily digests could not be read")).toBeInTheDocument();
+    expect(screen.queryByText("No digest yet")).toBeNull();
   });
 });
 
 describe("a refetch while the page is open", () => {
-  it("a newer day arriving leaves the day the reader has open open, and starts itself open", async () => {
+  const newer = { day: "2026-12-23", text: digests.items[0]!.text.replace("1 needs a look", "nothing needs a look"), posted_at: "2026-12-23T01:00:00Z" };
+  it("a newer day arriving leaves the reader on the day they are reading", async () => {
+    let items = digests.items;
+    api(() => json(200, { items }));
+    const router = await open();
+    await userEvent.click(days().getByRole("link", { name: /Yesterday/ }));
+    items = [newer, ...digests.items];
+    await act(() => queryClient.invalidateQueries({ queryKey: ["digests"] }));
+    await waitFor(() => expect(days().getAllByRole("link")).toHaveLength(4));
+    expect(router.state.location.hash).toBe("#digest-2026-12-21");
+    expect(days().getByRole("link", { name: /Yesterday/ })).toHaveAttribute("aria-current", "true");
+    expect(days().getAllByRole("link")[0]).not.toHaveAttribute("aria-current");
+  });
+  it("with no hash the reader stays on the day they found, not the new newest", async () => {
     let items = digests.items;
     api(() => json(200, { items }));
     await open();
-    await userEvent.click(day("2026-12-21").querySelector("summary")!);
-    items = [{ day: "2026-12-23", text: digests.items[0]!.text, posted_at: "2026-12-23T01:00:00Z" }, ...digests.items];
+    items = [newer, ...digests.items];
     await act(() => queryClient.invalidateQueries({ queryKey: ["digests"] }));
-    await screen.findByText("Wed 23 Dec 2026");
-    expect(day("2026-12-23").open).toBe(true);
-    expect(day("2026-12-22").open).toBe(true);
-    expect(day("2026-12-21").open).toBe(true);
-    expect(day("2026-12-20").open).toBe(false);
+    await waitFor(() => expect(days().getAllByRole("link")).toHaveLength(4));
+    expect(h1()).toHaveTextContent(SUMMARY);
+    expect(days().getAllByRole("link").map((a) => a.getAttribute("aria-current"))).toEqual([null, "true", null, null]);
   });
 });
