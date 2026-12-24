@@ -69,8 +69,12 @@ describe("eventsOf", () => {
     it("a proposal that waits is `needs`, with what it does", () => {
       expect(lines(waiting(at(-20 * MIN))).at(-1)).toBe("08:56|needs|The agent proposed a fix|Restart orders-api. Waiting for approval.");
     });
-    it("a proposal past its window is the agent's, and does not say it waits", () => {
-      expect(lines(waiting(at(MIN))).at(-1)).toBe("08:56|agent|The agent proposed a fix|Restart orders-api.");
+    it("a proposal past its window by the clock is the agent's, does not say it waits, and says only that the page reads again", () => {
+      expect(lines(waiting(at(MIN))).slice(-2)).toEqual(["08:56|agent|The agent proposed a fix|Restart orders-api.", "|agent|The approval window has passed|Reading the incident again."]);
+    });
+    it("one a read has seen past its window (no longer needs_you) is the proof: nobody approved it in time", () => {
+      const d = { ...waiting(at(MIN)), progress: { stage: "no_fix" as const, until: null } };
+      expect(lines(d).slice(-2)).toEqual(["08:56|agent|The agent proposed a fix|Restart orders-api.", "|agent|Nobody approved the fix in time"]);
     });
     it("proposed, decided by a person, checked: the verdict held is `held`, with the detail", () => {
       const d = { ...bare, remediations: [rem({ check: { status: "done", verdict: "recovered", detail: "the alert cleared", checked_at: at(20 * MIN), due_at: null } })] };
@@ -98,7 +102,7 @@ describe("eventsOf", () => {
     });
     it("a pull request that was never merged is said", () => {
       const d = { ...bare, remediations: [rem({ check: { status: "expired", verdict: null, detail: "closed", checked_at: at(10 * MIN), due_at: null } })] };
-      expect(lines(d).at(-1)).toBe("08:50|agent|The pull request was not merged|closed");
+      expect(lines(d).at(-1)).toBe("08:50|agent|The change was never applied|closed");
     });
     it("a failure and a check that ended without a verdict are said", () => {
       expect(lines({ ...bare, remediations: [rem({ status: "failed" })] })[3]).toBe("08:31|person|Alice approved the fix|It failed.");
@@ -112,10 +116,10 @@ describe("eventsOf", () => {
       "08:55|person|Alice Example replied in Slack|Confirmed cause: The unbounded order cache of 1.9.0. Action: Rolled back to 1.8.0. Outcome: resolved.");
   });
   it("the end is `held` only when a fix is known to have held, else the agent's", () => {
-    expect(lines({ ...bare, resolved_at: at(MIN) }).at(-1)).toBe("08:59|agent|The alert cleared|After 1h 4m.");
+    expect(lines({ ...bare, resolved_at: at(MIN) }).at(-1)).toBe("08:59|agent|The incident was resolved|After 1h 4m.");
     const held = { ...bare, resolved_at: at(MIN), remediations: [rem({ check: { status: "done", verdict: "recovered", detail: null, checked_at: at(20 * MIN), due_at: null } })] };
-    expect(lines(held).at(-1)).toBe("08:59|held|The alert cleared|After 1h 4m.");
-    expect(lines({ ...held, remediations: [rem({ check: { status: "done", verdict: "unchanged", detail: null, checked_at: at(20 * MIN), due_at: null } })] }).at(-1)).toBe("08:59|agent|The alert cleared|After 1h 4m.");
+    expect(lines(held).at(-1)).toBe("08:59|held|The incident was resolved|After 1h 4m.");
+    expect(lines({ ...held, remediations: [rem({ check: { status: "done", verdict: "unchanged", detail: null, checked_at: at(20 * MIN), due_at: null } })] }).at(-1)).toBe("08:59|agent|The incident was resolved|After 1h 4m.");
   });
   it("the day is written where it changes, also before the first entry when it is not the incident's own", () => {
     const e = eventsOf({ ...bare, changes: { changes: [{ at: at(30 * 3600_000), kind: "restart", workload: "deployment/shop", revision: null, diff: [] }], commits: [], unread: [] }, resolved_at: new Date(now.getTime() + 20 * 3600_000).toISOString() }, now);
@@ -143,7 +147,7 @@ describe("eventsOf", () => {
   });
   it("the newest few keep the day they belong to", () => {
     const d = { ...bare, resolved_at: new Date(now.getTime() + 20 * 3600_000).toISOString() };
-    expect(eventsOf(d, now, 2).map((e) => `${e.day}|${e.title}`)).toEqual(["Dec 22|The agent posted the cause", "Dec 23|The alert cleared"]);
+    expect(eventsOf(d, now, 2).map((e) => `${e.day}|${e.title}`)).toEqual(["Dec 22|The agent posted the cause", "Dec 23|The incident was resolved"]);
     expect(eventsOf(d, now, 9)).toHaveLength(3);
   });
 });

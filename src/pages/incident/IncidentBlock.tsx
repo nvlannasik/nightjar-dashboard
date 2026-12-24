@@ -9,7 +9,7 @@ import { Button, LinkButton } from "../../ui/button";
 import { decisionBlock } from "../overview/Decision";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Decision } from "./DecideDialog";
-import { checkView, timeLeft } from "./way";
+import { checkView, closing, HOST_REPORTS, queued, QUEUED, RESTARTED, swept, timeLeft, troubleOf } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
@@ -21,17 +21,14 @@ const pullRequest = (r: R) => safeHref(ADDRESS.exec(r.result ?? "")?.[0]);
 // On a phone the pane comes after the page, so the thread is also at the end of the block.
 const phoneThread = (d: D) => d.slack && <span className="nj-only-phone"><LinkButton href={slackHref(d.slack)} kind="quiet" icon="thread">Slack thread</LinkButton></span>;
 
-function failure(r: R): string {
-  const v = r.check?.verdict;
-  return r.status === "failed" ? "The fix failed" : v === "worse" ? "The fix made it worse" : "The fix did not hold";
-}
-
 /** The block of what asks or is under way, as the words of `Block`; null when the page has none (the incident is over, or nothing is being done). */
-export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, following: string | null, ask: (kind: Decision, id: number) => void): BlockProps | null {
+export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, following: string | null, unchecked: boolean, ask: (kind: Decision, id: number) => void): BlockProps | null {
   const d = q.data;
   if (!d || d.resolved_at) return null;
   const v = progressView(d.progress, now);
   const last = d.remediations.at(-1);
+  // The window ended by this clock and no read has said what became of the fix: no buttons, and nothing is claimed.
+  if (last && closing(d, last, now)) return { kind: "working", title: "The approval window has passed", what: describeFix(last).what, why: "Reading the incident again." };
   if (v.kind === "needs") {
     const open = d.remediations.findLast((r) => r.status === "proposed");
     const thread = d.slack && <LinkButton href={slackHref(d.slack)} kind="primary" icon="thread">Decide in Slack</LinkButton>;
@@ -45,13 +42,19 @@ export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, followi
     ) : admin ? thread : <div className="nj-top">{thread}<p className="nj-dim">Only an admin can decide here.</p></div>;
     return decisionBlock({ row: d, detail: q, now, actions });
   }
+  // The write is done and its check is not stored yet: the page says so for a moment instead of dropping the block.
+  if (last && unchecked && v.kind === "none") {
+    return queued(last)
+      ? { kind: "working", title: QUEUED, what: describeFix(last).what, why: HOST_REPORTS, actions: phoneThread(d) }
+      : { kind: "working", title: "The fix ran", meta: "Waiting for the check", what: describeFix(last).what, actions: phoneThread(d) };
+  }
   if (!last || (v.kind !== "working" && v.kind !== "failed" && v.kind !== "held")) return null;
   const fix = describeFix(last);
   const c = checkView(last, now);
   const detail = last.check?.detail ?? last.result ?? undefined;
   const what = fix.what;
   const thread = d.slack && <LinkButton href={slackHref(d.slack)} icon="thread">Open the Slack thread</LinkButton>;
-  if (v.kind === "failed") return { kind: "failed", title: failure(last), what, why: detail, actions: thread };
+  if (v.kind === "failed") return { kind: "failed", title: troubleOf(last) ?? "The fix did not hold", what, why: swept(last) ? RESTARTED : detail, actions: thread };
   if (v.kind === "held") return { kind: "held", title: "The fix held", what, why: detail, actions: phoneThread(d) };
   if (d.progress.stage === "applying") return { kind: "working", title: "Applying the fix", what, actions: phoneThread(d) };
   if (c.kind === "awaiting") {

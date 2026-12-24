@@ -88,7 +88,7 @@ export function Perch({ units, label, bird = "awake", low = false }: { units: Un
 }
 
 const WORDS: Record<Step, string> = {
-  done: "done", needs: "waits for you", working: "under way", failed: "did not hold", held: "held", none: "not done", todo: "still to come",
+  done: "done", needs: "waits for you", working: "under way", failed: "needs a look", held: "held", none: "not done", todo: "still to come",
 };
 
 /** The way of one incident along the branch. Each step says its state in words; the first one not done is the current one. */

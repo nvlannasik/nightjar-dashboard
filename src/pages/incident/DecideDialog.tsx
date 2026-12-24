@@ -74,6 +74,7 @@ export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFoll
   const fix = r ? describeFix(r) : null;
   const pr = !!r && isPullRequest(r);
   const rows: [string, React.ReactNode][] = [];
+  if (r) rows.push(["Action", <code key="act" translate="no">{r.action}</code>]);
   if (kind === "approve" && fix) {
     // A host is not in a cluster: the fix on `postgresql.service on db-1` runs there.
     const on = [r?.action.startsWith("vm_") ? null : d.cluster, fix.target].filter(Boolean).join(", ");
@@ -85,8 +86,8 @@ export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFoll
     <Dialog open onOpenChange={(open) => { if (!open && !m.isPending) onClose(); }}
       title={approve ? "Approve this fix?" : "Reject this fix?"}
       lede={approve ? fix?.what : "Nothing runs. The agent may propose another one later."}>
+      {r && rows.length > 0 && <Kv rows={rows} />}
       {approve && r && <>
-        {rows.length > 0 && <Kv rows={rows} />}
         <Sent params={r.params} />
         {pr && <p>Opens a pull request. Merging it applies the change.</p>}
       </>}

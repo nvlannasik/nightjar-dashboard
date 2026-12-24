@@ -123,7 +123,7 @@ describe("after a decision the page follows it", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "Approve and run it" })).toBeInTheDocument();
     await settle(11 * 60_000 + 2000);
-    expect(within(dialog).getByRole("alert")).toHaveTextContent("The approval window has passed. Nothing ran.");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("The approval window has passed. Reading the incident again.");
     expect(within(dialog).queryByRole("button", { name: /Approve/ })).toBeNull();
     expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
   });

@@ -9,6 +9,7 @@ import { Block, type BlockProps } from "../../ui/block";
 import type { ReactNode } from "react";
 import { LinkButton } from "../../ui/button";
 import { Bone } from "../../ui/read";
+import { troubleOf } from "../incident/way";
 
 type Row = Pick<components["schemas"]["IncidentRow"], "id" | "alertname" | "namespace" | "progress"> & { root_cause?: string | null };
 type Detail = components["schemas"]["IncidentDetail"];
@@ -49,7 +50,8 @@ export function decisionBlock({ row, detail, now, small = false, actions: own }:
   const ago = r ? `proposed ${fmtElapsed(now.getTime() - Date.parse(r.created_at))} ago` : null;
   const checking = row.progress.stage === "checking";
   // In a pane the state is in words: what is being checked, and for how long still.
-  const title = kind === "needs" ? "Needs your approval" : checking ? "Checking the fix" : v.words;
+  // The stage says only that the fix needs a look; where the fix is read, the precise word stands.
+  const title = kind === "needs" ? "Needs your approval" : checking ? "Checking the fix" : kind === "failed" && r && troubleOf(r) || v.words;
   const meta = (checking ? v.words.split(", ").slice(1).join(", ") || v.words : [ago, ends].filter(Boolean).join(", ")) || undefined;
   const actions = own ?? (small && kind !== "needs" ? undefined : <LinkButton to={to} kind="primary">{!d && detail.isError ? "Open the incident" : "Review the fix"}</LinkButton>);
   const block = { kind, small, titled: small, title, meta } as const;

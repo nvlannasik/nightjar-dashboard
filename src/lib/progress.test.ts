@@ -11,14 +11,14 @@ const CASES: [string, string | null, string[], string, string][] = [
   ["needs_you", at(20), ["done", "done", "needs", "todo"], "Needs you", "needs"],
   ["applying", null, ["done", "done", "working", "todo"], "Applying the fix", "working"],
   ["checking", at(3), ["done", "done", "working", "todo"], "Checking, 3 min left", "working"],
-  ["not_held", null, ["done", "done", "failed", "todo"], "The fix did not hold", "failed"],
+  ["not_held", null, ["done", "done", "failed", "todo"], "The fix needs a look", "failed"],
   ["held", null, ["done", "done", "done", "held"], "The fix held", "held"],
   ["no_fix", null, ["done", "done", "none", "todo"], "No fix under way", "none"],
   ["merged", null, ["done", "done", "none", "none"], "Merged into another", "none"],
   ["fixed_by_agent", null, ["done", "done", "done", "held"], "Fixed by the agent", "held"],
   ["fixed_by_person", null, ["done", "done", "done", "held"], "Fixed by on-call", "held"],
   ["after_fix", null, ["done", "done", "done", "done"], "Cleared after a fix", "cleared"],
-  ["cleared", null, ["done", "done", "none", "done"], "Alert cleared", "cleared"],
+  ["cleared", null, ["done", "done", "none", "done"], "Resolved", "cleared"],
 ];
 
 it.each(CASES)("%s", (stage, until, steps, words, kind) => {

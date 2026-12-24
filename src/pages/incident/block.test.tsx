@@ -35,10 +35,12 @@ describe("a fix that waits for you", () => {
     expect(b.getByText("Only an admin can decide here.")).toBeInTheDocument();
     expect(b.queryByRole("button")).toBeNull();
   });
-  it("past its window nobody can say yes: no block, and the way says it expired", async () => {
+  it("past its window by the clock nobody can say yes, and nothing is claimed until a read says: the block and the way read again", async () => {
     await open({ ...waiting, progress: { stage: "needs_you", until: ago(MIN) } });
-    expect(block()).toBeNull();
-    expect(document.querySelector(".nj-way")).toHaveTextContent("The fix expired");
+    expect(block()).toHaveTextContent("The approval window has passed");
+    expect(within(block()).queryByRole("button")).toBeNull();
+    expect(document.querySelector(".nj-way")).toHaveTextContent("Reading the incident again.");
+    expect(document.querySelector(".nj-way")).not.toHaveTextContent("expired");
   });
   it("an admin with nothing proposed to decide on is led to the thread", async () => {
     await open({ ...waiting, remediations: [] });

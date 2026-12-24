@@ -8,7 +8,7 @@ import { Linkified } from "../../text/mrkdwn";
 import { Params } from "./params";
 
 const KEPT = new Set(["reason", "summary"]);
-import { checkView, fixView } from "./way";
+import { checkView, fixView, queued } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
@@ -30,10 +30,10 @@ function Fix({ d, r, now, one, n }: { d: D; r: R; now: Date; one: boolean; n: nu
   const view = fixView(d, r, now, one, n);
   const said = verdict(r, now);
   const sent = Object.keys(r.params ?? {}).some((k) => !KEPT.has(k)) ? Object.fromEntries(Object.entries(r.params).filter(([k]) => !KEPT.has(k))) : null;
-  const rows: [string, React.ReactNode][] = [["State", view.title + (view.note ? `, ${view.note}` : "")]];
+  const rows: [string, React.ReactNode][] = [["State", view.title + (view.note ? `, ${view.note}` : "")], ["Action", <code key="act" translate="no">{r.action}</code>]];
   if (fix.why) rows.push(["Why", fix.why]);
   if (r.approved_by) rows.push(["Decided by", <Who key="who" p={r.approved_by} />]);
-  if (r.executed_at) rows.push(["Ran", <At key="at" at={r.executed_at} now={now} />]);
+  if (r.executed_at) rows.push([queued(r) ? "Queued" : "Ran", <At key="at" at={r.executed_at} now={now} />]);
   if (said) rows.push(["Check", said]);
   if (r.result) rows.push(["Result", <Linkified key="res" text={r.result} />]);
   return (

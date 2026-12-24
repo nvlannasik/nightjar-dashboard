@@ -18,14 +18,14 @@ export function progressView(p: Progress, now: Date): ProgressView {
     case "needs_you": return left !== null && left <= 0 ? progressView({ stage: "no_fix", until: null }, now) : view(["done", "done", "needs", "todo"], "Needs you", "needs");
     case "applying": return view(["done", "done", "working", "todo"], "Applying the fix", "working");
     case "checking": return view(["done", "done", "working", "todo"], checking(left), "working");
-    case "not_held": return view(["done", "done", "failed", "todo"], "The fix did not hold", "failed");
+    case "not_held": return view(["done", "done", "failed", "todo"], "The fix needs a look", "failed");
     case "held": return view(["done", "done", "done", "held"], "The fix held", "held");
     case "no_fix": return view(["done", "done", "none", "todo"], "No fix under way", "none");
     case "merged": return view(["done", "done", "none", "none"], "Merged into another", "none");
     case "fixed_by_agent": return view(["done", "done", "done", "held"], "Fixed by the agent", "held");
     case "fixed_by_person": return view(["done", "done", "done", "held"], "Fixed by on-call", "held");
     case "after_fix": return view(["done", "done", "done", "done"], "Cleared after a fix", "cleared");
-    case "cleared": return view(["done", "done", "none", "done"], "Alert cleared", "cleared");
+    case "cleared": return view(["done", "done", "none", "done"], "Resolved", "cleared");
     default: return view(["done", "done", "todo", "todo"], unknown(p.stage), "none");
   }
 }

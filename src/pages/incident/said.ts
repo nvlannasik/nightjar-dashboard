@@ -1,10 +1,12 @@
 import type { components } from "../../api/schema";
-import { lapsed, waitsFor } from "./way";
+import { closing, lapsed, waitsFor } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
 
 export const EXPIRED = "The approval window has passed. Nothing ran.";
+export const PASSED = "The approval window has passed. Reading the incident again.";
+export const RESOLVED = "The incident is resolved. Nothing was sent.";
 export const DECIDED = "This was decided already.";
 export const NOT_TAKEN = "It was not taken.";
 export const SENT = "Your decision was sent. Reading the incident again.";
@@ -24,6 +26,9 @@ export function saidOf(d: D, r: R | undefined, now: Date, kind: "approve" | "rej
   if (unknown && !unknown.read) return { text: UNKNOWN, final: false };
   if (!r) return { text: EXPIRED, final: true };
   if (r.status === "proposed" && waitsFor(d, r, now)) return unknown ? { text: NOT_TAKEN, final: false } : null;
+  // The window's end by the browser's clock is not proof: only the agent's word (lapsed) or a read after it (stage no longer needs_you) is.
+  if (r.status === "proposed" && d.resolved_at) return { text: unknown ? "The incident is resolved. Your decision was not taken." : RESOLVED, final: true };
+  if (r.status === "proposed" && closing(d, r, now)) return { text: PASSED, final: true };
   if (r.status === "proposed" || lapsed(r)) return { text: EXPIRED, final: true };
   if (unknown && mine) return { text: kind === "approve" ? (r?.status === "executing" ? "It was taken: the fix is running." : "It was taken.") : "It was taken: the fix was rejected.", final: true };
   return { text: DECIDED, final: true };

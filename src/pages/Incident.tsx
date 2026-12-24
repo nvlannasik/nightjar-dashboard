@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { useHarness, useIncident, useIncidents } from "../api/queries";
@@ -13,14 +13,15 @@ import { Bone, Read, SceneBones } from "../ui/read";
 import { Perch, Scene } from "../ui/scene";
 import { Body, partsOf } from "./incident/Body";
 import { DecideDialog, type Decision } from "./incident/DecideDialog";
+import { useFollow, useRereading } from "./incident/useFollow";
+import { useUnchecked } from "./incident/useUnchecked";
 import { blockOf } from "./incident/IncidentBlock";
 import { harnessEvents } from "./incident/Harness";
 import { Opening } from "./incident/Opening";
 import { NOT_KNOWN, SENT } from "./incident/said";
-import { waitsFor } from "./incident/way";
+import { closing } from "./incident/way";
 
 const FOLLOW_EVERY_MS = 2000;
-const FOLLOW_FOR_MS = 3 * 60_000;
 
 function Missing({ id }: { id: string }) {
   return (
@@ -40,9 +41,11 @@ const Waiting = () => (
 function Loaded({ id }: { id: number }) {
   const qc = useQueryClient();
   // After a decision the page asks every 2 seconds, until the stage has left `needs_you` and `applying` or for 3 minutes.
-  // `fix` is set while it is not known whether the decision on that fix was taken (its answer was lost).
-  const [follow, setFollow] = useState<{ at: number; fix?: number } | null>(null);
-  const q = useIncident(id, true, follow === null ? true : FOLLOW_EVERY_MS);
+  // `fix` is set while it is not known whether the decision on that fix was taken (its answer was lost): that is followed until a read says.
+  const [follow, setFollow, slowed] = useFollow();
+  const unchecked = useUnchecked();
+  const fast = (follow !== null && slowed !== follow.at) || unchecked.fresh();
+  const q = useIncident(id, true, fast ? FOLLOW_EVERY_MS : true);
   const [asking, setAsking] = useState<{ kind: Decision; id: number } | null>(null);
   // A read_only user's request would be a 403, and a 403 replaces the whole page with Forbidden.
   const role = useMe().data?.user.role;
@@ -54,20 +57,19 @@ function Loaded({ id }: { id: number }) {
   const stage = d?.progress.stage;
   const now = useNowAt(
     stage === "needs_you" ? [d?.progress.until] : [],
-    [d?.progress.until, ...(d?.remediations.map((r) => r.check?.due_at) ?? [])],
+    [d?.progress.until, unchecked.until, ...(d?.remediations.map((r) => r.check?.due_at) ?? [])],
   );
   useHashScroll(d !== undefined);
 
-  useEffect(() => {
-    if (follow === null) return;
-    const t = setTimeout(() => setFollow(null), Math.max(0, follow.at + FOLLOW_FOR_MS - Date.now()));
-    return () => clearTimeout(t);
-  }, [follow]);
+  const last = d?.remediations.at(-1);
+  // The window ended and the last read still says it is open: the read happens now, and again until it says what became of it.
+  useRereading(!!d && !!last && closing(d, last, now), id);
+  const waiting = unchecked.observe(d, now);
   if (follow !== null && d && q.dataUpdatedAt >= follow.at) {
-    // The first read made after a lost answer: a fix still waiting was not taken; anything else goes on as after an accepted one.
+    // The first read made after a lost answer: a fix still proposed was not taken; anything else goes on as after an accepted one.
     const fix = d.remediations.find((r) => r.id === follow.fix);
-    if (follow.fix !== undefined) setFollow(fix && waitsFor(d, fix, now) ? null : { at: follow.at });
-    else if (stage !== undefined && stage !== "needs_you" && stage !== "applying") setFollow(null);
+    if (follow.fix !== undefined) setFollow(fix?.status === "proposed" ? null : { at: follow.at });
+    else if (stage !== undefined && stage !== "needs_you" && stage !== "applying" && !waiting) setFollow(null);
   }
   const said = follow === null ? null : follow.fix === undefined ? SENT : NOT_KNOWN;
 
@@ -75,7 +77,7 @@ function Loaded({ id }: { id: number }) {
   const harness = dev && !missing && (!h.data || harnessEvents(h.data.items).length > 0) ? h : null;
   const title = d ? titleOf(d) : `Incident #${id}`;
   // A decision that was sent (accepted, or its answer lost) is followed: no live buttons until the read says what became of it.
-  const block = d ? blockOf(q, now, !!role && atLeast(role, "admin"), said, (kind, rid) => setAsking({ kind, id: rid })) : null;
+  const block = d ? blockOf(q, now, !!role && atLeast(role, "admin"), said, waiting, (kind, rid) => setAsking({ kind, id: rid })) : null;
   // Parsed once per text, not on every tick of the clock.
   const rca = d?.rca ?? "";
   const merged = d?.parent_id != null;

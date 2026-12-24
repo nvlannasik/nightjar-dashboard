@@ -65,7 +65,7 @@ describe("the open incidents under the block", () => {
     const changed: Page = { ...drawnOpen, items: drawnOpen.items.map((r) => (r.id === 202 ? { ...r, progress: { stage: "not_held" as const, until: null } } : r)) };
     api({ open: changed });
     await queryClient.refetchQueries({ queryKey: ["incidents"] });
-    await waitFor(() => expect(rows()[0]).toHaveTextContent("The fix did not hold"));
+    await waitFor(() => expect(rows()[0]).toHaveTextContent("The fix needs a look"));
     expect(rows()[0]).toHaveClass("nj-changed");
     expect(rows()[1]).not.toHaveClass("nj-changed");
   });

@@ -47,7 +47,7 @@ describe("recently resolved", () => {
     expect(rows[0]).toHaveTextContent("High error rate in shopFixed by the agent");
     expect(rows[0]).toHaveTextContent("19h ago");
     expect(rows[0]!.querySelector(".nj-state svg")).not.toBeNull();
-    expect(rows[1]).toHaveTextContent("Alert cleared");
+    expect(rows[1]).toHaveTextContent("Resolved");
     expect(rows[2]).toHaveTextContent("Fixed by on-call");
     expect(within(section("Recently resolved")).getByRole("link", { name: "All incidents" })).toHaveAttribute("href", "/incidents");
   });

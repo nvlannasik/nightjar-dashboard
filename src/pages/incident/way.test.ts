@@ -62,7 +62,7 @@ describe("wayOf", () => {
       expect(way(waiting())).toEqual(["done|Fired|07:55", "done|Cause found|08:20, high confidence", "needs|The fix waits for you|since 08:50", "todo|Checked|", "todo|Resolved|"]);
     });
     it("proposed and past its window expired: nobody approved it in time", () => {
-      expect(way(waiting({}, at(MIN)))[2]).toBe("none|The fix expired|nobody approved it in time");
+      expect(way(waiting({}, at(MIN)))[2]).toBe("working|The approval window has passed|Reading the incident again.");
       expect(way(of([rem({ status: "proposed", executed_at: null })]))[2]).toBe("none|The fix expired|nobody approved it in time");
     });
     it("rejected says by whom, and the dashboard is named as such", () => {
@@ -74,14 +74,14 @@ describe("wayOf", () => {
     });
     it("an alert that cleared inside the window says that the fix was not needed, not that nobody approved it", () => {
       const r = rem({ status: "rejected", executed_at: null, approved_by: null, created_at: at(30 * MIN) });
-      expect(way(of([r], { resolved_at: at(20 * MIN) }))[2]).toBe("none|The fix was not needed any more|the alert cleared first");
+      expect(way(of([r], { resolved_at: at(20 * MIN) }))[2]).toBe("none|The fix was not needed any more|the incident was resolved first");
       expect(way(of([r], { resolved_at: at(5 * MIN) }))[2]).toBe("none|The fix expired|nobody approved it in time");
     });
     it("a pull request that was never merged is not applied; one with no check yet is opened", () => {
       const pr = { gitops: true, helmRelease: { name: "shop", namespace: "shop" } };
-      expect(way(of([rem({ params: pr, check: check({ status: "expired", detail: "closed without merging" }) })]))[2]).toBe("none|The pull request was not merged|closed without merging");
+      expect(way(of([rem({ params: pr, check: check({ status: "expired", detail: "closed without merging" }) })]))[2]).toBe("none|The change was never applied|closed without merging");
       expect(way(of([rem({ params: pr })]))[2]).toBe("done|Pull request opened|08:51");
-      expect(way(of([rem()]))[2]).toBe("done|The fix was applied|no verdict");
+      expect(way(of([rem()]))[2]).toBe("done|The fix was applied|not checked");
     });
     it("approved or executing is being applied, and a check is still to come", () => {
       for (const status of ["approved", "executing"]) {
@@ -108,7 +108,7 @@ describe("wayOf", () => {
     });
     it.each([["abandoned"], ["done"]])("a check that ended (%s) without a verdict, or none at all, is applied, with no verdict", (status) => {
       expect(way(of([rem({ check: check({ status }) })]))[2]).toBe("done|The fix was applied|no verdict");
-      expect(way(of([rem()]))[2]).toBe("done|The fix was applied|no verdict");
+      expect(way(of([rem()]))[2]).toBe("done|The fix was applied|not checked");
     });
   });
 

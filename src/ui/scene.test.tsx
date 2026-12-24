@@ -151,7 +151,7 @@ describe("Way", () => {
     const li = ol.querySelectorAll("li");
     expect([...li].map((l) => l.dataset.step)).toEqual(["done", "done", "failed", "needs", "todo"]);
     expect(li[0]).toHaveTextContent("Fired, done07:55");
-    expect(li[2]).toHaveTextContent("did not hold");
+    expect(li[2]).toHaveTextContent("needs a look");
     expect(li[3]).toHaveTextContent("waits for you");
     expect(li[4]).toHaveTextContent("still to come");
     expect(li[3]!.querySelector("svg circle")).not.toBeNull();

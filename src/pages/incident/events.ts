@@ -4,7 +4,7 @@ import { analysisKind, ratedConfidence } from "../../text/analysis";
 import { safeHref } from "../../lib/safeHref";
 import { describeFix } from "../../lib/titles";
 import { whoText } from "../../ui/who";
-import { checkView, dayOf, lapsed, startOf, waitsFor } from "./way";
+import { checkView, closing, dayOf, lapsed, queued, QUEUED, HOST_REPORTS, OUTCOME_UNKNOWN, RESTARTED, startOf, swept, unneeded, waitsFor } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
@@ -54,9 +54,16 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
     text: `${sentence(describeFix(r).what)}${waits ? " Waiting for approval." : ""}`,
   }];
   if (lapsed(r)) out.push({ at: undefined, kind: "agent", title: `Nobody approved ${S} in time` });
-  else if (r.status === "rejected") out.push({ at: r.executed_at, kind: "person", title: who ? `${who} rejected ${S}` : `${cap} was rejected` });
-  else if (r.status !== "proposed") {
-    out.push({ at: r.executed_at, kind: "person", title: who ? `${who} approved ${S}` : `${cap} was applied`, text: r.status === "failed" ? "It failed." : undefined });
+  else if (r.status === "proposed") {
+    // Past the window the browser's clock alone proves nothing: until a read says, the page only says that it reads again.
+    if (closing(d, r, now)) out.push({ at: undefined, kind: "agent", title: "The approval window has passed", text: "Reading the incident again." });
+    else if (!waits) out.push({ at: undefined, kind: "agent", title: unneeded(d, r) ? `${cap} was not needed any more` : `Nobody approved ${S} in time` });
+  } else if (r.status === "rejected") out.push({ at: r.executed_at, kind: "person", title: who ? `${who} rejected ${S}` : `${cap} was rejected` });
+  else {
+    const ran = r.status === "succeeded";
+    const text = swept(r) ? `${OUTCOME_UNKNOWN}. ${RESTARTED}` : r.status === "failed" ? "It failed." : queued(r) ? `${QUEUED}. ${HOST_REPORTS}` : undefined;
+    const title = who ? `${who} approved ${S}` : queued(r) ? QUEUED : ran ? `${cap} was applied` : `${cap} was started`;
+    out.push({ at: r.executed_at, kind: "person", title, text });
   }
   const v = checkView(r, now);
   const detail = r.check?.detail ?? undefined;
@@ -64,7 +71,7 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
     const said = { recovered: `${cap} held`, unchanged: `${cap} did not hold`, worse: `${cap} made it worse` }[v.verdict] ?? `${cap} was checked: ${v.verdict}`;
     out.push({ at: v.checkedAt, kind: v.verdict === "recovered" ? "held" : "agent", title: said, text: detail });
   } else if (v.kind === "expired") {
-    out.push({ at: r.check?.checked_at, kind: "agent", title: "The pull request was not merged", text: detail });
+    out.push({ at: r.check?.checked_at, kind: "agent", title: "The change was never applied", text: detail });
   } else if (v.kind === "noverdict") {
     out.push({ at: r.check?.checked_at, kind: "agent", title: "The check ended without a verdict", text: detail });
   }
@@ -107,7 +114,7 @@ export function eventsOf(d: D, now: Date, last?: number): EventItem[] {
       text: [f.confirmed_root_cause && `Confirmed cause: ${sentence(f.confirmed_root_cause)}`, f.action_taken && `Action: ${sentence(f.action_taken)}`, f.outcome && `Outcome: ${sentence(f.outcome)}`].filter(Boolean).join(" ") || undefined,
     })),
     ...(d.resolved_at ? [{
-      at: d.resolved_at, kind: rs.some((r) => r.check?.verdict === "recovered") ? "held" : "agent", title: "The alert cleared", text: `After ${fmtDuration(Date.parse(d.resolved_at) - Date.parse(start.at))}.`,
+      at: d.resolved_at, kind: rs.some((r) => r.check?.verdict === "recovered") ? "held" : "agent", title: "The incident was resolved", text: `After ${fmtDuration(Date.parse(d.resolved_at) - Date.parse(start.at))}.`,
     } satisfies Draft] : []),
   ];
 

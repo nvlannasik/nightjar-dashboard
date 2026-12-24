@@ -170,7 +170,7 @@ describe("the preview", () => {
     await within(aside()).findByRole("link", { name: /Slack/ });
     expect(aside().querySelector(".nj-block")).toBeNull();
   });
-  it.each([["checking", "Checking the fix", "3 min left"], ["not_held", "The fix did not hold", ""]] as const)("a decision %s has the small block, its state in visible words", async (stage, title, meta) => {
+  it.each([["checking", "Checking the fix", "3 min left"], ["not_held", "The fix needs a look", ""]] as const)("a decision %s has the small block, its state in visible words", async (stage, title, meta) => {
     mockApi({
       "GET /auth/me": () => json(200, meOf()),
       "GET /incidents": () => json(200, { ...incidents, items: [{ ...incidentRows[0]!, progress: { stage, until: "2026-12-22T09:03:00Z" } }, ...incidentRows.slice(1)] }),
