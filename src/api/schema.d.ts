@@ -608,6 +608,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/remediations/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Approves or rejects a proposed fix, through the path a click in Slack takes: the row is claimed in one
+         *     statement before the answer, so a second decision, from anywhere, is refused. Needs the admin role.
+         *     The decider is stored as `dashboard:<username>`, which is no Slack id and is never sent to Slack as one.
+         *     An approval answers 202 once the fix is claimed and the write runs after the answer, survives a shutdown
+         *     the way a click does and is checked as after a click: read the incident again for how it went. A rejection
+         *     answers 200 when the row was flipped. 404 not_found: no such fix. 409 expired: the approval window has
+         *     passed (the fix is closed, nothing ran). 409 already_decided: somebody decided first, in Slack or here.
+         *     422 invalid_decision: the body names neither approve nor reject. 503 unavailable: the agent is shutting
+         *     down, or has no remediation flow or no database.
+         */
+        post: operations["decideRemediation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/people": {
         parameters: {
             query?: never;
@@ -661,6 +690,18 @@ export interface components {
         ChangePasswordRequest: {
             current_password: string;
             new_password: string;
+        };
+        DecisionRequest: {
+            /** @enum {string} */
+            decision: "approve" | "reject";
+        };
+        DecisionExecuting: {
+            /** @enum {string} */
+            status: "executing";
+        };
+        DecisionRejected: {
+            /** @enum {string} */
+            status: "rejected";
         };
         SetPasswordRequest: {
             password: string;
@@ -1603,6 +1644,8 @@ export interface components {
             setting: string;
         };
         PeoplePolicy: {
+            /** @description the active admin accounts, who may approve on the dashboard */
+            dashboard_admins: number;
             approve: components["schemas"]["Rule"];
             mention: components["schemas"]["Rule"];
             paged: components["schemas"]["Rule"];
@@ -2630,6 +2673,48 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    decideRemediation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionRejected"];
+                };
+            };
+            /** @description Claimed; the write runs after this answer */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionExecuting"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
