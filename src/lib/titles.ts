@@ -59,15 +59,18 @@ function stepsOf(text: string): string[] {
  * the citation of the tool goes, the numbers of the steps go, and a step is a sentence.
  */
 export function causeOf(rootCause: string, sentences = 2, max = 320): string {
-  const steps = stepsOf(rootCause).map((l) => l.replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "").trim()).filter(Boolean);
+  // Cut first, as the page's lede does: two sentences never need more.
+  const steps = stepsOf(rootCause.slice(0, 4000)).map((l) => l.replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "").trim()).filter(Boolean);
   return firstSentences(steps.map((l) => (/[.!?]$/.test(l) ? l : `${l}.`)).join("\n"), sentences, max);
 }
+
+// Marks come off the words and never out of code: the star of `kube-apiserver-*` is the name's.
+const marks = (t: string) => t.replace(/\*\*?([^*\n]+)\*\*?/g, "$1").replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, "$1$2");
 
 function plain(line: string): string {
   return line.replace(HEADING, "").replace(LIST_MARK, "").replace(SHORTCODE, "$1")
     .replace(/<([^|>]*)\|([^>]*)>/g, "$2").replace(/<(https?:[^>]*)>/g, "$1")
-    .replace(/`([^`\n]+)`/g, "$1").replace(/\*\*?([^*\n]+)\*\*?/g, "$1")
-    .replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, "$1$2").replace(/\s+/g, " ").trim();
+    .split(/(`[^`\n]+`)/).map((seg, i) => (i % 2 ? seg.slice(1, -1) : marks(seg))).join("").replace(/\s+/g, " ").trim();
 }
 
 // The first sentence of an analysis: markup off, never cut inside a word, at most `max` characters.
@@ -85,7 +88,8 @@ export function firstSentences(text: string, n: number, max: number): string {
 function end(s: string, n: number): number {
   let left = n;
   for (const m of s.matchAll(new RegExp(`[.!?]+${CLOSERS}(?=\\s|$)`, "g"))) {
-    if (!NOT_AN_END.test(s.slice(0, m.index)) && --left === 0) return m.index + m[0].length;
+    // only the last few characters decide "e.g" and "i.e": the whole head each time made a run of dots quadratic
+    if (!NOT_AN_END.test(s.slice(Math.max(0, m.index - 4), m.index)) && --left === 0) return m.index + m[0].length;
   }
   return s.length;
 }

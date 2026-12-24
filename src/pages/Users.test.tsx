@@ -181,6 +181,16 @@ describe("adding a user", () => {
     expect(writeText).toHaveBeenCalledWith((within(d).getByLabelText("First password") as HTMLInputElement).value);
     expect(await within(d).findByText("Copied")).toBeInTheDocument();
   });
+  it("a refused copy is shown to somebody who sees, too, not only said to a screen reader", async () => {
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: async () => { throw new Error("denied"); } } });
+    api([alice]);
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Add a user" }));
+    const d = await screen.findByRole("dialog");
+    await userEvent.click(within(d).getByRole("button", { name: "Copy the password" }));
+    const said = await within(d).findByText("Could not copy. Select the text and copy it.");
+    expect(said).not.toHaveClass("nj-sr");
+  });
   it.each([
     ["username_taken", 409, "Username", "That username is already taken."],
     ["invalid_username", 422, "Username", "A username is 3–32 characters"],

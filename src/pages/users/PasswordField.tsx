@@ -25,7 +25,7 @@ export function PasswordField({ label, value, onChange, error }: { label: string
               onChange={(e) => { onChange(e.target.value); setCopied(null); }} required />
             <IconButton framed icon={copied === "yes" ? "cleared" : "copy"} label="Copy the password" onClick={() => void copy()} />
           </div>
-          <span className="nj-sr" role="status">{copied === "yes" ? "Copied" : copied === "no" ? "Could not copy. Select the text and copy it." : ""}</span>
+          <span className={copied === "no" ? "nj-small" : "nj-sr"} role="status">{copied === "yes" ? "Copied" : copied === "no" ? "Could not copy. Select the text and copy it." : ""}</span>
         </>
       )}
     </Field>

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import type { components } from "../../api/schema";
 import { useIncident } from "../../api/queries";
 import { causeOf, titleOf } from "../../lib/titles";
@@ -11,6 +11,7 @@ import { Events } from "../../ui/events";
 import { Decision } from "../overview/Decision";
 import { eventsOf } from "../incident/events";
 import { drawn } from "../incident/Happened";
+import { partsOf } from "../incident/Body";
 
 type Row = components["schemas"]["IncidentRow"];
 
@@ -30,7 +31,12 @@ export function Preview({ row, now }: { row: Row; now: Date }) {
     if (seen !== undefined && seen !== row.progress.stage) void refetch();
   }, [seen, row.progress.stage, refetch]);
 
-  const cause = causeOf(row.root_cause ?? "");
+  // The row's stored cause until the detail is there; then the page's own sentence, by the page's own function. Parsed once per text.
+  const stored = useMemo(() => causeOf(row.root_cause ?? ""), [row.root_cause]);
+  const rca = d?.rca ?? "";
+  const merged = d?.parent_id != null;
+  const lede = useMemo(() => (rca ? partsOf(rca, merged).lede : ""), [rca, merged]);
+  const cause = d && lede ? lede : stored;
   const decision = progressView(row.progress, now).kind;
   return (
     <Aside label="Preview">

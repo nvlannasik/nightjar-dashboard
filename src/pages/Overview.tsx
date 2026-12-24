@@ -7,7 +7,7 @@ import { Bone, Read } from "../ui/read";
 import { Live, Page, PageHead, Columns } from "../ui/page";
 import { Seg } from "../ui/seg";
 import { useNowAt } from "../lib/useNow";
-import { openSentence } from "../lib/words";
+import { openSentence, QUIET_FOR_MS } from "../lib/words";
 import { Decision, MoreWaiting } from "./overview/Decision";
 import { Facts } from "./overview/Facts";
 import { Recurring, Resolved } from "./overview/Lists";
@@ -88,13 +88,16 @@ export function Overview() {
       </>
     );
   }
+  // Asleep and all quiet only on a read of the last minutes: an older one (a refresh that keeps failing) says what it knew, with the eye open.
+  const age = open.dataUpdatedAt > 0 ? now.getTime() - open.dataUpdatedAt : 0;
+  const asleep = age <= QUIET_FOR_MS;
   if (nothing) {
-    return <>{head}<Night o={undefined} asleep title={openSentence(0, 0)} lede="The agent posts here once it has investigated its first alert." /></>;
+    return <>{head}<Night o={undefined} asleep={asleep} title={openSentence(0, 0, age)} lede="The agent posts here once it has investigated its first alert." /></>;
   }
   return (
     <>
       {head}
-      <Night o={o} asleep={total === 0} title={openSentence(total ?? 0, waitsUnknown ? 0 : q.count)}
+      <Night o={o} asleep={total === 0 && asleep} title={openSentence(total ?? 0, waitsUnknown ? 0 : q.count, age)}
         lede={waitsUnknown ? (needs.isError ? "What waits for you could not be read." : "Checking what waits for you.") : undefined}
         actions={waitsUnknown && needs.isError ? retryNeeds : undefined} />
       <Page>

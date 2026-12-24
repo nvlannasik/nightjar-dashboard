@@ -67,6 +67,16 @@ describe("the preview", () => {
     expect(rowLinks()[0]).toHaveAttribute("aria-current", "true");
     expect(asked).toEqual([112]);
   });
+  it("once the detail is there the cause is the page's own sentence (the first of the TL;DR), not the stored chain", async () => {
+    api();
+    width(1440);
+    await open("/incidents");
+    await screen.findByText(/^Showing/);
+    const p = within(aside());
+    await p.findByRole("link", { name: /Slack thread/ });
+    expect(p.getByText(/^shop\/orders-api is OOMKilled every few minutes and drops the orders it holds in memory\.$/)).toBeInTheDocument();
+    expect(p.queryByText(/^Symptom:/)).toBeNull();
+  });
   it("under its text it shows what happened, the newest six, in time order, once the detail is there", async () => {
     api();
     width(1440);

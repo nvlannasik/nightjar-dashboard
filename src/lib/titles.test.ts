@@ -200,3 +200,8 @@ it.each([
   ["The image is at version 1.8.2. Then it fell.", "The image is at version 1.8.2. Then it fell."],
   ["1. a. 2. b. 3. c. 4. d. 5. e. 6. f. 7. g. 8. h. 9. i. 10. j.", "a. b."],
 ])("causeOf: %s", (text, said) => expect(causeOf(text)).toBe(said));
+
+it("a mark inside code is the code's: the star of a name stays, outside code it goes", () => {
+  expect(firstSentence("The pod `kube-apiserver-*` is *down*.")).toBe("The pod kube-apiserver-* is down.");
+  expect(firstSentence("Set `my_var_name` to _on_.")).toBe("Set my_var_name to on.");
+});

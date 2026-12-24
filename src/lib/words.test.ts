@@ -16,3 +16,9 @@ it.each([
 ])("openSentence(%i, %i)", (open, waiting, text) => {
   expect(openSentence(open, waiting)).toBe(text);
 });
+
+it("all quiet only on a read of the last five minutes; an older one says what it knew then", () => {
+  expect(openSentence(0, 0, 4 * 60_000)).toBe("All quiet. Nothing is open.");
+  expect(openSentence(0, 0, 12 * 60_000)).toBe("Nothing was open 12 minutes ago.");
+  expect(openSentence(2, 0, 12 * 60_000)).toBe("Two incidents are open.");
+});

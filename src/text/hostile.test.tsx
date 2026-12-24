@@ -5,6 +5,7 @@ import { Markdown } from "./markdown";
 import { inlineMrkdwn } from "./mrkdwn";
 import { Rca } from "../test/rca";
 import { parseRca } from "./rca";
+import { causeOf } from "../lib/titles";
 
 // 200 KB lines built to make a backtracking pattern quadratic. A quadratic form takes tens of
 // seconds here, so the limit is generous (a cold run on a busy Pi took 600 ms); each input runs
@@ -80,5 +81,11 @@ describe("200 KB before the first heading", () => {
   ])("%s grow linearly", { timeout: 120_000 }, (_n, unit) => {
     const run = (bytes: number) => { const raw = page(unit.repeat(Math.ceil(bytes / unit.length))); return timed(() => render(<Rca text={raw} />).unmount()); };
     expect(run(200_000) / Math.max(run(20_000), 1)).toBeLessThan(40);
+  });
+});
+
+describe("the preview's cause of a hostile stored text", () => {
+  it.each([["dots", ".".repeat(20_000)], ["dots and spaces", ". ".repeat(10_000)], ["steps", "1. a ".repeat(8_000)], ["e.g", "e.g. ".repeat(20_000)], ["many sentences", "a. ".repeat(40_000)]])("%s is cut first, and read in under a second", (_n, text) => {
+    under1s(() => causeOf(text));
   });
 });
