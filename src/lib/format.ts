@@ -81,8 +81,6 @@ export function fmtLatency(ms: number | null | undefined): string {
   return `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
-export const fmtPct = (n: number, d: number): string => (d ? `${Math.round((n / d) * 100)}%` : MISSING);
-
 export const fmtInt = (n: number): string => n.toLocaleString("en-US");
 
 /** The open count as it is shown: the API caps it, and a rail badge has room for three digits. */

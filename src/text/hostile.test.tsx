@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DigestBody, parseDigest } from "./digest";
 import { Markdown } from "./markdown";
-import { incidentSummary, inlineMrkdwn } from "./mrkdwn";
+import { inlineMrkdwn } from "./mrkdwn";
 import { Rca } from "../test/rca";
 import { parseRca } from "./rca";
 
@@ -47,8 +47,8 @@ describe("hostile lines at 200 KB", () => {
       under1s(() => render(<DigestBody digest={parseDigest(text)} />).unmount());
       under1s(() => parseDigest(line));
     });
-    it("renders through inlineMrkdwn and incidentSummary", () => {
-      under1s(() => render(<div>{inlineMrkdwn(line)}{incidentSummary(`1. ${line}`)}{incidentSummary(line)}</div>).unmount());
+    it("renders through inlineMrkdwn", () => {
+      under1s(() => render(<div>{inlineMrkdwn(line)}</div>).unmount());
     });
   });
 });

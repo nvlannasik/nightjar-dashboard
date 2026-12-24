@@ -75,7 +75,6 @@
 .nj-split--preview .nj-track { flex-basis: 114px; }
 .nj-split--preview .nj-track i + i { margin-left: 14px; }
 .nj-split--preview .nj-track i + i::before { width: 20px; }
-.nj-preview { position: sticky; top: 0; align-self: start; max-height: 100dvh; overflow-y: auto; }
 
 /* ---- the gate: sign in, and what cannot be opened ---- */
 .nj-gate { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); min-height: 100dvh; background: var(--surface); }

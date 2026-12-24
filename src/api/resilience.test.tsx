@@ -35,12 +35,17 @@ describe("offline", () => {
   });
 
   it("an admin's click fails at once with a sentence, and is never replayed when the network returns", async () => {
-    const seen = mockApi({ ...me, "GET /users": () => json(200, { items: [user()] }), "PATCH /users/1": down });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const seen = mockApi({ ...me, "GET /users": () => json(200, { items: [user(), user({ id: 2, username: "bob" })] }), "PATCH /users/2": down });
     renderApp("/users");
-    const row = (await screen.findByText("alice")).closest("tr")!;
+    await screen.findByText("bob");
+    await userEvent.click(screen.getByRole("button", { name: "Actions for bob" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Disable the account" }));
+    const dialog = await screen.findByRole("dialog");
+    vi.setSystemTime(Date.now() + 700); // the confirm button takes no press in its first 600 ms
     onlineManager.setOnline(false);
-    await userEvent.click(within(row).getByRole("button", { name: "Disable alice" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the agent.");
+    await userEvent.click(within(dialog).getByRole("button", { name: /^Disable / }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Cannot reach the agent.");
     const sent = seen.filter((s) => s.method === "PATCH").length;
     onlineManager.setOnline(true);
     await new Promise((r) => setTimeout(r, 30));

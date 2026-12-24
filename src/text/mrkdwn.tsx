@@ -79,21 +79,6 @@ export function inlineMrkdwn(raw: string): ReactNode {
   );
 }
 
-/**
- * One line for an incident LIST. `root_cause` is a numbered causal chain; a list row wants the
- * symptom: step 1 without its number, label or `— _tool_ `ns/res`` citation. Older prose stays whole.
- */
-export function incidentSummary(rootCause: string): ReactNode {
-  const text = rootCause.trim();
-  if (!/^1\.\s/.test(text)) return inlineMrkdwn(text);
-  const step = text
-    .split(/\n|\s(?=\d+\.\s)/)[0]!
-    .replace(/^1\.\s*/, "")
-    .replace(/^\*?(?:Symptom|Because):\*?\s*/i, "")
-    .replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "");
-  return inlineMrkdwn(step.trim());
-}
-
 /** http(s) URLs in a line become links (a GitOps PR is the result someone wants to open). */
 export function Linkified({ text }: { text: string }) {
   return text.split(/(https?:\/\/[^\s<"']+)/).map((part, i) =>

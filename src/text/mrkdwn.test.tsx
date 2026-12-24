@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { Linkified, incidentSummary, inlineMrkdwn } from "./mrkdwn";
+import { Linkified, inlineMrkdwn } from "./mrkdwn";
 
 const dom = (n: ReactNode) => render(<div>{n}</div>).container.firstElementChild as HTMLElement;
 
@@ -35,35 +35,6 @@ describe("inlineMrkdwn", () => {
   });
   it("renders the marker characters the weaver uses as text, not as markup", () => {
     expect(dom(inlineMrkdwn("a\u0000b\u0001c")).textContent).toBe("a�b�c");
-  });
-});
-
-describe("incidentSummary", () => {
-  it("takes a causal chain's first step, label and citation dropped", () => {
-    const chain =
-      "1. *Symptom:* CrashLoopBackOff on container `web` in `demo/cart-7d9f8c6b5-abcde` — evidenced by 4 restarts " +
-      "and Terminated: Error (exit 2) in the pod description — _Kubernetes_ `demo/cart-7d9f8c6b5-abcde` / `web` container\n" +
-      "2. *Because:* The startup failed due to a missing CACHE_URL setting — _Kubernetes logs_ for container `web`\n" +
-      "⛔ *Not visible from here:* The actual cache address";
-    const el = dom(incidentSummary(chain));
-    expect(el.textContent).toBe(
-      "CrashLoopBackOff on container web in demo/cart-7d9f8c6b5-abcde — evidenced by 4 restarts and Terminated: Error (exit 2) in the pod description",
-    );
-    expect(el.querySelectorAll("code")).toHaveLength(2);
-  });
-  it("reads the unbolded form and a chain flattened onto one line the same way", () => {
-    const el = dom(incidentSummary(
-      "1. Symptom: CrashLoop due to OOMKilled in pod `demo/worker-5c7d9b8f4-xyz12` (container `main`) — _k8s_describe_pod_ " +
-      "2. Because: The container memory limit is 64Mi — _prometheus_query_",
-    ));
-    expect(el.textContent).toMatch(/^CrashLoop due to OOMKilled in pod demo\//);
-    expect(el.textContent).not.toMatch(/Because|Symptom|k8s_describe_pod|prometheus_query/);
-  });
-  it("keeps prose whole, and as text", () => {
-    expect(dom(incidentSummary("timing.")).innerHTML).toBe("timing.");
-    const el = dom(incidentSummary("the <script> tag is text"));
-    expect(el.querySelector("script")).toBeNull();
-    expect(el).toHaveTextContent("the <script> tag is text");
   });
 });
 

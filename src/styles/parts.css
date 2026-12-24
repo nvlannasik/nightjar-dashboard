@@ -292,7 +292,7 @@
 .nj-dialog[data-starting-style] { opacity: 0; translate: -50% calc(-50% + 8px); }
 .nj-dialog[data-ending-style] { opacity: 0; transition-duration: var(--time-hover); }
 .nj-dialog h2 { font-size: 20px; line-height: 28px; letter-spacing: -.01em; }
-.nj-dialog > p, .nj-dialog__lede { color: var(--ink-2); font-size: 16px; line-height: 25px; }
+.nj-dialog > p { color: var(--ink-2); font-size: 16px; line-height: 25px; }
 .nj-dialog .nj-actions { justify-content: flex-end; }
 .nj-menu, .nj-tip {
   z-index: 40; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-menu); outline: 0;

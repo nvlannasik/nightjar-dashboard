@@ -1,12 +1,11 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
 
 // The /api/v1 proxy is for development against a port-forwarded agent; tests never use it
 // (they stub fetch) and production is nginx's job.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react()],
   // The CSP has no font-src, so default-src 'self' refuses a data: font: every font stays a file, however small.
   build: { assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined) },
   // Not the string form: it rewrites Host, and the agent then refuses sign-in (Origin must match Host).

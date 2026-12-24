@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { fmtAgo, fmtWhen, fmtCompact, fmtDate, fmtDay, fmtDuration, fmtElapsed, fmtInt, fmtLatency, fmtPct, fmtUsd } from "./format";
+import { fmtAgo, fmtWhen, fmtCompact, fmtDate, fmtDay, fmtDuration, fmtElapsed, fmtInt, fmtLatency, fmtUsd } from "./format";
 
 // Ported from the TS dashboard's html.test.ts. The Z on fmtDate is load-bearing: these stamps
 // sit beside kubectl and Loki output, and a bare "09:14" read from WIB is seven hours out.
@@ -58,12 +58,7 @@ describe("fmtLatency", () => {
   });
 });
 
-describe("fmtPct, fmtInt", () => {
-  it("never divides by zero", () => {
-    expect(fmtPct(3, 4)).toBe("75%");
-    expect(fmtPct(0, 0)).toBe("—");
-    expect(fmtPct(1, 3)).toBe("33%");
-  });
+describe("fmtInt", () => {
   it("groups thousands", () => {
     expect(fmtInt(1234567)).toBe("1,234,567");
     expect(fmtInt(0)).toBe("0");
