@@ -18,7 +18,7 @@ describe("offline", () => {
     onlineManager.setOnline(false);
     mockApi({ ...me, "GET /postmortems": down });
     renderApp("/postmortems");
-    expect(await screen.findByText("Could not load this.")).toBeInTheDocument();
+    expect(await screen.findByText("The postmortem drafts could not be read")).toBeInTheDocument();
     expect(screen.queryByText("Loading…")).toBeNull();
   });
 
@@ -26,12 +26,12 @@ describe("offline", () => {
     let up = true;
     mockApi({ ...me, "GET /postmortems": () => (up ? json(200, postmortems) : down()) });
     renderApp("/postmortems");
-    await screen.findByRole("table");
+    await screen.findByText("Three incidents have a draft to review");
     up = false;
     onlineManager.setOnline(false);
     void queryClient.refetchQueries({ queryKey: ["postmortems"] });
-    expect(await screen.findByRole("status")).toHaveTextContent("Could not refresh.");
-    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(await screen.findByText(/^Could not refresh, this is from/)).toBeInTheDocument();
+    expect(screen.getByText("Three incidents have a draft to review")).toBeInTheDocument();
   });
 
   it("an admin's click fails at once with a sentence, and is never replayed when the network returns", async () => {
@@ -54,10 +54,10 @@ describe("after an outage", () => {
     let up = false;
     mockApi({ ...me, "GET /postmortems": () => (up ? json(200, postmortems) : apiError(503, "unavailable", "down")) });
     renderApp("/postmortems");
-    await screen.findByText("Could not load this.");
+    await screen.findByText("The postmortem drafts could not be read");
     up = true;
     act(() => { vi.advanceTimersByTime(60_000); });
-    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(await screen.findByText("Three incidents have a draft to review")).toBeInTheDocument();
   });
 
   it("'Cannot reach the agent' too", async () => {
@@ -80,7 +80,7 @@ describe("Back", () => {
   it("finds a page read ten minutes ago still in the cache, so it lands where the reader was", async () => {
     mockApi({ ...me, "GET /postmortems": () => json(200, postmortems) });
     renderApp("/postmortems");
-    await screen.findByRole("table");
+    await screen.findByText("Three incidents have a draft to review");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     cleanup(); // the page unmounts: its entry now only waits for the garbage collector
     act(() => { vi.advanceTimersByTime(10 * 60_000); });

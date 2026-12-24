@@ -16,12 +16,12 @@ describe("what a screen reader is told", () => {
   it("one polite region says the new page's title after a navigation to another path, and nothing on first load", async () => {
     mockApi(routes);
     const router = renderApp("/postmortems");
-    await screen.findByRole("heading", { level: 1, name: "Postmortems" });
+    await screen.findByRole("heading", { level: 1, name: /have a draft to review/ });
     expect(announced()).toBeInTheDocument();
     expect(announced()).toHaveClass("nj-sr");
     expect(announced()).toBeEmptyDOMElement();
     await act(() => router.navigate("/digests"));
-    await waitFor(() => expect(announced()).toHaveTextContent(/^Daily digests$/));
+    await waitFor(() => expect(announced()).toHaveTextContent(/^Digests$/));
     expect(document.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
   });
   it("a change of filters (the same path) is not announced as a page", async () => {
@@ -59,7 +59,7 @@ describe("when a session ends", () => {
   };
   it("the way back keeps the address's hash, and the sign-in page says why the reader is there", async () => {
     const { router, end } = endOn("/postmortems#top");
-    await screen.findByRole("heading", { level: 1, name: "Postmortems" });
+    await screen.findByRole("heading", { level: 1, name: /have a draft to review/ });
     end();
     await act(() => queryClient.refetchQueries({ queryKey: ["postmortems"] }).catch(() => {}));
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));

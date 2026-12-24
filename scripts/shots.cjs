@@ -26,8 +26,8 @@ const PAGES = [["overview", "/", "table tbody tr"], ["account", "/account", "for
   // The incident page: the full fixture (ready when the harness, its last panel, has rows) and the TS-agent row (id 106).
   ["incident", "/incidents/112", "#harness tbody tr"], ["incident-empty", "/incidents/106", ".lifecycle"],
   // The postmortem list, the draft (ready when its markdown has drawn) and the digests (a day's card).
-  ["postmortems", "/postmortems", "table tbody tr"], ["postmortem", "/incidents/112/postmortem", ".pm-doc .md"],
-  ["digests", "/digests", "details.digest-day"]];
+  ["postmortems", "/postmortems", ".nj-rows a"], ["postmortem", "/incidents/112/postmortem", ".nj-doc"],
+  ["digests", "/digests", ".nj-picks a"]];
 let failed = false;
 // Fails the run on a console error, a page error or a CSP violation (the violation EVENTS are
 // recorded as well: a refusal is not always a console message). A navigation throws the recorded

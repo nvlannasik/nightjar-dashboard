@@ -41,7 +41,7 @@ export function Digests() {
     if (!nav || !at) return;
     const a = at.getBoundingClientRect();
     const n = nav.getBoundingClientRect();
-    nav.scrollTo?.({ left: nav.scrollLeft + a.left - n.left - (n.width - a.width) / 2 });
+    nav.scrollTo?.({ left: nav.scrollLeft + a.left - n.left - 20 });
   }, [shown?.day]);
   useHashScroll(items !== undefined);
 
