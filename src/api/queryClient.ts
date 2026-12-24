@@ -19,6 +19,7 @@ export const queryClient = new QueryClient({
       gcTime: 60 * 60_000,
       refetchInterval: (q) => (q.state.status === "error" ? RETRY_MS : false),
     },
-    mutations: { networkMode: "always" },
+    // A mutation that carries a password (sign-in, first and new password) is gone with its dialog, not kept for the default 5 minutes.
+    mutations: { networkMode: "always", gcTime: 0 },
   },
 });

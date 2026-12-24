@@ -34,6 +34,8 @@
 /* ---- inputs ---- */
 .nj-field { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .nj-field > label, .nj-field > legend { font-weight: 600; }
+/* a legend is no grid item of its fieldset: it gets the field's gap by its own margin */
+.nj-field > legend { margin-bottom: 6px; padding: 0; }
 .nj-field > :is(label, legend) .nj-muted { font-weight: 400; }
 .nj-field__help { color: var(--ink-3); font-size: 14px; line-height: 20px; }
 .nj-field__error { display: flex; gap: 6px; color: var(--ember); font-size: 14px; line-height: 20px; }
@@ -263,6 +265,8 @@
 /* ---- boxes with their own ground: they get no line ---- */
 .nj-panel { min-width: 0; overflow-wrap: anywhere; padding: 18px 20px; border-radius: var(--radius-block); background: var(--surface-hover); display: grid; gap: 8px; }
 .nj-panel--row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+/* a result that must be seen while the page under it is scrolled: it stays at the top of the window */
+.nj-panel--sticky { position: sticky; top: var(--space-3); z-index: 4; box-shadow: var(--shadow-menu); }
 .nj-code { border: 1px solid var(--line); border-radius: var(--radius-control); overflow: clip; }
 .nj-code header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: 14px; }
 .nj-code pre { padding: 12px 14px; overflow-x: auto; font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }

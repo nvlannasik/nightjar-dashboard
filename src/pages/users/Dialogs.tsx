@@ -27,12 +27,13 @@ const submitting = (go: () => void) => (e: FormEvent) => { e.preventDefault(); g
 
 export function AddDialog({ onClose, onDone }: Common) {
   const [username, setUsername] = useState("");
+  const [display, setDisplay] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("read_only");
   const [password, setPassword] = useState(proposePassword);
   const name = username.trim();
   const w = useWrite(
-    () => call(api.POST("/users", { body: { username: name, ...(email.trim() ? { email: email.trim() } : {}), role, password } })),
+    () => call(api.POST("/users", { body: { username: name, ...(display.trim() ? { display_name: display.trim() } : {}), ...(email.trim() ? { email: email.trim() } : {}), role, password } })),
     () => onDone(`Added ${name}. They can sign in with the password you gave them.`),
   );
   const at = (k: string) => (w.fault?.where === k ? w.fault.text : undefined);
@@ -42,6 +43,9 @@ export function AddDialog({ onClose, onDone }: Common) {
         {w.fault?.where === "top" && <Fault text={w.fault.text} />}
         <Field label="Username" help="Lower-case letters, digits, dot, dash or underscore." error={at("username")}>
           {(a) => <Input {...a} name="username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />}
+        </Field>
+        <Field label="Display name" optional>
+          {(a) => <Input {...a} name="display_name" value={display} onChange={(e) => setDisplay(e.target.value)} autoComplete="off" />}
         </Field>
         <Field label="Email" optional error={at("email")}>
           {(a) => <Input {...a} name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />}

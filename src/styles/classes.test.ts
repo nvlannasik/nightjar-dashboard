@@ -23,6 +23,10 @@ export function classesUsed(source: string): Set<string> {
   return out;
 }
 
+/** The unions of string literals a file declares (`type Kind = "a" | "b"`): the closed sets a class name may be built from. */
+export const unionsOf = (source: string): string[][] =>
+  [...source.matchAll(/type\s+\w+\s*=\s*((?:"[\w-]+"\s*\|?\s*)+);/g)].map((m) => [...m[1]!.matchAll(/"([\w-]+)"/g)].map((x) => x[1]!));
+
 /** The class selectors the stylesheets have (comments are cut first). */
 export const classesDefined = (css: string): Set<string> =>
   new Set([...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.(-?[a-z_][\w-]*)/gi)].map((m) => m[1]!));
@@ -33,14 +37,20 @@ const NOT_CLASSES = new Set(["nj-theme"]);
 describe("class names", () => {
   it("none in the source is missing from the stylesheets", () => {
     const defined = new Set(sheets.flatMap((f) => [...classesDefined(readFileSync(f, "utf8"))]));
-    // A name that ends in a dash is the front of one built at run time (`nj-btn--${kind}`): some class must start with it.
-    const has = (c: string) => NOT_CLASSES.has(c) || (c.endsWith("-") ? [...defined].some((d) => d.startsWith(c)) : defined.has(c));
-    const missing = code.flatMap((f) => [...classesUsed(readFileSync(f, "utf8"))].filter((c) => !has(c)).map((c) => `${f.slice(SRC.length + 1)}: ${c}`));
+    const missing = code.flatMap((f) => {
+      const source = readFileSync(f, "utf8");
+      // A name that ends in a dash is the front of one built at run time (`nj-btn--${kind}`): the file has the closed set
+      // of its values (a union type of string literals), and front + each value must be a class.
+      const unions = unionsOf(source);
+      const has = (c: string) => NOT_CLASSES.has(c) || (c.endsWith("-") ? unions.some((u) => u.every((v) => defined.has(c + v))) : defined.has(c));
+      return [...classesUsed(source)].filter((c) => !has(c)).map((c) => `${f.slice(SRC.length + 1)}: ${c}`);
+    });
     expect(missing).toEqual([]);
   });
   it("finds what it looks for: a class in className, in cx and in a bare string, and a missing one", () => {
     const src = 'const a = <p className="x-one nj-two" />; const b = cx("nj-three", on && "nj-four"); const c = { k: "nj-five", n: "plain words" };';
     expect([...classesUsed(src)].sort()).toEqual(["nj-five", "nj-four", "nj-three", "nj-two", "x-one"]);
+    expect(unionsOf('type Kind = "a" | "b-c"; type N = number; type W = "x";')).toEqual([["a", "b-c"], ["x"]]);
     expect(classesDefined("/* .gone */ .nj-a:hover > .nj-b::before, .nj-c[data-x] { margin: .5em }")).toEqual(new Set(["nj-a", "nj-b", "nj-c"]));
   });
 });

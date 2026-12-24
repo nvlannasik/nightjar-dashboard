@@ -73,7 +73,7 @@ export function Users() {
             <Scene title={headline(users.filter((u) => !u.disabled).length)} lede={LEDE}
               actions={<Button kind="primary" icon="plus" onClick={() => ask({ kind: "add" })}>Add a user</Button>} />
             <Page>
-              {said && <p className="nj-panel" aria-hidden="true">{said}</p>}
+              {said && <p className="nj-panel nj-panel--sticky" aria-hidden="true">{said}</p>}
               {problem && <p className="nj-stale" role="alert">{problem}</p>}
               <div className="nj-ruled">
                 <Table label="Users" fixed widths={["27%", "28%", "16%", "17%", "56px"]}>

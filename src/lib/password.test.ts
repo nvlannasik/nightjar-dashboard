@@ -11,8 +11,11 @@ describe("the words", () => {
 });
 
 describe("proposePassword", () => {
-  it("holds at least 44 bits: four words from the list and two digits (4 x log2(1086) + log2(100) = 46.98)", () => {
+  it("holds at least 44 bits: four words from the list and two digits (4 x log2(1074) + log2(100) is about 46.9)", () => {
     expect(proposalBits()).toBeGreaterThanOrEqual(44);
+  });
+  it("has no word nobody wants to hand to a colleague", () => {
+    for (const w of ["rifle", "knife", "sword", "hunt", "razor", "tackle", "blade", "blast", "knob", "tart", "fairy", "dwarf"]) expect(PASSWORD_WORDS).not.toContain(w);
   });
   it("is four listed words and two digits, joined with dashes, and passes the API's 12 to 128", () => {
     for (let i = 0; i < 200; i++) {

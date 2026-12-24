@@ -38,6 +38,17 @@ describe("sign-in", () => {
     expect(queryClient.getQueryData(["users"])).toBeUndefined();
   });
 
+  it("keeps no mutation after it: nothing that carried the password stays in the cache", async () => {
+    mockApi({
+      "GET /auth/me": () => apiError(401, "unauthenticated", "sign in first"),
+      "POST /auth/login": () => json(200, meOf()),
+    });
+    renderApp("/sign-in");
+    await signIn();
+    await waitFor(() => expect(queryClient.getQueryData(ME_KEY)).toBeDefined());
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
+  });
+
   it.each(["//evil.example", "https://evil.example", "/\\evil.example"])(
     "ignores an off-site next (%s)",
     async (next) => {

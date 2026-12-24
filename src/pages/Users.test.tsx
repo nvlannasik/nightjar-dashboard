@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "../api/queryClient";
 import { PASSWORD_WORDS } from "../lib/passwordWords";
 import { apiError, expectPlainTyping, json, meOf, mockApi, renderApp, user } from "../test/harness";
 import type { User } from "../test/harness";
@@ -125,6 +126,37 @@ describe("adding a user", () => {
     expect(location.href).not.toContain("password");
     expect(JSON.stringify({ ...localStorage })).not.toContain("my own");
     expect(JSON.stringify({ ...sessionStorage })).not.toContain("my own");
+  });
+  it("takes an optional display name after the username, and sends it only when it is not empty", async () => {
+    const seen = api([alice], { "POST /users": () => json(201, user({ id: 9, username: "dewi" })) });
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Add a user" }));
+    const d = await screen.findByRole("dialog");
+    const labels = within(d).getAllByText(/^(Username|Display name|Email)/).map((l) => l.textContent);
+    expect(labels).toEqual(["Username", "Display name (optional)", "Email (optional)"]);
+    await userEvent.type(within(d).getByLabelText("Username"), "dewi");
+    await userEvent.type(within(d).getByLabelText(/^Display name/), "  Dewi Lestari ");
+    await press(d, "Add dewi");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(seen.find((s) => s.method === "POST")?.body).toMatchObject({ username: "dewi", display_name: "Dewi Lestari" });
+  });
+  it("the result stands under the bar while the table is scrolled", async () => {
+    api([alice, bob], { "DELETE /users/2/sessions": () => new Response(null, { status: 204 }) });
+    await open();
+    const d = await menuOf("bob", "Sign out everywhere");
+    await press(d, "Sign Bob out");
+    await waitFor(() => expect(document.querySelector(".nj-panel")).toHaveTextContent("bob was signed out everywhere."));
+    expect(document.querySelector(".nj-panel")).toHaveClass("nj-panel--sticky");
+  });
+  it("leaves nothing of the password behind: the mutation cache is empty once the dialog is closed", async () => {
+    api([alice], { "POST /users": () => json(201, user({ id: 9, username: "dewi" })) });
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Add a user" }));
+    const d = await screen.findByRole("dialog");
+    await userEvent.type(within(d).getByLabelText("Username"), "dewi");
+    await press(d, "Add dewi");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
   });
   it("lists the three roles as cards with what each may do, Reader first", async () => {
     api([alice]);
