@@ -22,8 +22,13 @@ export type Filters = {
   verdict: Verdict | null;
   /** Multi-cluster only. */
   cluster: string | null;
+  /** Free text, looked for in the alert, the namespace and the analysis. */
+  q: string | null;
   page: number;
 };
+
+/** The most the filter field holds, and the most an address keeps. */
+export const Q_MAX = 100;
 
 const str = (p: URLSearchParams, k: string): string | null => {
   // eslint-disable-next-line no-control-regex -- control bytes in text make Postgres reject the query
@@ -55,6 +60,7 @@ export function parseFilters(p: URLSearchParams): Filters {
     verdict: (VERDICTS as readonly string[]).includes(verdict ?? "") ? (verdict as Verdict) : null,
     // A cluster name's own shape (the agent's registry rule); anything else cannot name one.
     cluster: cluster && /^[a-z0-9][a-z0-9-]*$/.test(cluster) ? cluster : null,
+    q: str(p, "q")?.slice(0, Q_MAX).trim() || null,
     page: Number.isFinite(page) ? Math.max(1, Math.min(PAGE_MAX, page)) : 1,
   };
 }
@@ -66,6 +72,7 @@ export function toSearch(f: Filters): string {
   if (f.resolved !== null) q.set("resolved", String(f.resolved));
   if (f.verdict) q.set("verdict", f.verdict);
   if (f.cluster) q.set("cluster", f.cluster);
+  if (f.q) q.set("q", f.q);
   if (f.page > 1) q.set("page", String(f.page));
   return q.toString();
 }
@@ -87,7 +94,7 @@ export function toApi(f: Filters): ListQuery {
   const q: ListQuery = {};
   if (f.from) q.from = instant(f.from, 0);
   if (f.to) q.to = instant(f.to, 1);
-  for (const k of ["alertname", "namespace", "severity", "verdict", "cluster"] as const) if (f[k]) q[k] = f[k] as never;
+  for (const k of ["alertname", "namespace", "severity", "verdict", "cluster", "q"] as const) if (f[k]) q[k] = f[k] as never;
   if (f.resolved !== null) q.state = f.resolved ? "resolved" : "open";
   if (f.page > 1) q.page = f.page;
   return q;

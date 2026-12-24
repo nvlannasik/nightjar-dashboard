@@ -5,7 +5,7 @@ const f = (qs: string) => parseFilters(new URLSearchParams(qs));
 
 describe("parseFilters", () => {
   it("an empty query string yields the defaults", () => {
-    expect(f("")).toEqual({ from: null, to: null, alertname: null, namespace: null, severity: null, resolved: null, verdict: null, cluster: null, page: 1 });
+    expect(f("")).toEqual({ from: null, to: null, alertname: null, namespace: null, severity: null, resolved: null, verdict: null, cluster: null, q: null, page: 1 });
   });
   it("reads each filter into its field", () => {
     const r = f("alertname=KubePodCrashLooping&namespace=prod&severity=critical&resolved=true&cluster=stg&verdict=worse");
@@ -54,6 +54,13 @@ describe("parseFilters", () => {
     expect(f("cluster=Dev%20X").cluster).toBeNull();
     expect(f("cluster=dev-2").cluster).toBe("dev-2");
   });
+  it("q is trimmed, loses control characters and stops at 100 characters", () => {
+    expect(f("q=%20etcd%20").q).toBe("etcd");
+    expect(f("q=%20").q).toBeNull();
+    expect(f("q=a%00b%1Fc").q).toBe("abc");
+    expect(f(`q=${"x".repeat(150)}`).q).toBe("x".repeat(100));
+    expect(f(`q=${"x".repeat(99)}%20%20y`).q).toBe("x".repeat(99));
+  });
   it("severity is kept whatever it is: the select must show a value the options do not list", () => {
     expect(f("severity=high").severity).toBe("high");
   });
@@ -65,7 +72,7 @@ describe("toSearch", () => {
     expect(toSearch(f("page=1&namespace="))).toBe("");
   });
   it("writes the page's own names and round-trips", () => {
-    const qs = "from=2026-12-01&to=2026-12-20&alertname=PodCrashLooping&namespace=shop&severity=critical&resolved=false&verdict=worse&cluster=stg&page=3";
+    const qs = "from=2026-12-01&to=2026-12-20&alertname=PodCrashLooping&namespace=shop&severity=critical&resolved=false&verdict=worse&cluster=stg&q=etcd&page=3";
     expect(new URLSearchParams(toSearch(f(qs)))).toEqual(new URLSearchParams(qs));
     expect(f(toSearch(f(qs)))).toEqual(f(qs));
   });
@@ -89,8 +96,8 @@ describe("toApi", () => {
     expect(toApi(f("resolved=TRUE")).state).toBe("resolved");
     expect(toApi(f("resolved=false")).state).toBe("open");
     expect(toApi(f("resolved=maybe")).state).toBeUndefined();
-    expect(toApi(f("alertname=A&namespace=n&severity=unknown&verdict=worse&cluster=dev&page=4"))).toEqual(
-      { alertname: "A", namespace: "n", severity: "unknown", verdict: "worse", cluster: "dev", page: 4 });
+    expect(toApi(f("alertname=A&namespace=n&severity=unknown&verdict=worse&cluster=dev&q=etcd&page=4"))).toEqual(
+      { alertname: "A", namespace: "n", severity: "unknown", verdict: "worse", cluster: "dev", q: "etcd", page: 4 });
   });
 });
 
