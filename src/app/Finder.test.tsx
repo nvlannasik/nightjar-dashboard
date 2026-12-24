@@ -95,6 +95,9 @@ describe("the finder", () => {
     const open = [...group.querySelectorAll("[cmdk-item]")].map((o) => o.textContent);
     expect(open.slice(0, 2)).toEqual(["Kube pod crash looping in shopNeeds you", "Target down in monitoringNeeds you"]);
     expect(open).toHaveLength(5);
+    // a row that is cut has its whole text as its title
+    const first = group.querySelector("[cmdk-item]")!;
+    expect(first.getAttribute("title")).toBe("Kube pod crash looping in shop, Needs you");
     expect(headings()).toEqual(["Open incidents", "Pages", "Do"]);
     expect(options()).not.toEqual(expect.arrayContaining([expect.stringMatching(/Queue backlog/)]));
   });

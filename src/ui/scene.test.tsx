@@ -124,15 +124,12 @@ describe("Perch", () => {
       expect(links[2]).toHaveFocus();
     }
   });
-  it("sleeps alone when there is nothing, and a low one has no bird", () => {
+  it("sleeps alone when there is nothing", () => {
     const { container } = wrap(<Perch units={[]} label="x" bird="asleep" />);
     expect(container.querySelector(".nj-perch")).toHaveClass("nj-perch--lone");
     expect(container.querySelector(".nj-units")).toBeNull();
     expect(container.querySelectorAll(".nj-perch__bird path")).toHaveLength(2);
     expect(container.querySelector(".nj-perch__bird circle")).toBeNull();
-    const low = perch({ low: true }).container;
-    expect(low.querySelector(".nj-perch")).toHaveClass("nj-perch--wide");
-    expect(low.querySelector(".nj-perch__bird")).toBeNull();
   });
 });
 

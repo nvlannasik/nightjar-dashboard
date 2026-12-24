@@ -48,7 +48,7 @@ const KEY_STEP = new Map([["ArrowRight", 1], ["ArrowDown", 1], ["ArrowLeft", -1]
  * units that lead somewhere are ONE tab stop (the newest): the arrow keys, Home and End move between them,
  * Enter opens the one in focus. A unit that leads nowhere is only a picture and has no name of its own.
  */
-export function Perch({ units, label, bird = "awake", low = false }: { units: Unit[]; label: string; bird?: "awake" | "asleep"; low?: boolean }) {
+export function Perch({ units, label, bird = "awake" }: { units: Unit[]; label: string; bird?: "awake" | "asleep" }) {
   const open = units.filter((u) => u.to !== undefined);
   const [stop, setStop] = useState<string | null>(null);
   const tabStop = open.some((u) => u.key === stop) ? stop : open.at(-1)?.key;
@@ -76,11 +76,11 @@ export function Perch({ units, label, bird = "awake", low = false }: { units: Un
   });
   return (
     <>
-      <div className={cx("nj-perch", low && "nj-perch--wide", units.length === 0 && "nj-perch--lone")}>
+      <div className={cx("nj-perch", units.length === 0 && "nj-perch--lone")}>
         {units.length > 0 && (open.length > 0
           ? <div className="nj-units" role="group" aria-label={label} onKeyDown={move}>{cells}</div>
           : <div className="nj-units" role="img" aria-label={label}>{cells}</div>)}
-        {!low && <Bird width={units.length === 0 ? 180 : 150} className="nj-perch__bird" asleep={bird === "asleep"} />}
+        <Bird width={units.length === 0 ? 180 : 150} className="nj-perch__bird" asleep={bird === "asleep"} />
       </div>
       <div className="nj-branch" aria-hidden="true" />
     </>

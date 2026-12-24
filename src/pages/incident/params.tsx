@@ -17,7 +17,7 @@ export function Params({ params }: { params: R["params"] | null }) {
 }
 
 /** What the agent keeps for people and does not send: the reason and the summary. */
-const KEPT = new Set(["reason", "summary"]);
+export const KEPT = new Set(["reason", "summary"]);
 
 /** The parameters that are sent, under their title; with none, nothing. */
 export function Sent({ params }: { params: R["params"] | null }) {

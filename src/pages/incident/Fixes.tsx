@@ -5,9 +5,8 @@ import { Kv } from "../../ui/rows";
 import { At } from "../../ui/time";
 import { Who } from "../../ui/who";
 import { Linkified } from "../../text/mrkdwn";
-import { Params } from "./params";
+import { KEPT, Params } from "./params";
 
-const KEPT = new Set(["reason", "summary"]);
 import { checkView, fixView, queued } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];

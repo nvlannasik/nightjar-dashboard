@@ -74,7 +74,8 @@ describe("what each model used", () => {
     await mount();
     const row = (backend: string) => screen.getByRole("rowheader", { name: backend }).closest("tr")!;
     expect(within(row("light-b")).getByText("not priced")).toBeInTheDocument();
-    expect(within(row("light-c")).getByText("not reported")).toBeInTheDocument();
+    // the counts of that backend are not 0 either: input, output, cache read and the cost each say it
+    expect(within(row("light-c")).getAllByText("not reported")).toHaveLength(4);
     expect(row("light-c").textContent).not.toMatch(/\$0/);
   });
   it("with no priced backend there is no total, and with no call no section", async () => {

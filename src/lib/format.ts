@@ -1,3 +1,4 @@
+import { dayNo } from "./day";
 // Ported from the TS dashboard's html.ts and parts.ts. Dates arrive as ISO strings.
 type Iso = string | null | undefined;
 const MISSING = "—";
@@ -39,7 +40,6 @@ export function fmtAgo(iso: Iso, now: Date): string {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const dayNo = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
 
 /**
  * A moment written out in the reader's own zone and calendar: "Today, 08:12", "Yesterday, 08:12", "Dec 21, 08:12",

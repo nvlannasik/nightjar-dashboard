@@ -1,12 +1,10 @@
+import { ymd } from "../../lib/day";
 import { parseFilters, Q_MAX, VERDICTS } from "./filters";
 import type { Filters } from "./filters";
 
 export type Suggestion = { label: string; note?: string; patch: Partial<Filters> };
 export type Chip = { key: string; label: string; clear: Partial<Filters> };
 
-const pad = (n: number) => String(n).padStart(2, "0");
-/** The reader's calendar day as the address writes it. */
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const back = (now: Date, days: number) => ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
 
 /** "Dec 9", and the year when it is not this one. */

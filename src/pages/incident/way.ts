@@ -1,5 +1,6 @@
 import type { components } from "../../api/schema";
 import { analysisKind, ratedConfidence } from "../../text/analysis";
+import { sameDay } from "../../lib/day";
 import { fmtDuration } from "../../lib/format";
 import type { Step } from "../../lib/progress";
 import { whoText } from "../../ui/who";
@@ -49,7 +50,6 @@ const parse = (at: string | null | undefined): Date | null => {
   const t = at ? new Date(at) : null;
   return t && Number.isFinite(t.getTime()) ? t : null;
 };
-const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /** The day, in the reader's zone: "Dec 23", with the year when it is not the one of `own`. */
 export function dayOf(at: Date, own: Date): string {

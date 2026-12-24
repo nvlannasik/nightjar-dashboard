@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Bar, Facts, FactStrip, Spark } from "./figures";
+import { Bar, FactStrip, Spark } from "./figures";
 
 const spark = (line: (number | null)[], tone?: "twilight" | "leaf") => render(<Spark line={line} tone={tone} />).container;
 const dot = (c: HTMLElement) => c.querySelector<HTMLElement>(".nj-spark > i");
@@ -53,16 +53,6 @@ describe("FactStrip", () => {
     expect(b!.querySelector(".nj-spark")).toBeNull();
     expect(c!.querySelector("small")).toContainElement(screen.getByRole("link", { name: "16M tokens" }));
     expect(c!.querySelector(".nj-spark")).toHaveAttribute("data-tone", "leaf");
-  });
-});
-
-describe("Facts", () => {
-  it("is a list of a name, a figure and what it counts", () => {
-    const { container } = render(<Facts facts={[{ name: "Investigated", value: "10", note: "8 resolved" }, { name: "Held", value: "3 of 4" }]} />);
-    expect(container.querySelector("dl")).toHaveClass("nj-facts");
-    expect(container.querySelector("dd b")).toHaveTextContent("10");
-    expect(container.querySelector("dd small")).toHaveTextContent("8 resolved");
-    expect(container.querySelectorAll("dd small")).toHaveLength(1);
   });
 });
 

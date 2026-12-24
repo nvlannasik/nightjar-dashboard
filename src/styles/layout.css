@@ -127,6 +127,8 @@
   .nj-pagehead .nj-filter { order: 1; flex: 1 0 100%; }
   .nj-links :is(a, button) { min-height: 44px; }
   .nj-iconbtn { width: 44px; height: 44px; }
+  /* page numbers and filter chips are touched: 40px high */
+  .nj-pages > li > *, .nj-chip { min-width: 40px; height: 40px; }
   .nj-block { flex-wrap: wrap; align-items: flex-start; gap: 14px; padding: 18px; }
   .nj-block > svg:first-child { width: 36px; height: 36px; }
   .nj-block__text { flex: 1 1 200px; }
@@ -173,6 +175,6 @@
 .nj-more .nj-links :is(a, button) { min-height: 48px; font-size: 17px; }
 /* what is only for a phone, where the pane stands after the page: the thread's link is also at the end of the block */
 .nj-only-phone { display: none; }
-@container app (max-width: 599px) {
+@container app (max-width: 959px) {
   .nj-only-phone { display: contents; }
 }

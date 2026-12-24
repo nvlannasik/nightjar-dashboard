@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
+import { dayNo } from "../../lib/day";
 import { fmtDuration, fmtWhen } from "../../lib/format";
 import { Section } from "../../ui/page";
 import { Rows } from "../../ui/rows";
 import { Tip } from "../../ui/tip";
 import { IncidentRow, lasted, type IncidentRowData as R } from "../IncidentRow";
-
-const dayNo = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
 
 /** The reader's day of a time, in words: "Today", "Yesterday", "Sunday, December 20" (with the year when it is not this one). */
 function dayName(at: string, now: Date): string {

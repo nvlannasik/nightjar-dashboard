@@ -56,7 +56,8 @@ type Entry = { id: string; label: string; icon: IconName; note?: string; run: ()
 
 function Item({ e }: { e: Entry }) {
   return (
-    <Command.Item value={e.id} onSelect={e.run}>
+    // A row that is cut has its whole text as its title.
+    <Command.Item value={e.id} onSelect={e.run} title={[e.label, e.note].filter(Boolean).join(", ")}>
       <Icon name={e.icon} /><span>{e.label}</span>{e.note && <small>{e.note}</small>}
     </Command.Item>
   );

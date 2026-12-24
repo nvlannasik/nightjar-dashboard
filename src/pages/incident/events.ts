@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { sameDay } from "../../lib/day";
 import { fmtDuration } from "../../lib/format";
 import { analysisKind, ratedConfidence } from "../../text/analysis";
 import { safeHref } from "../../lib/safeHref";
@@ -30,7 +31,6 @@ const parse = (at: string | null | undefined): Date | null => {
   const t = at ? new Date(at) : null;
   return t && Number.isFinite(t.getTime()) ? t : null;
 };
-const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 const VERBS: Record<string, string> = {

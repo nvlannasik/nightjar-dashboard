@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { ymd } from "../../lib/day";
 import { progressView } from "../../lib/progress";
 
 type O = components["schemas"]["Overview"];
@@ -6,13 +7,8 @@ type Point = O["series"][number];
 type Row = components["schemas"]["IncidentRow"];
 type Page = components["schemas"]["IncidentPage"];
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
 /** The reader's calendar day of an instant, as the incident filter's own `from` and `to` write it. */
-export const localDay = (at: string): string => {
-  const d = new Date(at);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+export const localDay = (at: string): string => ymd(new Date(at));
 
 /** A column leads to the list of its day (an hour's column to its day); one without incidents leads nowhere. */
 export const dayLink = (p: Point): string | undefined => {

@@ -7,13 +7,15 @@
 // It exits non-zero on any console error, page error or CSP refusal, on an element wider than the window (390, 820,
 // 1440 and 1920 px, both schemes), on a control under 24px or covered, and on a behaviour that failed. The images go to
 // <outdir> and are not committed.
-// ONLY=behaviour runs the checks of behaviour alone; ONLY=pages the pages alone.
+// It also runs axe-core (WCAG 2.0 A and AA, 2.1 AA) on every page and every dialog, light and dark, at 390 and 1440, and fails on a violation.
+// ONLY=behaviour runs the checks of behaviour alone; ONLY=pages the pages alone; ONLY=axe axe alone.
 const { chromium } = require(process.env.PW || "playwright");
 const { run, serve } = require("./shots/lib.cjs");
 const { pages, signIn } = require("./shots/pages.cjs");
 const { states } = require("./shots/states.cjs");
 const { behaviour } = require("./shots/behaviour.cjs");
 const { keyboard } = require("./shots/keyboard.cjs");
+const { axeRun } = require("./shots/axe.cjs");
 
 run.out = process.argv[2];
 if (!run.out) throw new Error("usage: node scripts/shots.cjs <outdir>");
@@ -28,6 +30,7 @@ if (!run.out) throw new Error("usage: node scripts/shots.cjs <outdir>");
   try {
     const only = process.env.ONLY;
     if (!only || only === "pages") { await pages(b, servers); await signIn(b, servers.drawn); await states(b, servers); }
+    if (!only || only === "axe") await axeRun(b, servers);
     if (!only || only === "behaviour") { await keyboard(b, servers.drawn); await behaviour(b, servers.drawn); }
   } finally {
     await b.close();

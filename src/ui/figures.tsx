@@ -60,13 +60,6 @@ export function FactStrip({ facts }: { facts: Fact[] }) {
   );
 }
 
-/** Names and figures one under the other, each with what it counts. */
-export const Facts = ({ facts }: { facts: { name: string; value: ReactNode; note?: ReactNode }[] }) => (
-  <dl className="nj-facts">
-    {facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd><b>{f.value}</b>{f.note && <small>{f.note}</small>}</dd></div>)}
-  </dl>
-);
-
 /** A mark as wide as `value` is of `of` (never under 2%), with the number behind it. The caller leaves room for the number in `of`. */
 export function Bar({ of, value }: { of: number; value: number }) {
   if (!Number.isFinite(value)) return <span className="nj-num nj-medium">—</span>;

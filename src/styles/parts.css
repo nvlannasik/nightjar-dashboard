@@ -115,6 +115,8 @@
 .nj-block--needs { background: var(--needs-surface); box-shadow: inset 0 0 0 1px var(--needs-line); color: var(--on-needs); }
 .nj-block--needs :is(.nj-block__why, .nj-block__kind span) { color: var(--on-needs-2); }
 .nj-block--needs .nj-btn--primary { background: var(--needs-action); color: var(--on-needs-action); }
+/* a quiet button on the amber block: the block's own ink (the link blue is 3.4:1 on amber) */
+.nj-block--needs .nj-btn--quiet { color: var(--on-needs); }
 .nj-block--needs .nj-btn--secondary { background: transparent; border-color: var(--on-needs-2); color: var(--on-needs); }
 .nj-block--working { background: var(--twilight-tint); }
 .nj-block--working > svg:first-child { color: var(--twilight); }
@@ -320,6 +322,8 @@
 [cmdk-group-heading] { padding: 8px 12px 4px; color: var(--ink-3); font-size: 14px; line-height: 20px; }
 [cmdk-item] { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: var(--radius-chip); font-weight: 500; cursor: pointer; }
 [cmdk-item][data-selected=true] { background: var(--twilight-tint); }
+/* the small grey text of a chosen row (ink-3 on the tint is 4.48:1) takes the next darker ink */
+:is(.nj-row[aria-current=true], [cmdk-item][data-selected=true], .nj-picks a[aria-current=true], .nj-nav a[aria-current=page]) :is(.nj-muted, .nj-row__sub, .nj-row__sub *, small) { color: var(--ink-2); }
 [cmdk-item] > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [cmdk-item] small { flex: 0 1 auto; max-width: 55%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: 14px; font-weight: 400; }
 [cmdk-empty] { padding: 18px 12px; color: var(--ink-2); }
