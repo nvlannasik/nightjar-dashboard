@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from "react";
-import { cn } from "../lib/utils";
+import { cn } from "../../lib/utils";
 
 // A native modal <dialog>, not Radix: @radix-ui/react-dialog pulls in react-remove-scroll-bar,
 // which injects a <style> element, and the CSP (`style-src 'self'`) refuses it, so the scroll

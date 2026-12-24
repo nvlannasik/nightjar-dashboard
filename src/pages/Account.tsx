@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, call } from "../api/client";
 import { describe } from "../api/messages";
-import { Button } from "../ui/button";
+import { Button } from "../ui/old/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 

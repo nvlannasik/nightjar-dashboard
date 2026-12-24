@@ -1,7 +1,7 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
-import { cn } from "../lib/utils";
+import { cn } from "../../lib/utils";
 
 // shadcn's Button. `border-0 font-[family-name:inherit]` (and the explicit bg) are the price of leaving
 // Tailwind's preflight out: the UA would otherwise paint buttonface grey in its own font. The

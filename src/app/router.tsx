@@ -5,7 +5,7 @@ import { describe } from "../api/messages";
 import { RequireRole } from "../auth/RequireRole";
 import { SignIn } from "../auth/SignIn";
 import { useMe } from "../auth/useMe";
-import { Button } from "../ui/button";
+import { Button } from "../ui/old/button";
 import { useBare } from "./useBare";
 import { Account } from "../pages/Account";
 import { Digests } from "../pages/Digests";

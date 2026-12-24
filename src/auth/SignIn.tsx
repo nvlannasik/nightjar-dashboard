@@ -6,7 +6,7 @@ import { api, call, ME_KEY } from "../api/client";
 import { setSessionEnded, useSessionEnded } from "../api/session";
 import { describe } from "../api/messages";
 import { useBare } from "../app/useBare";
-import { Button } from "../ui/button";
+import { Button } from "../ui/old/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { safeNext } from "./next";

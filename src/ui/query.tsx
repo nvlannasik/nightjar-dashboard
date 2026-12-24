@@ -4,7 +4,7 @@ import { ApiError } from "../api/client";
 import { describe } from "../api/messages";
 import { fmtAgo } from "../lib/format";
 import { useNow } from "../lib/useNow";
-import { Button } from "./button";
+import { Button } from "./old/button";
 import { Empty } from "./blocks";
 
 /**
