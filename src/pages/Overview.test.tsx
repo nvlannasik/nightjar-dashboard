@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../api/queryClient";
 import type { components } from "../api/schema";
-import { incidents, NOW, overview, openCount } from "../test/fixtures";
+import { bucket, incidents, NOW, overview, openCount } from "../test/fixtures";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
 type O = components["schemas"]["Overview"];
@@ -191,7 +191,7 @@ describe("the chart", () => {
     expect(name).toMatch(/12-22 1$/);
   });
   it("hour labels are the reader's own hours", async () => {
-    const hours = Array.from({ length: 24 }, (_, i) => ({ at: new Date(Date.UTC(2026, 11, 21, 10 + i)).toISOString(), count: i === 3 ? 4 : 0 }));
+    const hours = Array.from({ length: 24 }, (_, i) => bucket(new Date(Date.UTC(2026, 11, 21, 10 + i)).toISOString(), i === 3 ? 4 : 0));
     await page({ ...overview, range: "24h", bucket: "hour", series: hours });
     const name = screen.getByRole("img", { name: /^incidents per hour:/ }).getAttribute("aria-label")!;
     // 10:00Z is 17:00 in Jakarta

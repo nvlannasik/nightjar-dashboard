@@ -41,7 +41,7 @@ const overview = (range) => {
   if (range === "24h") {
     const hour = Date.parse(fx.NOW) - (Date.parse(fx.NOW) % 3_600_000);
     const counts = fx.overview.series.map((p) => p.count);
-    const series = Array.from({ length: 25 }, (_, i) => ({ at: new Date(hour - (24 - i) * 3_600_000).toISOString().replace(".000Z", "Z"), count: counts[i % counts.length] }));
+    const series = Array.from({ length: 25 }, (_, i) => fx.bucket(new Date(hour - (24 - i) * 3_600_000).toISOString().replace(".000Z", "Z"), counts[i % counts.length]));
     return { ...fx.overview, range, bucket: "hour", series };
   }
   const n = { "7d": 7, "30d": 31 }[range] ?? 31;

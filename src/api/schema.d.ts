@@ -692,7 +692,7 @@ export interface components {
             root_cause: string | null;
             /**
              * Format: date-time
-             * @description When the agent stored the incident
+             * @description When the agent stored the incident, with its RCA
              */
             created_at: string;
             /**
@@ -702,6 +702,17 @@ export interface components {
             fired_at: string | null;
             /** Format: date-time */
             resolved_at: string | null;
+            progress: components["schemas"]["Progress"];
+        };
+        /** @description How far an incident is, computed in SQL from its last remediation, that remediation's check, the feedback and resolved_at */
+        Progress: {
+            /** @enum {string} */
+            stage: "needs_you" | "applying" | "checking" | "not_held" | "held" | "no_fix" | "merged" | "fixed_by_agent" | "fixed_by_person" | "after_fix" | "cleared";
+            /**
+             * Format: date-time
+             * @description needs_you: the end of the approval window; checking: the check's due time (null while a pull request waits to be merged)
+             */
+            until: string | null;
         };
         IncidentPage: {
             items: components["schemas"]["IncidentRow"][];
@@ -733,13 +744,41 @@ export interface components {
              */
             cost_usd: number | null;
         };
+        /** @description One bucket. The incidents are those created in it, and critical + warning + lower is count */
         SeriesPoint: {
             /**
              * Format: date-time
-             * @description the bucket's START
+             * @description the bucket's START, UTC (a history bucket's at is its END)
              */
             at: string;
             count: number;
+            /** @description severity critical */
+            critical: number;
+            /** @description severity warning or high */
+            warning: number;
+            /** @description every other severity, none included */
+            lower: number;
+            /** @description Of count, those with a resolved_at */
+            resolved: number;
+            /**
+             * Format: double
+             * @description As the window mttr_ms, over this bucket; null when no incident of it has both times
+             */
+            mttr_ms: number | null;
+            /** @description Checks created in the bucket with a verdict other than inconclusive */
+            checked: number;
+            /** @description Of checked, those that recovered */
+            held: number;
+            /**
+             * Format: int64
+             * @description Input plus output of the calls in the bucket
+             */
+            tokens: number;
+            /**
+             * Format: double
+             * @description The priced backends of the bucket; null when none of its calls has a price
+             */
+            cost_usd: number | null;
         };
         SeverityCount: {
             severity: string;
@@ -801,7 +840,7 @@ export interface components {
                 open: number;
                 /**
                  * Format: double
-                 * @description The previous window's
+                 * @description The previous window's, measured the same way
                  */
                 mttr_ms: number | null;
                 feedback_total: number;
@@ -817,7 +856,7 @@ export interface components {
             to: string;
         };
         ChangeEntry: {
-            /** @description as the collector wrote it */
+            /** @description as the collector wrote it, not parsed */
             at: string;
             kind: string;
             workload: string;
@@ -878,7 +917,7 @@ export interface components {
             subjects: string[];
             /**
              * Format: date-time
-             * @description When the agent stored the incident
+             * @description When the agent stored the incident, with its RCA
              */
             created_at: string;
             /**
@@ -899,7 +938,7 @@ export interface components {
             confidence: string | null;
             /**
              * Format: date-time
-             * @description When the agent stored the incident
+             * @description When the agent stored the incident, with its RCA
              */
             created_at: string;
             /**
@@ -909,6 +948,7 @@ export interface components {
             fired_at: string | null;
             /** Format: date-time */
             resolved_at: string | null;
+            progress: components["schemas"]["Progress"];
             /** @description Slack mrkdwn as the model wrote it; "" when none */
             rca: string;
             slack: components["schemas"]["SlackThread"] | null;
@@ -987,7 +1027,7 @@ export interface components {
         HostGroup: {
             name: string;
             reachable: boolean;
-            /** @description Why the Kubernetes half is missing */
+            /** @description Why the Kubernetes half is missing, when it is */
             note: string | null;
             holders: components["schemas"]["HostHolder"][];
             cards: components["schemas"]["HostCard"][];
@@ -998,7 +1038,7 @@ export interface components {
             node: string;
         };
         HostCard: {
-            /** @description The host's agent name when one reports */
+            /** @description The host's agent name when one reports, else the Kubernetes node name */
             id: string;
             name: string;
             cluster: string | null;
@@ -1013,6 +1053,8 @@ export interface components {
             last_action: components["schemas"]["HostAction"] | null;
             /** @description What on this card deserves a look, worst first */
             flags: components["schemas"]["HostFlag"][];
+            /** @description The lowest available memory in Mi of each six hours of the last week, oldest first: 28 values (null where the host reported nothing), or none when the host has no points */
+            lowest_7d: (number | null)[];
         };
         HostK8s: {
             ready: string | null;
@@ -1352,7 +1394,7 @@ export interface components {
         };
         ThreadCall: {
             name: string;
-            /** @description the arguments as JSON text */
+            /** @description the arguments as JSON text, cut to 300 characters */
             input: string;
         };
         ThreadResult: {
@@ -1424,7 +1466,7 @@ export interface components {
             skill_max_chars: number;
             backends: components["schemas"]["BackendBudget"][];
             effective: components["schemas"]["EffectiveBudget"];
-            /** @description why the tool list could not be read; the tool share is then unknown */
+            /** @description why the tool list could not be read; the tool share is then unknown, so tools is 0 and every available is too high by it */
             tools_error: string | null;
         };
         GateRow: {
@@ -1871,6 +1913,8 @@ export interface operations {
         parameters: {
             query?: {
                 range?: "24h" | "7d" | "30d";
+                /** @description An IANA zone name such as Asia/Jakarta; absent or empty is UTC. The day buckets (7d, 30d) are that zone's calendar days and at is the instant such a day starts; the hour buckets stay UTC hours. Nothing but the series depends on it. */
+                tz?: string;
             };
             header?: never;
             path?: never;
@@ -1905,9 +1949,12 @@ export interface operations {
                 namespace?: string;
                 /** @description "unknown" matches a NULL severity */
                 severity?: string;
-                state?: "open" | "resolved";
+                /** @description needs_you: open, no parent, and a remediation proposed inside its approval window; the incidents whose progress.stage is needs_you */
+                state?: "open" | "resolved" | "needs_you";
                 verdict?: "recovered" | "unchanged" | "worse" | "inconclusive";
                 cluster?: string;
+                /** @description Case-insensitive text in the alert name, namespace, root cause or analysis; blank filters nothing */
+                q?: string;
                 page?: number;
             };
             header?: never;
@@ -2344,7 +2391,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["ThreadSummary"][];
-                        /** @description the conversations live in this process */
+                        /** @description the conversations live in this process, not in Valkey */
                         in_memory: boolean;
                     };
                 };

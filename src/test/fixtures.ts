@@ -24,10 +24,14 @@ const byBackend = [line("heavy-a", "large-1", 412, 14_820_331, 512_904, 9_120_44
 const recurring = (alertname: string, namespace: string | null, count: number, lastSeenAgo: number): S["RecurringAlert"] =>
   ({ alertname, namespace, count, last_seen: ago(lastSeenAgo) });
 
+// A bucket of the series: what the dashboard reads is count; the rest is zero but for the severities.
+export const bucket = (at: string, count: number): S["SeriesPoint"] => ({ at, count, critical: 0, warning: 0, lower: count, resolved: 0,
+  mttr_ms: null, checked: 0, held: 0, tokens: 0, cost_usd: null });
+
 export const overview: S["Overview"] = {
   range: "30d",
   bucket: "day",
-  series: counts.map((count, i) => ({ at: new Date(Date.UTC(2026, 10, 22 + i)).toISOString().replace(".000Z", "Z"), count })),
+  series: counts.map((count, i) => bucket(new Date(Date.UTC(2026, 10, 22 + i)).toISOString().replace(".000Z", "Z"), count)),
   total,
   resolved: total - 3,
   mttr_ms: 47 * MIN,
@@ -68,7 +72,8 @@ const chain = [
 const row = (id: number, alertname: string, namespace: string | null, severity: string | null, createdAgo: number,
   resolvedAgo: number | null, root_cause: string | null): S["IncidentRow"] => ({ id, alertname, namespace, cluster: "dev", severity, root_cause, created_at: ago(createdAgo),
   // The alert fired before the agent recorded the incident: the gap is what the dashboard must not hide.
-  fired_at: ago(createdAgo + 25 * MIN), resolved_at: agoOrNull(resolvedAgo) });
+  fired_at: ago(createdAgo + 25 * MIN), resolved_at: agoOrNull(resolvedAgo),
+  progress: { stage: resolvedAgo === null ? "needs_you" : "cleared", until: null } });
 
 export const incidentRows: S["IncidentRow"][] = [
   row(112, "KubernetesContainerOomKiller", "shop", "critical", 40 * MIN, null, chain),
