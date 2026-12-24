@@ -53,7 +53,7 @@ describe("Menu", () => {
     await screen.findByRole("menu");
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    expect(trigger()).toHaveFocus();
+    await vi.waitFor(() => expect(trigger()).toHaveFocus());
   });
   it("a disabled item can be reached, says it is disabled, and does nothing", async () => {
     const f = setup();
@@ -63,7 +63,7 @@ describe("Menu", () => {
     expect(off).toHaveAttribute("aria-disabled", "true");
     expect(off).toHaveAttribute("data-disabled");
     await userEvent.keyboard("{ArrowUp}");
-    expect(off).toHaveFocus();
+    await vi.waitFor(() => expect(off).toHaveFocus());
     await userEvent.keyboard("{Enter}");
     await userEvent.click(off);
     expect(f.enable).not.toHaveBeenCalled();

@@ -35,13 +35,13 @@ describe("Dialog", () => {
     render(<Host><Fields /></Host>);
     await userEvent.click(screen.getByRole("button", { name: "Add a user" }));
     await screen.findByRole("dialog");
-    expect(screen.getByLabelText("Username")).toHaveFocus();
+    await vi.waitFor(() => expect(screen.getByLabelText("Username")).toHaveFocus());
   });
   it("starts on the sheet itself when it has no field", async () => {
     render(<Host><Button>Cancel</Button></Host>);
     await userEvent.click(screen.getByRole("button", { name: "Add a user" }));
     const d = await screen.findByRole("dialog");
-    expect(d).toHaveFocus();
+    await vi.waitFor(() => expect(d).toHaveFocus());
   });
   it("closes with Escape and gives the focus back to what opened it", async () => {
     const onChange = vi.fn();
@@ -52,7 +52,7 @@ describe("Dialog", () => {
     await userEvent.keyboard("{Escape}");
     expect(onChange).toHaveBeenLastCalledWith(false);
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(opener).toHaveFocus();
+    await vi.waitFor(() => expect(opener).toHaveFocus());
   });
   it("closes with a press outside, on the scrim", async () => {
     const onChange = vi.fn();

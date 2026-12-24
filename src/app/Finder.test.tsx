@@ -69,7 +69,7 @@ describe("the finder", () => {
     find.focus();
     await userEvent.keyboard("{Control>}k{/Control}");
     await screen.findByRole("dialog");
-    expect(input()).toHaveFocus();
+    await waitFor(() => expect(input()).toHaveFocus());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(find).toHaveFocus());
   });

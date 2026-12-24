@@ -18,7 +18,7 @@ describe("the chips", () => {
     // Back to page 1, one history entry, the state kept, the focus in the field.
     await waitFor(() => expect(router.state.location.search).toBe("?from=2026-12-01&to=2026-12-09&alertname=HighErrorRate&namespace=shop&resolved=false&verdict=worse&cluster=dev&q=etcd"));
     expect(router.state.historyAction).toBe("PUSH");
-    expect(field()).toHaveFocus();
+    await waitFor(() => expect(field()).toHaveFocus());
     expect(screen.queryByRole("option")).toBeNull();
   });
   it("Backspace in the empty field removes the last one; with text in it, it deletes text", async () => {
@@ -79,7 +79,7 @@ describe("the field", () => {
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.search).toBe("?namespace=shop&severity=critical"));
     expect((field() as HTMLInputElement).value).toBe("");
-    expect(field()).toHaveFocus();
+    await waitFor(() => expect(field()).toHaveFocus());
     expect(chips()).toEqual(["Remove namespace: shop", "Remove severity: critical"]);
   });
   it("a word and Enter searches for it; a click takes a suggestion too, and the arrows move the choice", async () => {
