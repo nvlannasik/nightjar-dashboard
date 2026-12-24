@@ -20,12 +20,10 @@
 
 /* incidents per day: one block is one incident, and the bird sits at today's end */
 .nj-perch { display: grid; grid-template-columns: minmax(0, 1fr) 168px; align-items: end; }
-.nj-perch--wide { grid-template-columns: minmax(0, 1fr); }
 .nj-perch__bird { position: relative; z-index: 1; justify-self: end; width: 150px; height: 58px; margin-bottom: -11px; }
 .nj-perch--lone { grid-template-columns: minmax(0, 1fr); }
 .nj-perch--lone .nj-perch__bird { justify-self: start; width: 180px; height: 69px; margin: 0 0 -13px 24px; }
 .nj-units { display: flex; align-items: flex-end; gap: 5px; height: 152px; padding-bottom: 4px; }
-.nj-perch--wide .nj-units { height: 72px; }
 .nj-units > * { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column-reverse; gap: 3px; border: 0; padding: 0; border-radius: 4px; background: transparent; cursor: pointer; }
 .nj-units > :hover { background: color-mix(in srgb, var(--twilight) 14%, transparent); }
 .nj-units > * { overflow: clip; }
@@ -85,7 +83,7 @@
   .nj-scene__foot--ends { justify-content: space-between; }
   .nj-scene__note, .nj-scene__foot .nj-legend { order: 3; flex: 1 0 100%; }
   .nj-perch { grid-template-columns: minmax(0, 1fr) 92px; }
-  .nj-perch--wide, .nj-perch--lone { grid-template-columns: minmax(0, 1fr); }
+  .nj-perch--lone { grid-template-columns: minmax(0, 1fr); }
   .nj-perch:not(.nj-perch--lone) .nj-perch__bird { width: 88px; height: 34px; margin-bottom: -6px; }
   .nj-units { height: 108px; gap: 1.5px; }
   .nj-units > * { gap: 1.5px; }

@@ -102,6 +102,7 @@ describe("a fix that ran and has no check yet", () => {
     await settle(); await settle();
     expect(block()).toHaveTextContent("The fix ran");
     expect(block()).toHaveTextContent("Waiting for the check");
+    expect(document.querySelector(".nj-way")).toHaveTextContent("waiting for the check");
     const n = reads(seen);
     await run(10_000);
     expect(reads(seen) - n).toBeGreaterThanOrEqual(4);
@@ -240,5 +241,11 @@ describe("residuals of the last review", () => {
     expect(block()).toHaveTextContent("Pull request opened");
     expect(within(block()!).getByRole("link", { name: /^Open the pull request/ })).toHaveAttribute("href", "https://git.example/pr/1");
     expect(block()).not.toHaveTextContent(/check|The fix ran/);
+  });
+  it("a cordon that ran a moment ago has no check to wait for", async () => {
+    const r = { ...waiting.remediations[0]!, action: "k8s_cordon", params: { node: "worker1" }, status: "succeeded" as const, result: "ok", executed_at: ago(5_000), approved_by: { id: "U1", name: "Alice" } };
+    await up({ d: () => json(200, proposed({ remediations: [r] })) });
+    expect(block()).toHaveTextContent("The fix ran");
+    expect(block()).not.toHaveTextContent("check");
   });
 });

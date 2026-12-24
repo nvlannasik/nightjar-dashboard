@@ -9,7 +9,7 @@ import { Button, LinkButton } from "../../ui/button";
 import { decisionBlock } from "../overview/Decision";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { isPullRequest, type Decision } from "./DecideDialog";
-import { checkView, closing, HOST_REPORTS, queued, QUEUED, RESTARTED, swept, timeLeft, troubleOf } from "./way";
+import { checkless, checkView, closing, HOST_REPORTS, queued, QUEUED, RESTARTED, swept, timeLeft, troubleOf } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
@@ -50,7 +50,7 @@ export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, followi
     }
     return queued(last)
       ? { kind: "working", title: QUEUED, what: describeFix(last).what, why: HOST_REPORTS, actions: phoneThread(d) }
-      : { kind: "working", title: "The fix ran", meta: "Waiting for the check", what: describeFix(last).what, actions: phoneThread(d) };
+      : { kind: "working", title: "The fix ran", meta: checkless(last) ? undefined : "Waiting for the check", what: describeFix(last).what, actions: phoneThread(d) };
   }
   if (!last || (v.kind !== "working" && v.kind !== "failed" && v.kind !== "held")) return null;
   const fix = describeFix(last);

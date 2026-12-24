@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import type { components } from "../../api/schema";
 import { describeFix } from "../../lib/titles";
 import { Section } from "../../ui/page";
@@ -7,6 +8,7 @@ import { Who } from "../../ui/who";
 import { Linkified } from "../../text/mrkdwn";
 import { KEPT, Params } from "./params";
 
+import { CheckAwaited } from "./useUnchecked";
 import { checkView, fixView, queued } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -24,9 +26,9 @@ function verdict(r: R, now: Date): string | null {
   }
 }
 
-function Fix({ d, r, now, one, n }: { d: D; r: R; now: Date; one: boolean; n: number }) {
+function Fix({ d, r, now, one, n, waiting }: { d: D; r: R; now: Date; one: boolean; n: number; waiting: boolean }) {
   const fix = describeFix(r);
-  const view = fixView(d, r, now, one, n);
+  const view = fixView(d, r, now, one, n, waiting);
   const said = verdict(r, now);
   const sent = Object.keys(r.params ?? {}).some((k) => !KEPT.has(k)) ? Object.fromEntries(Object.entries(r.params).filter(([k]) => !KEPT.has(k))) : null;
   const rows: [string, React.ReactNode][] = [["State", view.title + (view.note ? `, ${view.note}` : "")], ["Action", <code key="act" translate="no">{r.action}</code>]];
@@ -47,11 +49,12 @@ function Fix({ d, r, now, one, n }: { d: D; r: R; now: Date; one: boolean; n: nu
 
 /** Every fix in full, oldest first. */
 export function Fixes({ d, now }: { d: D; now: Date }) {
+  const awaited = useContext(CheckAwaited);
   if (d.remediations.length === 0) return null;
   const rs = [...d.remediations].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
   return (
     <Section title="Fixes" id="remediation">
-      {rs.map((r, i) => <Fix key={r.id} d={d} r={r} now={now} one={rs.length === 1} n={i + 1} />)}
+      {rs.map((r, i) => <Fix key={r.id} d={d} r={r} now={now} one={rs.length === 1} n={i + 1} waiting={awaited && i === rs.length - 1} />)}
     </Section>
   );
 }

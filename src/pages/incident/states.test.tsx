@@ -76,7 +76,33 @@ const rows: Row[] = [
   {
     state: "a fix ran a moment ago and its check is not stored yet",
     d: of("no_fix", rem({ executed_at: ago(10_000) })),
-    way: ["The fix was applied", "not checked"], block: ["The fix ran", "Waiting for the check"], events: ["Alice approved the fix"], never: ["no verdict"],
+    way: ["The fix was applied", "waiting for the check"], block: ["The fix ran", "Waiting for the check"], events: ["Alice approved the fix"], never: ["no verdict", "not checked"],
+  },
+  {
+    state: "a pull request opened a moment ago",
+    d: of("no_fix", rem({ params: { ...waiting.remediations[0]!.params, gitops: true }, result: "https://git.example/pr/1", executed_at: ago(10_000) })),
+    way: ["Pull request opened"], block: ["Pull request opened", "Open the pull request"], events: ["Alice approved the fix"], never: ["Waiting for the check", "not checked", "The fix ran", "no verdict"],
+  },
+  {
+    state: "a cordon ran a moment ago (it never gets a check)",
+    d: of("no_fix", rem({ action: "k8s_cordon", params: { node: "worker1" }, result: "ok", executed_at: ago(10_000) })),
+    way: ["The fix was applied"], block: ["The fix ran"], events: ["Alice approved the fix"], never: ["Waiting for the check", "waiting for the check", "not checked", "no verdict"],
+  },
+  {
+    state: "two fixes, the first did not hold and the second is applying",
+    d: {
+      ...of("applying", rem({})),
+      remediations: [
+        rem({ id: 1, created_at: ago(30 * MIN), executed_at: ago(25 * MIN), check: check({ status: "done", verdict: "unchanged", detail: "still firing", checked_at: ago(20 * MIN) }) }),
+        rem({ id: 2, status: "executing", created_at: ago(5 * MIN), executed_at: null }),
+      ],
+    },
+    way: ["Fix 1 did not hold", "Applying fix 2"], block: ["Applying the fix"], events: ["Fix 1 did not hold", "Alice approved fix 2"], never: ["not checked", "Waiting for the check"],
+  },
+  {
+    state: "a check that ended without a verdict",
+    d: of("no_fix", rem({ check: check({ status: "done", verdict: null, detail: "the pods are gone", checked_at: ago(MIN) }) })),
+    way: ["The fix was applied", "no verdict"], block: null, events: ["Alice approved the fix"], never: ["not checked", "Waiting for the check", "The fix held", "recovered"],
   },
   {
     state: "a fix ran long ago and was never checked",

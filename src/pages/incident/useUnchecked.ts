@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { createContext, useState } from "react";
 import type { components } from "../../api/schema";
 
 type D = components["schemas"]["IncidentDetail"];
+/** True while the page awaits the last fix's check (its 30 s): the way and the list of fixes say so as the block does. */
+export const CheckAwaited = createContext(false);
 export const UNCHECKED_FOR_MS = 30_000;
 const RECENT_MS = 5 * 60_000;
 

@@ -10,6 +10,8 @@ import { Bone } from "../../ui/read";
 import { Events } from "../../ui/events";
 import { Decision } from "../overview/Decision";
 import { eventsOf } from "../incident/events";
+import { useRereading } from "../incident/useFollow";
+import { closing } from "../incident/way";
 import { drawn } from "../incident/Happened";
 import { partsOf } from "../incident/Body";
 
@@ -30,6 +32,10 @@ export function Preview({ row, now }: { row: Row; now: Date }) {
   useEffect(() => {
     if (seen !== undefined && seen !== row.progress.stage) void refetch();
   }, [seen, row.progress.stage, refetch]);
+
+  // The window ended by the clock: the line "Reading the incident again." is true only if it does.
+  const last = d?.remediations.at(-1);
+  useRereading(!!d && !!last && closing(d, last, now), row.id);
 
   // The row's stored cause until the detail is there; then the page's own sentence, by the page's own function. Parsed once per text.
   const stored = useMemo(() => causeOf(row.root_cause ?? ""), [row.root_cause]);

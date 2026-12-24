@@ -14,7 +14,7 @@ import { Perch, Scene } from "../ui/scene";
 import { Body, partsOf } from "./incident/Body";
 import { DecideDialog, type Decision } from "./incident/DecideDialog";
 import { useFollow, useRereading } from "./incident/useFollow";
-import { useUnchecked } from "./incident/useUnchecked";
+import { CheckAwaited, useUnchecked } from "./incident/useUnchecked";
 import { blockOf } from "./incident/IncidentBlock";
 import { harnessEvents } from "./incident/Harness";
 import { Opening } from "./incident/Opening";
@@ -97,7 +97,7 @@ function Loaded({ id }: { id: number }) {
     void qc.invalidateQueries({ queryKey: ["open-count"] });
   }
   return (
-    <>
+    <CheckAwaited.Provider value={waiting}>
       <PageHead crumbs={[{ label: "Incidents", to: "/incidents" }, `#${id}`]} title={title} live={d && <Live at={q.dataUpdatedAt} failed={q.isError} />} />
       <Read query={q} what={`Incident #${id}`} loading={<Waiting />} notFound={<Missing id={String(id)} />}>
         {(d) => (
@@ -109,7 +109,7 @@ function Loaded({ id }: { id: number }) {
           </>
         )}
       </Read>
-    </>
+    </CheckAwaited.Provider>
   );
 }
 

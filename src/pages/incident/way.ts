@@ -84,6 +84,9 @@ export function troubleOf(r: R): string | null {
   return v === "worse" ? "The fix made it worse" : v === "unchanged" ? "The fix did not hold" : null;
 }
 
+/** Fixes the agent never checks (its `noPodTarget`: no pods are left to measure): their way and block say nothing about a check. */
+export const checkless = (r: R): boolean => /^k8s_(cordon|uncordon|drain|delete_orphan)$/.test(r.action);
+
 /** `vm_restart_service` is `succeeded` once it is queued: the host's answer goes to the Slack thread, never to the row. */
 export const queued = (r: R): boolean => r.action === "vm_restart_service" && r.status === "succeeded";
 export const QUEUED = "The restart was queued";
@@ -113,7 +116,7 @@ export const timeLeft = (ms: number | null, overdue: boolean) =>
  * One fix as a step of the way: its state in words and the note under it. `one`: the only fix ("The fix"), else it is
  * "Fix 2". The same words stand in the list of fixes.
  */
-export function fixView(d: D, r: R, now: Date, one: boolean, n: number): WayStep & { kind: string } {
+export function fixView(d: D, r: R, now: Date, one: boolean, n: number, waiting = false): WayStep & { kind: string } {
   const own = startOf(d).at;
   const S = one ? "The fix" : `Fix ${n}`;
   const v = checkView(r, now);
@@ -142,14 +145,14 @@ export function fixView(d: D, r: R, now: Date, one: boolean, n: number): WayStep
   if (v.kind === "expired") return out("unmerged", "none", "The change was never applied", v.detail ?? "");
   if (v.kind === "none" && r.params?.gitops === true) return out("opened", "done", "Pull request opened", at(r.executed_at));
   if (queued(r)) return out("queued", "done", QUEUED, "the host reports in the Slack thread");
-  return out("applied", "done", `${S} was applied`, v.kind === "none" ? "not checked" : "no verdict");
+  return out("applied", "done", `${S} was applied`, v.kind !== "none" ? "no verdict" : checkless(r) ? "" : waiting ? "waiting for the check" : "not checked");
 }
 
 /**
  * The incident's way, read off what was recorded: fired, cause found, one step per fix (oldest first), the check still
  * to come while a fix waits or is applied, resolved. At most six steps: the oldest fixes become one.
  */
-export function wayOf(d: D, now: Date): WayStep[] {
+export function wayOf(d: D, now: Date, waiting = false): WayStep[] {
   const start = startOf(d);
   const from = Date.parse(start.at);
   const at = (x: string | null | undefined) => clockOf(x, start.at);
@@ -168,7 +171,7 @@ export function wayOf(d: D, now: Date): WayStep[] {
     : kind === "unfinished" ? { step: "none", title: "No cause found", note: `${at(d.created_at)}, the investigation did not finish` }
     : { step: "done", title: kind === "found" ? "Cause found" : "Analysis posted", note: [at(d.created_at), rated ? `${rated} confidence` : ""].filter(Boolean).join(", ") };
   const rs = [...d.remediations].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
-  const fixes = rs.map((r, i) => fixView(d, r, now, rs.length === 1, i + 1));
+  const fixes = rs.map((r, i) => fixView(d, r, now, rs.length === 1, i + 1, waiting && i === rs.length - 1));
   const last = fixes.at(-1);
   const tail: WayStep[] = last && (last.kind === "waits" || last.kind === "applying") ? [{ step: "todo", title: "Checked", note: "" }] : [];
   const none: WayStep[] = last ? [] : [{ step: "none", title: "No fix proposed", note: "" }];

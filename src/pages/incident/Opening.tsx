@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { Link } from "react-router";
 import type { components } from "../../api/schema";
 import { fmtDuration } from "../../lib/format";
@@ -7,6 +8,7 @@ import { LinkButton } from "../../ui/button";
 import { Scene } from "../../ui/scene";
 import { Way } from "../../ui/scene";
 import { Sev } from "../../ui/status";
+import { CheckAwaited } from "./useUnchecked";
 import { startOf, wayOf } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -41,7 +43,7 @@ export function Opening({ d, now, lede, clusters, block }: { d: D; now: Date; le
       // On a phone the pane is at the end of the page: with no block to carry the thread's link, it stands here.
       foot={!block && d.slack ? <span className="nj-only-phone"><LinkButton href={slackHref(d.slack)} kind="quiet" icon="thread">Open the Slack thread</LinkButton></span> : undefined}
     >
-      <Way steps={wayOf(d, now)} over={d.resolved_at !== null} />
+      <Way steps={wayOf(d, now, useContext(CheckAwaited))} over={d.resolved_at !== null} />
     </Scene>
   );
 }

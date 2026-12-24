@@ -194,15 +194,9 @@
 .nj-table--fixed td { overflow-wrap: anywhere; }
 
 /* ---- figures ---- */
-.nj-facts > div { display: flex; align-items: baseline; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.nj-facts > div:last-child { border-bottom: 0; }
-.nj-facts dt { flex: 1; color: var(--ink-2); }
-.nj-facts dd { text-align: right; }
-.nj-facts b { display: block; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.01em; }
-:is(.nj-facts, .nj-strip) small { color: var(--ink-3); font-size: 14px; line-height: 20px; }
-.nj-facts small { display: block; }
-:is(.nj-facts, .nj-strip) small[data-way=better] { color: var(--leaf); }
-:is(.nj-facts, .nj-strip) small[data-way=worse] { color: var(--ember); }
+.nj-strip small { color: var(--ink-3); font-size: 14px; line-height: 20px; }
+.nj-strip small[data-way=better] { color: var(--leaf); }
+.nj-strip small[data-way=worse] { color: var(--ember); }
 .nj-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .nj-strip > div { position: relative; display: grid; gap: 2px; padding: 0 28px; align-content: start; }
 .nj-strip > div:first-child { padding-left: 0; }
