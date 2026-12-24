@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { describe } from "../api/messages";
 import { useIncident, useIncidents, useOverview } from "../api/queries";
@@ -30,19 +30,30 @@ export function Overview() {
   const needs = useIncidents({ state: "needs_you" }, { live: true, enabled: short });
   const rows = [...(open.data?.items ?? []), ...(needs.data?.items ?? [])];
   const now = useNowAt(rows.filter((r) => r.progress.stage === "needs_you").map((r) => r.progress.until), rows.map((r) => r.progress.until));
-  // The detail is fresher than the list (up to a minute): when it says an incident no longer waits, that is believed, and
-  // the incident leaves the sentence, the block and the waiting rows together. The first three that wait are looked at.
-  const wait = queue(open.data, short ? needs.data : undefined, now);
-  const details = [useIncident(wait.byEnd[0]?.id ?? 0, wait.byEnd.length > 0), useIncident(wait.byEnd[1]?.id ?? 0, wait.byEnd.length > 1), useIncident(wait.byEnd[2]?.id ?? 0, wait.byEnd.length > 2)];
-  const decided = new Set(details.flatMap((d) => (d.data && d.data.progress.stage !== "needs_you" ? [d.data.id] : [])));
+  // The detail is fresher than the list (up to a minute): the block is about one incident, and when that incident's own
+  // detail (read after the lists) says its proposal is no longer open, it is taken out, and the next one that waits is
+  // looked at, however many there are. What is taken out is remembered with its `until`: a new proposal shows up again.
+  const [decided, setDecided] = useState<ReadonlyMap<number, string | null>>(new Map());
   const q = queue(open.data, short ? needs.data : undefined, now, decided);
-  const detail = details[Math.max(0, wait.byEnd.findIndex((r) => r.id === q.first?.id))]!;
-  // Once per decision: the lists are asked again at once, instead of at the next minute.
-  const decidedKey = [...decided].sort().join();
-  const refetchLists = () => { void open.refetch(); if (short) void needs.refetch(); };
-  useEffect(() => { if (decidedKey) refetchLists(); }, [decidedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const detail = useIncident(q.first?.id ?? 0, q.first !== null);
+  const listedAt = Math.max(open.dataUpdatedAt, short ? needs.dataUpdatedAt : 0);
+  if (q.first && detail.data?.id === q.first.id && detail.data.progress.stage !== "needs_you" && detail.dataUpdatedAt >= listedAt) {
+    setDecided(new Map(decided).set(q.first.id, q.first.progress.until));
+  }
+  // Once per incident taken out: the lists are asked again at once, instead of at the next minute.
+  const decidedKey = [...decided].map(([id, until]) => `${id}:${until}`).join();
+  useEffect(() => {
+    if (decidedKey) { void open.refetch(); if (short) void needs.refetch(); }
+    // The lists change with every answer; asking again must follow the decisions alone.
+  }, [decidedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const o = ov.data;
+  // Stable between renders: a new element every second would undo Night's memo while something fails.
+  const { refetch: refetchOpen } = open;
+  const { refetch: refetchNeeds } = needs;
+  const retryOpen = useMemo(() => <Button icon="refresh" busy={open.isFetching} onClick={() => void refetchOpen()}>Try again</Button>, [open.isFetching, refetchOpen]);
+  const retryNeeds = useMemo(() => <Button icon="refresh" busy={needs.isFetching} onClick={() => void refetchNeeds()}>Try again</Button>, [needs.isFetching, refetchNeeds]);
+  const loadingTitle = useMemo(() => <><Bone w="min(420px, 80%)" h={34} /><span className="nj-sr" role="status">Loading the open incidents</span></>, []);
   const total = open.data?.total;
   // The age of the oldest read the top of the page rests on, and whether one of them could not be refreshed.
   const all = [open, ov, ...(short ? [needs] : []), ...(q.first ? [detail] : [])];
@@ -71,9 +82,9 @@ export function Overview() {
       <>
         {head}
         <Night o={o} asleep={false}
-          title={down ? "The open incidents could not be read." : <><Bone w="min(420px, 80%)" h={34} /><span className="nj-sr" role="status">Loading the open incidents</span></>}
+          title={down ? "The open incidents could not be read." : loadingTitle}
           lede={down ? describe(open.error) : undefined}
-          actions={down ? <Button icon="refresh" busy={open.isFetching} onClick={() => void open.refetch()}>Try again</Button> : undefined} />
+          actions={down ? retryOpen : undefined} />
       </>
     );
   }
@@ -85,7 +96,7 @@ export function Overview() {
       {head}
       <Night o={o} asleep={total === 0} title={openSentence(total ?? 0, waitsUnknown ? 0 : q.count)}
         lede={waitsUnknown ? (needs.isError ? "What waits for you could not be read." : "Checking what waits for you.") : undefined}
-        actions={waitsUnknown && needs.isError ? <Button icon="refresh" busy={needs.isFetching} onClick={() => void needs.refetch()}>Try again</Button> : undefined} />
+        actions={waitsUnknown && needs.isError ? retryNeeds : undefined} />
       <Page>
         {(q.first || q.rows.length > 0) && (
           <div className="nj-top">

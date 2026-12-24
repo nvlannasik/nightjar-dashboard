@@ -19,7 +19,7 @@ export function readerInJakarta() {
   afterEach(() => vi.useRealTimers());
 }
 
-export type Given = { overview?: O | Answer; open?: Page | Answer; resolved?: Page | Answer; needs?: Page | Answer; detail?: Answer; asked?: URLSearchParams[] };
+export type Given = { overview?: O | Answer; open?: Page | Answer; resolved?: Page | Answer; needs?: Page | Answer; detail?: Answer; details?: Record<number, Answer>; asked?: URLSearchParams[] };
 const answer = <T,>(v: T | Answer): Response | Promise<Response> => (typeof v === "function" ? (v as Answer)() : json(200, v));
 
 /** The Overview's reads, drawn unless said otherwise; `asked` collects the list queries and `GET /overview` ones. */
@@ -35,6 +35,7 @@ export function api(g: Given = {}) {
     },
     "GET /incidents/open-count": () => json(200, openCount),
     "GET /incidents/201": g.detail ?? (() => json(200, proposed)),
+    ...Object.fromEntries(Object.entries(g.details ?? {}).map(([id, a]) => [`GET /incidents/${id}`, a])),
   });
 }
 

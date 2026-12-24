@@ -46,18 +46,18 @@ const byUntil = (a: Row, b: Row) => (end(a) < end(b) ? -1 : end(a) > end(b) ? 1 
  * What waits for a person and what does not, as of `now`. The open list is one page; when it is shorter than its
  * total the `needs_you` list names the rows that wait. `count` also counts the waiting rows that neither list shows.
  */
-export function queue(open: Page | undefined, needs: Page | undefined, now: Date, decided: ReadonlySet<number> = new Set()) {
+export function queue(open: Page | undefined, needs: Page | undefined, now: Date, decided: ReadonlyMap<number, string | null> = new Map()) {
   const rows = new Map<number, Row>();
   for (const r of [...(needs?.items ?? []), ...(open?.items ?? [])]) rows.set(r.id, r);
   const all = [...rows.values()];
   // A proposal whose window ended is no proposal: progressView says so, and so does everything built on it.
-  // `decided`: incidents whose own detail (fresher than the list) says they no longer wait.
-  const waits = (r: Row) => !decided.has(r.id) && progressView(r.progress, now).kind === "needs";
+  // `decided`: proposals (an incident AND its `until`) that the incident's own detail, fresher than the list, says are no longer open.
+  // A new proposal for the same incident has another `until` and shows up again.
+  const waits = (r: Row) => !(decided.has(r.id) && decided.get(r.id) === r.progress.until) && progressView(r.progress, now).kind === "needs";
   const waiting = all.filter(waits);
-  const byEnd = [...waiting].sort(byUntil);
-  const first = byEnd[0] ?? null;
+  const first = [...waiting].sort(byUntil)[0] ?? null;
   const hidden = needs ? Math.max(0, needs.total - needs.items.length) : 0;
-  return { first, byEnd, count: waiting.length + hidden, rows: [...waiting.filter((r) => r !== first), ...all.filter((r) => !waits(r))] };
+  return { first, count: waiting.length + hidden, rows: [...waiting.filter((r) => r !== first), ...all.filter((r) => !waits(r))] };
 }
 
 /** How many buckets a running figure takes in: a week of a month, three days of a week, six hours of a day. */
