@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { fmtInt } from "../../lib/format";
+import { Icon } from "../../ui/icon";
 import { incidentsHref, PAGE_SIZE, pageWindow } from "./filters";
 import type { Filters } from "./filters";
 
@@ -18,29 +19,29 @@ export function Pager({ f, rows, total, capped, hasMore, pending }: {
   const to = (page: number) => incidentsHref({ ...f, page });
   // A step that leads nowhere keeps its slot, so the arrows a reader clicks repeatedly do not
   // slide sideways, but it stops being a control and is hidden from assistive tech.
-  const step = (page: number, live: boolean, glyph: string, label: string, rel: string) => (
+  const step = (page: number, live: boolean, icon: "back" | "next", label: string, rel: string) => (
     <li>{live
-      ? <Link className="step" to={to(page)} rel={rel} aria-label={label}>{glyph}</Link>
-      : <span className="step off" aria-hidden="true">{glyph}</span>}</li>
+      ? <Link to={to(page)} rel={rel} aria-label={label}><Icon name={icon} /></Link>
+      : <span aria-hidden="true" data-off="" />}</li>
   );
   return (
-    <nav className="pager" aria-label="Pagination">
-      <p className="pager-count">
-        {pending ? `Loading page ${fmtInt(f.page)}…` : <>
-          Showing <b>{fmtInt(first)}–{fmtInt(first + rows - 1)}</b> of <b>{fmtInt(total)}{capped ? "+" : ""}</b> incident{total === 1 ? "" : "s"}
-        </>}
+    <div className="nj-foot">
+      <p>
+        {pending ? `Loading page ${fmtInt(f.page)}` : `Showing ${fmtInt(first)} to ${fmtInt(first + rows - 1)} of ${fmtInt(total)}${capped ? "+" : ""} incident${total === 1 ? "" : "s"}`}
       </p>
       {(last > 1 || hasMore) && (
-        <ul className="pages">
-          {step(f.page - 1, f.page > 1, "←", "Previous page", "prev")}
-          {pageWindow(f.page, last).map((n, i) => n === null
-            ? <li key={`gap${i}`}><span className="gap" aria-hidden="true">…</span></li>
-            : <li key={n}>{n === f.page
-              ? <span className="cur" aria-current="page">{n}</span>
-              : <Link to={to(n)} aria-label={`Page ${n}`}>{n}</Link>}</li>)}
-          {step(f.page + 1, hasMore, "→", "Next page", "next")}
-        </ul>
+        <nav aria-label="Pages">
+          <ul className="nj-pages">
+            {step(f.page - 1, f.page > 1, "back", "Previous page", "prev")}
+            {pageWindow(f.page, last).map((n, i) => n === null
+              ? <li key={`gap${i}`}><span aria-hidden="true">…</span></li>
+              : <li key={n}>{n === f.page
+                ? <span aria-current="page">{n}</span>
+                : <Link to={to(n)} aria-label={`Page ${n}`}>{n}</Link>}</li>)}
+            {step(f.page + 1, hasMore, "next", "Next page", "next")}
+          </ul>
+        </nav>
       )}
-    </nav>
+    </div>
   );
 }

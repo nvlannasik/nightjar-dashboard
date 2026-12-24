@@ -22,6 +22,7 @@ import { Lifecycle } from "./incident/Lifecycle";
 import { Related } from "./incident/Related";
 import { Remediations } from "./incident/Remediations";
 import { Usage } from "./incident/Usage";
+import { slackHref } from "../lib/slack";
 
 type D = components["schemas"]["IncidentDetail"];
 
@@ -35,11 +36,6 @@ function NoSuch() {
     </div>
   );
 }
-
-// app_redirect needs no workspace domain. Each component is encoded: a stray & or # in a value
-// must not add a query parameter or a fragment.
-const slackHref = (s: NonNullable<D["slack"]>) =>
-  `https://slack.com/app_redirect?channel=${encodeURIComponent(s.channel)}&message_ts=${encodeURIComponent(s.thread_ts)}`;
 
 function Actions({ d }: { d: D }) {
   const trace = safeHref(d.trace_url);

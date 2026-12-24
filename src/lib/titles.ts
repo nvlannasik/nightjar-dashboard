@@ -37,17 +37,21 @@ function plain(line: string): string {
 }
 
 // The first sentence of an analysis: markup off, never cut inside a word, at most `max` characters.
-export function firstSentence(text: string, max = 160): string {
+export const firstSentence = (text: string, max = 160): string => firstSentences(text, 1, max);
+
+/** The first `n` sentences, by the same rules. */
+export function firstSentences(text: string, n: number, max: number): string {
   const lines = text.split("\n").filter((l) => l.trim());
   // A heading says what the text is about, not what it says: it goes while something follows it.
   const body = lines.findIndex((l) => !HEADING.test(l) && !BOLD_LINE.test(l));
   const flat = lines.slice(Math.max(body, 0)).map(plain).filter(Boolean).join(" ");
-  return cut(flat.slice(0, end(flat)), max);
+  return cut(flat.slice(0, end(flat, n)), max);
 }
 
-function end(s: string): number {
+function end(s: string, n: number): number {
+  let left = n;
   for (const m of s.matchAll(new RegExp(`[.!?]+${CLOSERS}(?=\\s|$)`, "g"))) {
-    if (!NOT_AN_END.test(s.slice(0, m.index))) return m.index + m[0].length;
+    if (!NOT_AN_END.test(s.slice(0, m.index)) && --left === 0) return m.index + m[0].length;
   }
   return s.length;
 }

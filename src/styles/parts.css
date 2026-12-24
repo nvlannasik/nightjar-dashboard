@@ -57,6 +57,7 @@
 }
 .nj-filter:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .nj-filter > .nj-icon { color: var(--ink-3); }
+.nj-filter [cmdk-root] { display: contents; }
 .nj-filter input { flex: 1 1 160px; min-width: 0; height: var(--size-control-s); padding: 0 6px; border: 0; background: transparent; outline: none; }
 .nj-filter input::placeholder { color: var(--ink-3); opacity: 1; }
 .nj-chip {

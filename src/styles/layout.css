@@ -54,6 +54,7 @@
 .nj-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; color: var(--ink-3); font-size: 14px; }
 .nj-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .nj-pages > li > * { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 8px; border-radius: var(--radius-chip); color: var(--ink-2); font-size: 15px; font-weight: 500; text-decoration: none; }
+.nj-pages [data-off] { visibility: hidden; }
 .nj-pages a:hover { background: var(--surface-hover); }
 .nj-pages [aria-current=page] { background: var(--twilight-tint); color: var(--twilight-ink); }
 
@@ -67,6 +68,8 @@
 .nj-split--preview > .nj-page > * { max-width: none; }
 .nj-split--preview .nj-sec > h2 { padding-left: 12px; color: var(--ink-3); font-size: 14px; line-height: 20px; font-weight: 500; }
 .nj-split--preview .nj-rows { margin: 0; }
+.nj-aside .nj-top > h2 { font-size: 22px; line-height: 28px; letter-spacing: -.01em; }
+.nj-aside .nj-top > .nj-dim { font-size: 16px; line-height: 25px; }
 .nj-split--preview .nj-foot { padding: 0 12px; }
 .nj-split--preview .nj-row > .nj-state { flex-basis: 166px; }
 .nj-split--preview .nj-track { flex-basis: 114px; }
@@ -120,6 +123,8 @@
   .nj-gate__form { padding: 24px 20px 28px; }
   .nj-gate__form :is(.nj-input, .nj-btn) { height: var(--size-control-touch); }
   .nj-seg > :is(a, button) { height: 36px; }
+  /* the field has a line of its own, under the switches */
+  .nj-pagehead .nj-filter { order: 1; flex: 1 0 100%; }
   .nj-links :is(a, button) { min-height: 44px; }
   .nj-iconbtn { width: 44px; height: 44px; }
   .nj-block { flex-wrap: wrap; align-items: flex-start; gap: 14px; padding: 18px; }

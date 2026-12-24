@@ -65,7 +65,7 @@ export function Live({ at, failed }: { at: number; failed: boolean }) {
   );
 }
 
-export const Page = ({ children }: { children: ReactNode }) => <div className="nj-page">{children}</div>;
+export const Page = ({ busy, children }: { busy?: boolean; children: ReactNode }) => <div className="nj-page" aria-busy={busy || undefined}>{children}</div>;
 
 /** A part of a page under its title (a heading, not a landmark: a page has many). With a note or a way on, they stand in its header. */
 export function Section({ title, id, note, more, children }: { title: string; id?: string; note?: ReactNode; more?: ReactNode; children?: ReactNode }) {

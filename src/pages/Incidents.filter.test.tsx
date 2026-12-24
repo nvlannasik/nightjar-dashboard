@@ -1,0 +1,151 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { api, field, withRows } from "../test/list";
+import { readerInJakarta } from "../test/overview";
+
+readerInJakarta();
+const options = () => screen.queryAllByRole("option").map((o) => o.querySelector("span")?.textContent);
+const chips = () => screen.getAllByRole("button", { name: /^Remove / }).map((b) => b.getAttribute("aria-label"));
+
+describe("the chips", () => {
+  it("one for each active filter, in the order of the address, each a button that removes it", async () => {
+    api();
+    const router = await withRows("/incidents?cluster=dev&verdict=worse&severity=critical&namespace=shop&alertname=HighErrorRate&from=2026-12-01&to=2026-12-09&q=etcd&resolved=false&page=2");
+    expect(chips()).toEqual(["Remove Dec 1 to Dec 9", "Remove alert: HighErrorRate", "Remove namespace: shop", "Remove severity: critical",
+      "Remove verdict: worse", "Remove cluster: dev", "Remove contains “etcd”"]);
+    await userEvent.click(screen.getByRole("button", { name: "Remove severity: critical" }));
+    // Back to page 1, one history entry, the state kept, the focus in the field.
+    await waitFor(() => expect(router.state.location.search).toBe("?from=2026-12-01&to=2026-12-09&alertname=HighErrorRate&namespace=shop&resolved=false&verdict=worse&cluster=dev&q=etcd"));
+    expect(router.state.historyAction).toBe("PUSH");
+    expect(field()).toHaveFocus();
+    expect(screen.queryByRole("option")).toBeNull();
+  });
+  it("Backspace in the empty field removes the last one; with text in it, it deletes text", async () => {
+    api();
+    const router = await withRows("/incidents?severity=critical&namespace=shop");
+    await userEvent.type(field(), "ab{Backspace}");
+    expect((field() as HTMLInputElement).value).toBe("a");
+    expect(chips()).toHaveLength(2);
+    await userEvent.type(field(), "{Backspace}{Backspace}");
+    await waitFor(() => expect(router.state.location.search).toBe("?namespace=shop"));
+    await userEvent.type(field(), "{Backspace}");
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await userEvent.type(field(), "{Backspace}");
+    expect(router.state.location.search).toBe("");
+  });
+  it("Clear is there from two chips on, takes them all away and keeps the state", async () => {
+    api();
+    const router = await withRows("/incidents?severity=critical&resolved=true");
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    router.navigate("/incidents?severity=critical&namespace=shop&resolved=true&page=2").catch(() => {});
+    await userEvent.click(await screen.findByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(router.state.location.search).toBe("?resolved=true"));
+  });
+  it("a verdict from an old address is a chip, and one that is not a verdict is none", async () => {
+    api();
+    await withRows("/incidents?verdict=worse");
+    expect(chips()).toEqual(["Remove verdict: worse"]);
+  });
+});
+
+describe("the field", () => {
+  it("is a combobox that takes identifiers as typed: no capital, no correction, no autocomplete, 100 characters", async () => {
+    api();
+    await withRows("/incidents");
+    expect(field()).toHaveAttribute("maxlength", "100");
+    expect(field()).toHaveAttribute("autocapitalize", "none");
+    expect(field()).toHaveAttribute("autocomplete", "off");
+    expect(field()).toHaveAttribute("spellcheck", "false");
+    expect(field()).toHaveAttribute("aria-expanded", "false");
+  });
+  it("empty and focused it offers a start; its list says it is open and which option is highlighted", async () => {
+    api();
+    await withRows("/incidents");
+    await userEvent.click(field());
+    expect(options()).toEqual(["Severity is critical", "Today", "Last 7 days", "A fix that made it worse"]);
+    expect(field()).toHaveAttribute("aria-expanded", "true");
+    const first = screen.getAllByRole("option")[0]!;
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(field()).toHaveAttribute("aria-activedescendant", first.id);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(field()).toHaveAttribute("aria-activedescendant", screen.getAllByRole("option")[1]!.id);
+  });
+  it("typing offers what the text can mean; Enter takes the highlighted one: page 1, text gone, focus kept", async () => {
+    api();
+    const router = await withRows("/incidents?namespace=shop&page=3");
+    await userEvent.type(field(), "cr");
+    expect(options()).toEqual(["Severity is critical", "Contains “cr”", "Namespace is cr", "Alert is cr"]);
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.search).toBe("?namespace=shop&severity=critical"));
+    expect((field() as HTMLInputElement).value).toBe("");
+    expect(field()).toHaveFocus();
+    expect(chips()).toEqual(["Remove namespace: shop", "Remove severity: critical"]);
+  });
+  it("a word and Enter searches for it; a click takes a suggestion too, and the arrows move the choice", async () => {
+    api();
+    const router = await withRows("/incidents");
+    await userEvent.type(field(), "etcd{Enter}");
+    await waitFor(() => expect(router.state.location.search).toBe("?q=etcd"));
+    await userEvent.type(field(), "shop{ArrowDown}{Enter}");
+    await waitFor(() => expect(router.state.location.search).toBe("?namespace=shop&q=etcd"));
+    await userEvent.type(field(), "2026-12-09");
+    await userEvent.click(screen.getByRole("option", { name: "Since Dec 9" }));
+    await waitFor(() => expect(router.state.location.search).toBe("?from=2026-12-09&namespace=shop&q=etcd"));
+  });
+  it("taking what is already there adds no history entry", async () => {
+    api();
+    const router = await withRows("/incidents?severity=critical");
+    await userEvent.type(field(), "cr{Enter}");
+    await waitFor(() => expect(router.state.historyAction).toBe("REPLACE"));
+    await userEvent.type(field(), "wa{Enter}");
+    await waitFor(() => expect(router.state.historyAction).toBe("PUSH"));
+  });
+  it("Escape closes the list and keeps the text; a second one empties the field", async () => {
+    api();
+    await withRows("/incidents");
+    await userEvent.type(field(), "shop");
+    await userEvent.keyboard("{Escape}");
+    expect(options()).toEqual([]);
+    expect(field()).toHaveAttribute("aria-expanded", "false");
+    expect((field() as HTMLInputElement).value).toBe("shop");
+    await userEvent.keyboard("{Escape}");
+    expect((field() as HTMLInputElement).value).toBe("");
+    await userEvent.type(field(), "a");
+    expect(options().length).toBeGreaterThan(0);
+  });
+  it("Tab leaves with nothing taken: the text stays and filters nothing", async () => {
+    api();
+    const router = await withRows("/incidents");
+    await userEvent.type(field(), "shop");
+    await userEvent.tab();
+    expect(router.state.location.search).toBe("");
+    expect((field() as HTMLInputElement).value).toBe("shop");
+    expect(options()).toEqual([]);
+  });
+  it("an input method's composition is not an Enter", async () => {
+    api();
+    const router = await withRows("/incidents");
+    await userEvent.type(field(), "shop");
+    fireEvent.keyDown(field(), { key: "Enter", isComposing: true, keyCode: 229 });
+    expect(router.state.location.search).toBe("");
+    expect(field()).toHaveValue("shop");
+  });
+  it("offers the cluster names the agent has, and a cluster chip comes from it", async () => {
+    api();
+    const router = await withRows("/incidents");
+    await userEvent.type(field(), "st");
+    expect(options()[0]).toBe("Cluster is stg");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.search).toBe("?cluster=stg"));
+  });
+  it("Tab goes from the chips to the field, the switches, the rows and the pages", async () => {
+    api();
+    await withRows("/incidents?severity=critical");
+    screen.getByRole("button", { name: "Remove severity: critical" }).focus();
+    const seen: string[] = [];
+    for (let i = 0; i < 8; i++) { await userEvent.tab(); seen.push(document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? ""); }
+    expect(seen.slice(0, 5)).toEqual(["Filter incidents", "Open", "Resolved", "All", "All"]);
+    expect(within(screen.getByRole("group", { name: "Cluster" })).getAllByRole("link")).toHaveLength(3);
+  });
+});

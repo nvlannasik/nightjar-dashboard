@@ -18,7 +18,7 @@ describe("suggest", () => {
   it("a severity from its first two letters, then the free forms", () => {
     expect(labels("cr")).toEqual(["Severity is critical", "Contains “cr”", "Namespace is cr", "Alert is cr"]);
     expect(suggest("cr", NOW, [])[0]!.patch).toEqual({ severity: "critical" });
-    for (const [t, s] of [["hi", "high"], ["wa", "warning"], ["me", "medium"], ["lo", "low"], ["in", "info"], ["un", "unknown"]]) expect(labels(t)[0], t).toBe(`Severity is ${s}`);
+    for (const [t, s] of [["hi", "high"], ["wa", "warning"], ["me", "medium"], ["lo", "low"], ["in", "info"], ["un", "unknown"]] as const) expect(labels(t)[0], t).toBe(`Severity is ${s}`);
     expect(labels("c")).not.toContain("Severity is critical");
   });
   it("shop is a namespace, an alert or a word, in that order after the recognised ones", () => {
@@ -88,7 +88,7 @@ describe("chipsOf", () => {
   });
   it("the state and the page are not chips; each chip says what removing it clears", () => {
     expect(words("resolved=true&page=2")).toEqual([]);
-    const [day] = chipsOf(f("from=2026-12-01&to=2026-12-09"), NOW);
-    expect(day!.clear).toEqual({ from: null, to: null });
+    const day = chipsOf(f("from=2026-12-01&to=2026-12-09"), NOW)[0]!;
+    expect(day.clear).toEqual({ from: null, to: null });
   });
 });

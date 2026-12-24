@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { describeFix, firstSentence, titleOf } from "./titles";
+import { describeFix, firstSentence, firstSentences, titleOf } from "./titles";
 
 const t = (alertname: string, namespace: string | null = null) => titleOf({ alertname, namespace });
 
@@ -163,4 +163,12 @@ it("a sentence ends after a closing quote or bracket, and a cut never splits a p
   const out = fs(emoji, 11);
   expect(out.endsWith("…")).toBe(true);
   expect([...out].every((c) => c === "…" || c === "\u{1F600}")).toBe(true);
+});
+
+it("firstSentences takes the first n, with the same rules, and all there is when there are fewer", () => {
+  const text = "The cache grew from 90Mi to 251Mi, e.g. after revision 14. It is killed at its limit. A third one.";
+  expect(firstSentences(text, 2, 300)).toBe("The cache grew from 90Mi to 251Mi, e.g. after revision 14. It is killed at its limit.");
+  expect(firstSentences("One only.", 2, 300)).toBe("One only.");
+  expect(firstSentences(text, 2, 40)).toBe("The cache grew from 90Mi to 251Mi, e.g.…");
+  expect(firstSentence(text)).toBe("The cache grew from 90Mi to 251Mi, e.g. after revision 14.");
 });

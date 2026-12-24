@@ -7,13 +7,16 @@ import { Icon, type IconName } from "./icon";
 /** A list of links, each a row from edge to edge. */
 export const Rows = ({ children }: { children: ReactNode }) => <ul className="nj-rows">{children}</ul>;
 
-/** `children` (the track, the state) stand between the text and `end`, which is the time. `changed` lights the row once. */
-export function Row({ to, lead, title, sub, end, current, changed, children }: {
-  to: string; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; current?: boolean; changed?: boolean; children?: ReactNode;
+/**
+ * `children` (the track, the state) stand between the text and `end`, which is the time. `changed` lights the row once.
+ * `onPoint` is called when the pointer comes onto the row or the focus does (a pane beside the list follows it).
+ */
+export function Row({ to, lead, title, sub, end, current, changed, onPoint, children }: {
+  to: string; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; current?: boolean; changed?: boolean; onPoint?: () => void; children?: ReactNode;
 }) {
   return (
     <li>
-      <Link to={to} className={cx("nj-row", changed && "nj-changed")} aria-current={current ? "true" : undefined}>
+      <Link to={to} className={cx("nj-row", changed && "nj-changed")} aria-current={current ? "true" : undefined} onMouseEnter={onPoint} onFocus={onPoint}>
         {lead}
         <span className="nj-row__text">
           <span className="nj-row__title">{title}</span>

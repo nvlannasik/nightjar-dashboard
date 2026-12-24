@@ -1,257 +1,250 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { queryClient } from "../api/queryClient";
-import type { components } from "../api/schema";
-import { incidentRows, incidents, NOW, openCount } from "../test/fixtures";
+import { incidentRows, incidents } from "../test/fixtures";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
+import { api, gated, h1, open, pageOf, rowLinks, withRows } from "../test/list";
+import { readerInJakarta } from "../test/overview";
 
-type Page = components["schemas"]["IncidentPage"];
-beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
-afterEach(() => vi.useRealTimers());
+readerInJakarta();
 
-/** Serves /incidents from `answer`, keeping each request's query for the test to read. */
-function api(answer: (q: URLSearchParams) => Response | Promise<Response> = () => json(200, incidents)) {
-  const asked: URLSearchParams[] = [];
-  mockApi({
-    "GET /auth/me": () => json(200, meOf()),
-    "GET /incidents": (req) => { const q = new URL(req.url).searchParams; asked.push(q); return answer(q); },
-    "GET /incidents/open-count": () => json(200, openCount),
-  });
-  return asked;
-}
-const open = async (path: string) => { const router = renderApp(path); await screen.findByRole("heading", { level: 1, name: "Incidents" }); return router; };
-const withRows = async (path: string) => { const router = await open(path); await screen.findAllByRole("row"); return router; };
-const pageOf = (o: Partial<Page>): Page => ({ ...incidents, ...o });
-const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 const refreshes = () => queryClient.getQueryCache().findAll({ queryKey: ["incidents"] }).flatMap((q) => q.observers.map((o) => o.options.refetchInterval));
 
 describe("the list", () => {
-  it("counts the incidents and the ones firing, then shows ten rows, each a link to its page", async () => {
+  it("counts the incidents and how many are open, then shows ten rows, each a link to its page", async () => {
     api();
     await withRows("/incidents");
-    expect(screen.getByText(/^54 incidents/)).toBeInTheDocument();
-    expect(screen.getByText("3 firing now")).toBeInTheDocument();
+    expect(h1()).toBe("54 incidents, three of them open");
     expect(document.title).toBe("Incidents · Nightjar");
-    expect(screen.getAllByRole("row")).toHaveLength(11);
-    expect(screen.getByRole("link", { name: "KubernetesContainerOomKiller" })).toHaveAttribute("href", "/incidents/112");
+    expect(rowLinks()).toHaveLength(10);
+    expect(rowLinks()[0]).toHaveAttribute("href", "/incidents/112");
+    expect(within(screen.getByRole("heading", { level: 1 })).getByRole("status")).toHaveTextContent("54 incidents, three of them open");
   });
-  it("says what the count counts when it is filtered, and 5,000+ when the API stopped counting", async () => {
-    api(() => json(200, pageOf({ total: 5000, capped: true })));
-    await withRows("/incidents?namespace=shop");
-    expect(screen.getByText(/^5,000\+ incidents match these filters/)).toBeInTheDocument();
-    expect(screen.getByText("Showing", { exact: false })).toHaveTextContent("Showing 1–10 of 5,000+ incidents");
-  });
-  it("a single incident is singular", async () => {
-    api(() => json(200, pageOf({ items: incidentRows.slice(0, 1), total: 1, has_more: false })));
-    await withRows("/incidents");
-    expect(screen.getByText(/^1 incident(?!s)/)).toBeInTheDocument();
-    expect(screen.getByText("Showing", { exact: false })).toHaveTextContent("Showing 1–1 of 1 incident");
-  });
-  it("one match under a filter is 'matches', not 'match'", async () => {
-    api(() => json(200, pageOf({ items: incidentRows.slice(0, 1), total: 1, has_more: false })));
-    await withRows("/incidents?namespace=shop");
-    expect(screen.getByText(/^1 incident matches these filters/)).toBeInTheDocument();
-  });
-  it("the count is a status, so a filter's result is announced", async () => {
+  it("is grouped by the reader's day of created_at: Today, Yesterday, then the day in words", async () => {
     api();
     await withRows("/incidents");
-    expect(screen.getByRole("status")).toHaveTextContent(/^54 incidents/);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(
+      ["Today", "Yesterday", "Sunday, December 20", "Saturday, December 19", "Friday, December 18", "Wednesday, December 16", "Monday, December 14"]);
+    const today = screen.getByRole("heading", { level: 2, name: "Today" }).closest("section")!;
+    expect(within(today).getAllByRole("link")).toHaveLength(3);
   });
-  it("shows a cluster column and a cluster switch only when the agent has clusters", async () => {
+  it("a day of another year says the year", async () => {
+    const old = { ...incidentRows[0]!, created_at: "2025-12-20T09:00:00Z", resolved_at: "2025-12-20T10:00:00Z" };
+    api(() => json(200, pageOf({ items: [old], total: 1, has_more: false })));
+    await withRows("/incidents");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Saturday, December 20, 2025");
+  });
+  it("each row says how long it has been open or took, in words for a screen reader", async () => {
     api();
     await withRows("/incidents");
-    expect(screen.getByRole("columnheader", { name: "Cluster" })).toBeInTheDocument();
-    const sw = screen.getByRole("navigation", { name: "Cluster" });
-    expect(within(sw).getAllByRole("link").map((a) => a.textContent)).toEqual(["All", "dev", "stg"]);
-    expect(within(sw).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
+    expect(rowLinks()[0]).toHaveTextContent("open for 1h 5m");
+    expect(rowLinks()[3]).toHaveTextContent("took 1h");
   });
-  it("has neither with one cluster", async () => {
+  it("the second line has the cluster where there is more than one", async () => {
+    api();
+    await withRows("/incidents");
+    expect(rowLinks()[0]).toHaveTextContent("KubernetesContainerOomKiller, shop, dev");
+    cleanup();
     api(() => json(200, pageOf({ clusters: [] })));
     await withRows("/incidents");
-    expect(screen.queryByRole("navigation", { name: "Cluster" })).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: "Cluster" })).toBeNull();
+    expect(rowLinks()[0]).toHaveTextContent(/KubernetesContainerOomKiller, shop(?!, dev)/);
   });
-  it("the state switch and the cluster switch are links that keep every other filter and drop the page", async () => {
+  it.each([
+    ["/incidents?resolved=false", "Three incidents are open"],
+    ["/incidents?resolved=true", "54 incidents are resolved"],
+    ["/incidents?namespace=shop", "54 incidents match"],
+    ["/incidents?q=etcd&severity=critical", "54 incidents match"],
+  ])("says %s as %s", async (path, said) => {
+    api((q) => json(200, pageOf({ total: q.get("state") === "open" ? 3 : 54 })));
+    await withRows(path);
+    expect(h1()).toBe(said);
+  });
+  it("one, none and 5,000+", async () => {
+    api(() => json(200, pageOf({ items: incidentRows.slice(0, 1), total: 1, has_more: false })));
+    await withRows("/incidents?namespace=shop");
+    expect(h1()).toBe("One incident matches");
+    expect(screen.getByText(/^Showing/)).toHaveTextContent("Showing 1 to 1 of 1 incident");
+    cleanup();
+    api(() => json(200, pageOf({ total: 5000, capped: true })));
+    await withRows("/incidents?namespace=shop");
+    expect(h1()).toBe("5,000+ incidents match");
+    expect(screen.getByText(/^Showing/)).toHaveTextContent("Showing 1 to 10 of 5,000+ incidents");
+    cleanup();
+    api((q) => json(200, pageOf({ items: [], total: 0, has_more: false, ...(q.get("state") ? {} : {}) })));
+    await open("/incidents?resolved=false");
+    await waitFor(() => expect(h1()).toBe("Nothing is open"));
+  });
+  it("the sentence for an unread open count is the total alone, and says why", async () => {
+    mockApi({ "GET /auth/me": () => json(200, meOf()), "GET /incidents": () => json(200, incidents), "GET /incidents/open-count": () => apiError(503, "unavailable", "down") });
+    renderApp("/incidents");
+    expect(await screen.findByText("54 incidents")).toBeInTheDocument();
+    expect(screen.getByText("How many are open could not be read.")).toBeInTheDocument();
+  });
+  it("while the open count loads for the first time the sentence has only the total", async () => {
+    mockApi({ "GET /auth/me": () => json(200, meOf()), "GET /incidents": () => json(200, incidents), "GET /incidents/open-count": () => new Promise<Response>(() => {}) });
+    renderApp("/incidents");
+    await screen.findByText("54 incidents");
+    expect(screen.queryByText(/could not be read/)).toBeNull();
+  });
+  it("shows the state switch and, only with more than one cluster, the cluster switch", async () => {
+    api();
+    await withRows("/incidents");
+    const sw = screen.getByRole("group", { name: "Cluster" });
+    expect(within(sw).getAllByRole("link").map((a) => a.textContent)).toEqual(["All", "dev", "stg"]);
+    expect(within(screen.getByRole("group", { name: "State" })).getAllByRole("link").map((a) => a.textContent)).toEqual(["Open", "Resolved", "All"]);
+    cleanup();
+    api(() => json(200, pageOf({ clusters: ["dev"] })));
+    await withRows("/incidents");
+    expect(screen.queryByRole("group", { name: "Cluster" })).toBeNull();
+  });
+  it("the switches keep every other filter and drop the page; All is the page's first view", async () => {
     api();
     await withRows("/incidents?namespace=shop&page=2");
-    const state = screen.getByRole("navigation", { name: "Incident state" });
+    const state = screen.getByRole("group", { name: "State" });
     expect(within(state).getByRole("link", { name: "Resolved" })).toHaveAttribute("href", "/incidents?namespace=shop&resolved=true");
     expect(within(state).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
-    expect(within(state).getByRole("link", { name: /^Firing/ })).toHaveTextContent("Firing3");
-    expect(within(screen.getByRole("navigation", { name: "Cluster" })).getByRole("link", { name: "stg" })).toHaveAttribute("href", "/incidents?namespace=shop&cluster=stg");
+    expect(within(screen.getByRole("group", { name: "Cluster" })).getByRole("link", { name: "stg" })).toHaveAttribute("href", "/incidents?namespace=shop&cluster=stg");
   });
-  it("no rows on page 1 says the filters matched nothing, and offers no pager", async () => {
+  it("no rows on page 1 says what matched, offers no pager, and never claims a filter on an unfiltered list", async () => {
     api(() => json(200, pageOf({ items: [], total: 0, has_more: false })));
     await open("/incidents?namespace=nope");
-    expect(await screen.findByText("No incidents match these filters.")).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Pagination" })).toBeNull();
-    expect(screen.queryByRole("table")).toBeNull();
-  });
-  it("an empty, unfiltered list is not blamed on filters", async () => {
-    api(() => json(200, pageOf({ items: [], total: 0, has_more: false })));
+    expect(await screen.findByText("No incident matches")).toBeInTheDocument();
+    expect(screen.getByText("Widen the days, or take a filter away.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    cleanup();
     await open("/incidents");
-    expect(await screen.findByText("No incidents yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No incidents yet")).toBeInTheDocument();
+    expect(screen.getByText("The agent posts here once it has investigated its first alert.")).toBeInTheDocument();
+    expect(screen.queryByText(/Widen/)).toBeNull();
   });
   it("?page=999 says the range ended, with the total and a way back that keeps the filters", async () => {
     api(() => json(200, pageOf({ items: [], total: 12, has_more: false })));
     await open("/incidents?namespace=prod&page=999");
-    expect(await screen.findByText("Nothing on page 999.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing on page 999")).toBeInTheDocument();
     expect(screen.getByText(/matches 12 incidents/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/incidents?namespace=prod");
-    expect(screen.queryByText(/Widen the date range/)).toBeNull();
+    expect(screen.queryByText(/Widen the days/)).toBeNull();
   });
 });
 
 describe("asking the API", () => {
-  it("sends the API's names: state, and the reader's own days as instants", async () => {
-    const TZ = process.env.TZ;
-    process.env.TZ = "Asia/Jakarta";
-    try {
-      const asked = api();
-      await withRows("/incidents?from=2026-12-20&to=2026-12-20&resolved=false&severity=unknown&page=2");
-      expect(Object.fromEntries(asked.at(-1)!)).toEqual({
-        from: "2026-12-19T17:00:00Z", to: "2026-12-20T17:00:00Z", state: "open", severity: "unknown", page: "2",
-      });
-    } finally { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; }
+  it("sends the API's names: state, q, and the reader's own days as instants", async () => {
+    const asked = api();
+    await withRows("/incidents?from=2026-12-20&to=2026-12-20&resolved=false&severity=unknown&q=etcd&page=2");
+    expect(Object.fromEntries(asked.at(-1)!)).toEqual({
+      from: "2026-12-19T17:00:00Z", to: "2026-12-20T17:00:00Z", state: "open", severity: "unknown", q: "etcd", page: "2",
+    });
   });
   it("unfiltered, it asks what the Overview asks, so the two share one cache entry", async () => {
     const asked = api();
     await withRows("/incidents");
     expect(Object.fromEntries(asked[0]!)).toEqual({ page: "1" });
   });
-  it("a filter the API refuses is a load error, not an empty list", async () => {
+  it("a filter the API refuses is a load error, not an empty list, and the field stays", async () => {
     api(() => apiError(422, "invalid", "to is before from"));
     await open("/incidents?from=2026-12-20&to=2026-12-01");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this.");
-    expect(screen.queryByText("No incidents match these filters.")).toBeNull();
-    expect(screen.getByRole("button", { name: "Apply filters" })).toBeInTheDocument();
-  });
-  it("Apply with nothing changed replaces the history entry, so Back is not a dead button", async () => {
-    api();
-    const router = await withRows("/incidents?namespace=shop");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    expect(router.state.historyAction).toBe("REPLACE");
-    await userEvent.type(field("Alert"), "Pod");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    expect(router.state.historyAction).toBe("PUSH");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The incidents could not be read");
+    expect(screen.queryByText("No incident matches")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Filter incidents" })).toBeInTheDocument();
   });
   it("page 1 refetches by itself, with any filter; a later page does not", async () => {
     api();
     for (const [path, live] of [["/incidents", true], ["/incidents?severity=critical", true], ["/incidents?verdict=worse", true],
       ["/incidents?page=2", false], ["/incidents?severity=critical&page=2", false]] as const) {
       await withRows(path);
-      // Not live: only the client's default, which asks again just after a failure.
       expect(refreshes(), path).toEqual([live ? 60_000 : expect.any(Function)]);
       cleanup();
     }
   });
-  it("while another page loads, the rows shown stay and are marked busy", async () => {
-    let release = () => {};
-    const gate = new Promise<void>((r) => { release = r; });
-    api(async (q) => {
-      if (q.get("page") === "2") { await gate; return json(200, pageOf({ items: incidentRows.slice(0, 1), has_more: false })); }
-      return json(200, incidents);
-    });
+  it("Live is on page 1 only", async () => {
+    api();
     await withRows("/incidents");
-    await userEvent.click(screen.getByRole("link", { name: "Next page" }));
-    const card = screen.getByRole("table").closest("section")!;
-    await waitFor(() => expect(card).toHaveAttribute("aria-busy", "true"));
-    expect(screen.getAllByRole("row")).toHaveLength(11);
-    release();
-    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
-    expect(screen.getByRole("table").closest("section")).not.toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText(/^Updated/)).toBeInTheDocument();
+    cleanup();
+    await withRows("/incidents?page=2");
+    expect(screen.queryByText(/^Updated/)).toBeNull();
   });
 });
 
-/** A /incidents handler that holds every request matching `hold` until `release()`. */
-function gated(hold: (q: URLSearchParams) => boolean, first: Page, then: Page) {
-  let release = () => {};
-  const gate = new Promise<void>((r) => { release = r; });
-  api(async (q) => { if (hold(q)) { await gate; return json(200, then); } return json(200, first); });
-  return release;
-}
-const none = (o: Partial<Page> = {}) => pageOf({ items: [], total: 0, has_more: false, ...o });
-
 describe("while the next answer is on its way", () => {
-  it("another page: no figure about the old page, the pager says which page is coming, the links stay", async () => {
+  it("another page: no figure about the old page, the foot says which page is coming, the rows stay and are busy", async () => {
     const release = gated((q) => q.get("page") === "2", incidents, pageOf({ items: incidentRows.slice(0, 1), has_more: false }));
     await withRows("/incidents");
     await userEvent.click(screen.getByRole("link", { name: "Next page" }));
-    expect(await screen.findByText("Loading page 2…")).toBeInTheDocument();
-    expect(screen.queryByText(/Showing/)).toBeNull();
-    expect(screen.queryByText(/^54 incidents/)).toBeNull();
-    expect(screen.getByText(/^Loading…/)).toBeInTheDocument();
-    expect(screen.getByText("3 firing now")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Cluster" })).toBeInTheDocument();
+    expect(await screen.findByText("Loading page 2")).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    expect(screen.queryByText("54 incidents, three of them open")).toBeNull();
+    expect(h1()).toBe("");
+    expect(rowLinks()).toHaveLength(10);
+    expect(document.querySelector(".nj-page")).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("link", { name: "Page 3" })).toBeInTheDocument();
     release();
-    expect(await screen.findByText(/Showing/)).toHaveTextContent("Showing 11–11 of 54 incidents");
-    expect(screen.queryByText(/Loading/)).toBeNull();
+    expect(await screen.findByText(/^Showing/)).toHaveTextContent("Showing 11 to 11 of 54 incidents");
+    expect(document.querySelector(".nj-page")).not.toHaveAttribute("aria-busy");
   });
   it("a filter change: the old total is not claimed for the new filter", async () => {
     const release = gated((q) => q.get("namespace") === "shop", incidents, pageOf({ items: incidentRows.slice(0, 2), total: 2, has_more: false }));
     await withRows("/incidents");
-    await userEvent.type(field("Namespace"), "shop{Enter}");
-    expect(await screen.findByText(/^Loading…/)).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("combobox", { name: "Filter incidents" }), "shop");
+    await userEvent.click(await screen.findByRole("option", { name: "Namespace is shop" }));
+    expect(await screen.findByText("namespace: shop")).toBeInTheDocument();
+    expect(h1()).toBe("");
     expect(screen.queryByText(/54/)).toBeNull();
-    expect(screen.queryByText(/match these filters/)).toBeNull();
     release();
-    expect(await screen.findByText(/^2 incidents match these filters/)).toBeInTheDocument();
-    expect(screen.getByText(/Showing/)).toHaveTextContent("Showing 1–2 of 2 incidents");
+    await waitFor(() => expect(h1()).toBe("Two incidents match"));
+    expect(screen.getByText(/^Showing/)).toHaveTextContent("Showing 1 to 2 of 2 incidents");
   });
   it("an old empty answer is not shown as the answer to filters nobody has asked about yet", async () => {
-    const release = gated((q) => q.get("namespace") === "shop", none(), pageOf({ items: incidentRows.slice(0, 2), total: 2, has_more: false }));
+    const release = gated((q) => q.get("namespace") === "shop", pageOf({ items: [], total: 0, has_more: false }), pageOf({ items: incidentRows.slice(0, 2), total: 2, has_more: false }));
     await open("/incidents?namespace=nope");
-    await screen.findByText("No incidents match these filters.");
-    await userEvent.clear(field("Namespace"));
-    await userEvent.type(field("Namespace"), "shop{Enter}");
-    expect(await screen.findByText("Loading…", { selector: "p.note" })).toBeInTheDocument();
-    expect(screen.queryByText("No incidents match these filters.")).toBeNull();
+    await screen.findByText("No incident matches");
+    await userEvent.click(screen.getByRole("button", { name: "Remove namespace: nope" }));
+    await userEvent.type(screen.getByRole("combobox", { name: "Filter incidents" }), "shop");
+    await userEvent.click(await screen.findByRole("option", { name: "Namespace is shop" }));
+    expect(await screen.findByRole("status", { name: "Loading the incidents" })).toBeInTheDocument();
+    expect(screen.queryByText("Nothing found")).toBeNull();
     release();
-    expect(await screen.findAllByRole("row")).toHaveLength(3);
-  });
-  it("the chip and the form describe the new request, so they stay", async () => {
-    const release = gated((q) => q.get("page") === "2", incidents, incidents);
-    await withRows("/incidents?verdict=worse");
-    await userEvent.click(screen.getByRole("link", { name: "Next page" }));
-    expect(await screen.findByText("Loading page 2…")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Active filters" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Apply filters" })).toBeEnabled();
-    release();
+    await waitFor(() => expect(rowLinks()).toHaveLength(2));
   });
 });
 
-describe("the pager", () => {
-  it("numbers the pages, marks the current one as no link, and Previous is dead on page 1", async () => {
+describe("the foot", () => {
+  it("numbers the pages, marks the current one as no link, and Previous is not a control on page 1", async () => {
     api();
     await withRows("/incidents");
-    const pager = screen.getByRole("navigation", { name: "Pagination" });
-    expect(within(pager).getByText("1")).toHaveAttribute("aria-current", "page");
-    expect(within(pager).getByRole("link", { name: "Page 2" })).toHaveAttribute("href", "/incidents?page=2");
-    expect(within(pager).queryByRole("link", { name: "Previous page" })).toBeNull();
-    expect(within(pager).getByRole("link", { name: "Next page" })).toHaveAttribute("rel", "next");
+    const pages = screen.getByRole("navigation", { name: "Pages" });
+    expect(screen.getByText(/^Showing/)).toHaveTextContent("Showing 1 to 10 of 54 incidents");
+    expect(within(pages).getByText("1")).toHaveAttribute("aria-current", "page");
+    expect(within(pages).getByRole("link", { name: "Page 2" })).toHaveAttribute("href", "/incidents?page=2");
+    expect(within(pages).queryByRole("link", { name: "Previous page" })).toBeNull();
+    expect(within(pages).getByRole("link", { name: "Next page" })).toHaveAttribute("rel", "next");
   });
-  it("links carry the filters, leave page 1 out of the link, and Next follows has_more, not the count", async () => {
+  it("links carry the filters, leave page 1 out, and Next follows has_more, not the count", async () => {
     api(() => json(200, pageOf({ total: 5000, capped: true, has_more: true })));
     await withRows("/incidents?namespace=prod&severity=critical&resolved=false&page=100");
-    const pager = screen.getByRole("navigation", { name: "Pagination" });
-    const q = (name: string) => new URLSearchParams(within(pager).getByRole("link", { name }).getAttribute("href")!.split("?")[1]);
+    const pages = screen.getByRole("navigation", { name: "Pages" });
+    const q = (name: string) => new URLSearchParams(within(pages).getByRole("link", { name }).getAttribute("href")!.split("?")[1]);
     expect(Object.fromEntries(q("Next page"))).toEqual({ namespace: "prod", severity: "critical", resolved: "false", page: "101" });
-    expect(within(pager).getByRole("link", { name: "Page 1" })).toHaveAttribute("href", "/incidents?namespace=prod&severity=critical&resolved=false");
+    expect(within(pages).getByRole("link", { name: "Page 1" })).toHaveAttribute("href", "/incidents?namespace=prod&severity=critical&resolved=false");
   });
-  it("the last page has no Next", async () => {
+  it("page 3 of 6 has its neighbours; the last page has no Next", async () => {
+    api(() => json(200, pageOf({ total: 54, has_more: true })));
+    await withRows("/incidents?page=3");
+    expect(screen.getByText(/^Showing/)).toHaveTextContent("Showing 21 to 30 of 54 incidents");
+    expect(within(screen.getByRole("navigation", { name: "Pages" })).getAllByRole("listitem").map((li) => li.textContent?.trim())).toEqual(["", "1", "2", "3", "4", "5", "6", ""]);
+    cleanup();
     api(() => json(200, pageOf({ total: 54, has_more: false })));
     await withRows("/incidents?page=6");
-    const pager = screen.getByRole("navigation", { name: "Pagination" });
-    expect(within(pager).queryByRole("link", { name: "Next page" })).toBeNull();
-    expect(within(pager).getByRole("link", { name: "Previous page" })).toHaveAttribute("rel", "prev");
+    const pages = screen.getByRole("navigation", { name: "Pages" });
+    expect(within(pages).queryByRole("link", { name: "Next page" })).toBeNull();
+    expect(within(pages).getByRole("link", { name: "Previous page" })).toHaveAttribute("rel", "prev");
   });
   it("one page of rows gets the count and no controls", async () => {
     api(() => json(200, pageOf({ items: incidentRows.slice(0, 3), total: 3, has_more: false })));
     await withRows("/incidents");
-    expect(screen.getByRole("navigation", { name: "Pagination" })).toHaveTextContent("Showing 1–3 of 3 incidents");
-    expect(screen.queryByRole("link", { name: "Page 1" })).toBeNull();
+    expect(screen.getByText(/^Showing/)).toHaveTextContent("Showing 1 to 3 of 3 incidents");
+    expect(screen.queryByRole("navigation", { name: "Pages" })).toBeNull();
   });
   it("is reached by keyboard: Next is a link in tab order and Enter follows it", async () => {
     const asked = api();
@@ -263,144 +256,26 @@ describe("the pager", () => {
   });
 });
 
-describe("the form", () => {
-  it("holds what the URL holds", async () => {
-    api();
-    await withRows("/incidents?from=2026-12-01&alertname=PodCrashLooping&namespace=shop&severity=warning&resolved=true");
-    expect(field("From").value).toBe("2026-12-01");
-    expect(field("Alert").value).toBe("PodCrashLooping");
-    expect(field("Namespace").value).toBe("shop");
-    expect(field("Severity").value).toBe("warning");
-    expect(field("State").value).toBe("true");
-  });
-  it("marks `any` selected when nothing is set, and keeps a severity the options do not list", async () => {
-    api();
-    await withRows("/incidents");
-    expect(field("Severity").value).toBe("");
-    expect(field("State").value).toBe("");
-    cleanup();
-    await withRows("/incidents?severity=high");
-    expect(field("Severity").value).toBe("high");
-    expect(within(field("Severity")).getByRole("option", { name: "high" })).toBeInTheDocument();
-  });
-  it("takes identifiers as typed: no capital, no correction, no autocomplete", async () => {
-    api();
-    await withRows("/incidents");
-    for (const name of ["Alert", "Namespace"]) {
-      expect(field(name)).toHaveAttribute("autocapitalize", "none");
-      expect(field(name)).toHaveAttribute("autocomplete", "off");
-      expect(field(name)).toHaveAttribute("spellcheck", "false");
-    }
-  });
-  it("Apply writes the URL and returns to page 1", async () => {
-    api();
-    const router = await withRows("/incidents?namespace=shop&page=3");
-    await userEvent.type(field("Alert"), "PodCrashLooping");
-    await userEvent.selectOptions(field("State"), "false");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    await waitFor(() => expect(router.state.location.search).toBe("?alertname=PodCrashLooping&namespace=shop&resolved=false"));
-  });
-  it("stops the two text fields at the API's limit, which it refuses above with a 422", async () => {
-    api();
-    await withRows("/incidents");
-    for (const name of ["Alert", "Namespace"]) expect(field(name)).toHaveAttribute("maxlength", "256");
-  });
-  it("Enter in a field applies, and focus stays in the form", async () => {
-    api();
-    const router = await withRows("/incidents");
-    await userEvent.type(field("Namespace"), "shop{Enter}");
-    await waitFor(() => expect(router.state.location.search).toBe("?namespace=shop"));
-    expect(field("Namespace")).toHaveFocus();
-  });
-  it("Apply keeps the verdict and the cluster, which the form has no field for", async () => {
-    api();
-    const router = await withRows("/incidents?verdict=worse&cluster=stg");
-    await userEvent.type(field("Namespace"), "shop");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    await waitFor(() => expect(router.state.location.search).toBe("?namespace=shop&verdict=worse&cluster=stg"));
-  });
-  it("Clear is there only when something is filtered, and empties the URL and the form", async () => {
-    api();
-    const router = await withRows("/incidents");
-    expect(screen.queryByRole("link", { name: "Clear" })).toBeNull();
-    await userEvent.type(field("Namespace"), "shop{Enter}");
-    await userEvent.click(await screen.findByRole("link", { name: "Clear" }));
-    await waitFor(() => expect(router.state.location.search).toBe(""));
-    expect(field("Namespace").value).toBe("");
-    expect(screen.queryByRole("link", { name: "Clear" })).toBeNull();
-  });
-  it("Back restores the form's fields", async () => {
-    api();
-    const router = await withRows("/incidents");
-    await userEvent.type(field("Namespace"), "shop{Enter}");
-    await waitFor(() => expect(router.state.location.search).toBe("?namespace=shop"));
-    await router.navigate(-1);
-    await waitFor(() => expect(field("Namespace").value).toBe(""));
-    await router.navigate(1);
-    await waitFor(() => expect(field("Namespace").value).toBe("shop"));
-  });
-});
-
-describe("the verdict chip", () => {
-  it("shows a verdict from the URL, and its × removes only it", async () => {
-    api();
-    const router = await withRows("/incidents?namespace=shop&verdict=worse&cluster=stg&page=2");
-    const chip = screen.getByRole("list", { name: "Active filters" });
-    expect(chip).toHaveTextContent("Verdictworse");
-    await userEvent.click(within(chip).getByRole("link", { name: "Remove the worse verdict filter" }));
-    await waitFor(() => expect(router.state.location.search).toBe("?namespace=shop&cluster=stg"));
-    expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
-  });
-  it("is not there for a verdict that is not one", async () => {
-    api();
-    await withRows("/incidents?verdict=bad");
-    expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
-  });
-});
-
 describe("a read that fails", () => {
-  it("says so, keeps the form, and retries", async () => {
+  it("says so in the list's place, keeps the field, and retries", async () => {
     let up = false;
     api(() => (up ? json(200, incidents) : apiError(503, "unavailable", "down")));
     await open("/incidents");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this.");
-    expect(screen.queryByText(/^54 incidents/)).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The incidents could not be read");
+    expect(h1()).toBe("Incidents");
+    expect(screen.getByRole("combobox", { name: "Filter incidents" })).toBeInTheDocument();
     up = true;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findAllByRole("row")).toHaveLength(11);
+    await waitFor(() => expect(rowLinks()).toHaveLength(10));
   });
-});
-
-describe("when the list cannot be refreshed or the count cannot be read", () => {
-  const flip = (ok: boolean) => ok ? json(200, incidents) : apiError(503, "unavailable", "down");
-  it("'updates every 60s' is shown only while the last refresh worked", async () => {
+  it("a refresh that fails keeps the rows under a note with its age, and Live says so", async () => {
     let ok = true;
-    api(() => flip(ok));
+    api(() => (ok ? json(200, incidents) : apiError(503, "unavailable", "down")));
     await withRows("/incidents");
-    expect(screen.getByText("updates every 60s")).toBeInTheDocument();
     ok = false;
     void queryClient.refetchQueries({ queryKey: ["incidents"] });
-    expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
-    expect(screen.queryByText("updates every 60s")).toBeNull();
-  });
-  it("a firing count that could not be read is not shown as none: the lede says so", async () => {
-    mockApi({
-      "GET /auth/me": () => json(200, meOf()), "GET /incidents": () => json(200, incidents),
-      "GET /incidents/open-count": () => apiError(503, "unavailable", "down"),
-    });
-    renderApp("/incidents");
-    await screen.findAllByRole("row");
-    expect(await screen.findByText(/the number firing now could not be read/)).toBeInTheDocument();
-    expect(screen.queryByText(/firing now$/)).toBeNull();
-  });
-  it("while the count loads for the first time the lede says nothing about it", async () => {
-    mockApi({
-      "GET /auth/me": () => json(200, meOf()), "GET /incidents": () => json(200, incidents),
-      "GET /incidents/open-count": () => new Promise<Response>(() => {}),
-    });
-    renderApp("/incidents");
-    await screen.findAllByRole("row");
-    expect(screen.queryByText(/firing now/)).toBeNull();
-    expect(screen.queryByText(/could not be read/)).toBeNull();
+    expect(await screen.findByText(/Could not refresh, this is from/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try now" })).toBeInTheDocument();
+    expect(rowLinks()).toHaveLength(10);
   });
 });
