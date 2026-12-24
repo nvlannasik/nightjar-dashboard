@@ -1,6 +1,6 @@
 import { render, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Rca } from "./RcaView";
+import { analysisOf, Rca } from "./RcaView";
 import { parseRca } from "./rca";
 
 // The shape the agent's system prompt asks the model for, down to the emoji and the em dashes.
@@ -196,70 +196,116 @@ describe("parseRca", () => {
 const FENCED = ["*Root Cause*", "The gateway panicked on a nil pointer.", "", "*Evidence*", "```", "• not a bullet", "*not a heading*",
   "panic: runtime error: invalid memory address <nil>", "```"].join("\n");
 
+const doc = (c: HTMLElement) => [...c.querySelectorAll(".nj-doc")].map((d) => d.textContent).join("");
+const secs = (c: HTMLElement) => [...c.querySelectorAll("section.nj-sec")].map((s) => s.querySelector("h2")!.textContent);
+
 describe("<Rca> on a template RCA", () => {
   it("makes a paragraph of each blank-line-separated block, and keeps a single newline inside one", () => {
     const c = dom(["*Root Cause*", "The probe moved.", "", "The port did not.", "", "*Evidence*", "limit: 256Mi", "working set: 380Mi", "", "• a — b"].join("\n"));
-    const paras = [...c.querySelectorAll("p.prose-text")].map((p) => p.textContent);
-    expect(paras).toEqual(["The probe moved.", "The port did not.", "limit: 256Mi\nworking set: 380Mi"]);
+    expect([...c.querySelectorAll(".nj-doc p")].map((p) => p.textContent)).toEqual(["The probe moved.", "The port did not.", "limit: 256Mi\nworking set: 380Mi"]);
   });
-  it("wraps a heading and its body in one section, however many blocks the body is", () => {
-    const c = dom(TEMPLATE);
-    const secs = [...c.querySelectorAll("section.rca-sec")];
-    expect(secs).toHaveLength(5);
-    for (const s of secs) {
-      expect(s.querySelectorAll("h3.rca-head")).toHaveLength(1);
-      expect(s.firstElementChild).toHaveClass("rca-head");
-    }
-    const two = dom(["*Root Cause*", "The probe moved.", "", "*Evidence*", "Every pod, not one node.", "• a — b"].join("\n"));
-    const ev = within(two).getByRole("heading", { name: "Evidence" }).parentElement!;
-    expect([...ev.children].map((e) => e.className)).toEqual(["rca-head", "prose", "table-wrap"]);
+  it("gives each section its own heading, in the model's order, with Evidence and Ruled out after the rest", () => {
+    expect(secs(dom(TEMPLATE))).toEqual(["Why it happens", "What to do", "If nothing is done", "As the agent rated it", "Evidence", "Ruled out"]);
   });
-  it("draws a table with a phone form, and each cell carries its caption", () => {
-    const c = dom(TEMPLATE);
-    const evidence = within(c).getByRole("heading", { name: "Evidence" }).parentElement!;
-    const table = within(evidence).getByRole("table");
-    expect(table).toHaveAttribute("data-stack");
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Finding", "Source"]);
-    const cells = within(table).getAllByRole("cell");
-    expect(cells.map((x) => x.getAttribute("data-label"))).toEqual(["Finding", "Source", "Finding", "Source"]);
-    expect(cells[1]!.querySelector("em")).toHaveTextContent("k8s_list_pods");
-    expect(cells[1]!.querySelector("code")).toHaveTextContent("prod/api-gateway");
+  it("the headings are the template's, and any other title is the model's own", () => {
+    const c = dom(["*TL;DR*", "a", "", "*Impact if Unresolved*", "b", "", "*Recommended Actions*", "• c", "", "*Runbook*", "d", "", "*Root Cause*", "e", "", "*Evidence*", "f", "", "*Ruled Out*", "g", "", "*Blast Radius*", "h"].join("\n"));
+    expect(secs(c)).toEqual(["In short", "If nothing is done", "What to do", "Runbook", "Why it happens", "Blast Radius", "Evidence", "Ruled out"]);
   });
-  it("shows the model's fields first and a one-line verdict section last", () => {
+  it("Evidence is a list: the finding, then its source small and muted at the end, with no table", () => {
     const c = dom(TEMPLATE);
-    const strips = [...c.querySelectorAll("dl.rca-fields")];
-    expect(strips).toHaveLength(1);
-    expect(strips[0]).toHaveTextContent("SeverityCritical");
-    expect(strips[0]).toHaveTextContent("ConfidenceHigh — three independent signals agree.");
+    const evidence = within(c).getByRole("heading", { name: "Evidence" }).closest("section")!;
+    expect(evidence.querySelector("table")).toBeNull();
+    const items = [...evidence.querySelectorAll("li")];
+    expect(items).toHaveLength(2);
+    const source = items[0]!.querySelector(".nj-muted")!;
+    expect(source.querySelector("em")).toHaveTextContent("k8s_list_pods");
+    expect(source.querySelector("code")).toHaveTextContent("prod/api-gateway");
+    expect(items[0]!.querySelector("b")).toBeNull();
+    expect(evidence.querySelector(".nj-doc")).toHaveClass("nj-doc--compact");
+  });
+  it("What to do is a numbered list whose first half, the horizon, is bold", () => {
+    const c = dom(TEMPLATE);
+    const items = [...within(c).getByRole("heading", { name: "What to do" }).closest("section")!.querySelectorAll("ol > li")];
+    expect(items.map((li) => li.querySelector("b")!.textContent)).toEqual(["Immediate", "Short-term", "Long-term"]);
+    expect(items[0]).toHaveTextContent("raise resources.limits.memory to 512Mi");
+  });
+  it("Why it happens is a chain of claims with the source under each, and no Symptom or Because", () => {
+    const text = ["*TL;DR*", "x", "", "*Root Cause*",
+      "1. *Symptom:* the container is killed at its limit — _k8s_describe_pod_ `shop/orders-api`",
+      `2. *Because:* ${"the cache grows without a bound after revision fourteen, ".repeat(4)}— _prometheus_query_range_ \`container_memory_working_set_bytes\``.replace(/\\`/g, "`"),
+      "3. *Because:* nothing evicts"].join("\n");
+    const c = dom(text);
+    const chain = within(c).getByRole("heading", { name: "Why it happens" }).closest("section")!.querySelector("ol.nj-chain")!;
+    const li = [...chain.querySelectorAll("li")];
+    expect(li).toHaveLength(3);
+    expect(li[0]!.querySelector("b")).toHaveTextContent(/^the container is killed at its limit$/);
+    expect(li[0]!.querySelector("small")).toHaveTextContent("k8s_describe_pod shop/orders-api");
+    expect(chain.textContent).not.toMatch(/Symptom|Because/);
+    expect(li[1]).toHaveAttribute("data-long");
+    expect(li[0]).not.toHaveAttribute("data-long");
+    expect(li[2]!.querySelector("small")).toBeNull();
+    expect(li[2]).toHaveTextContent("nothing evicts");
+  });
+  it("a step with no label keeps its claim and its source", () => {
+    const c = dom(["*TL;DR*", "x", "", "*Root Cause*", "1. The pod is killed — _k8s_describe_pod_ `shop/a`", "2. It restarts — _k8s_list_pods_ `shop`"].join("\n"));
+    const li = [...c.querySelectorAll("ol.nj-chain li")];
+    expect(li.map((x) => x.querySelector("b")!.textContent)).toEqual(["The pod is killed", "It restarts"]);
+    expect(li[1]!.querySelector("small")).toHaveTextContent("k8s_list_pods shop");
+  });
+  it("a cause that is not steps is text", () => {
+    const c = dom(["*Root Cause*", "The probe moved.", "", "*Evidence*", "• a — b"].join("\n"));
+    expect(c.querySelector(".nj-chain")).toBeNull();
+    expect(within(c).getByRole("heading", { name: "Why it happens" }).closest("section")).toHaveTextContent("The probe moved.");
+  });
+  it("shows the model's fields and a one-line verdict section as one list, last of the analysis", () => {
+    const c = dom(TEMPLATE);
+    const kv = c.querySelector("dl.nj-kv")!;
+    expect(kv).toHaveTextContent("SeverityCritical");
+    expect(kv).toHaveTextContent("ConfidenceHigh — three independent signals agree.");
     const c2 = dom(["*Root Cause*", "x", "", "*Evidence*", "• a — b", "", "*Confidence*", "High, three signals agree."].join("\n"));
-    expect(c2.querySelector("dl.verdicts")).toHaveTextContent("ConfidenceHigh, three signals agree.");
+    expect(c2.querySelector("dl.nj-kv")).toHaveTextContent("ConfidenceHigh, three signals agree.");
     expect(within(c2).queryByRole("heading", { name: "Confidence" })).toBeNull();
+  });
+  it("#rca lands on the cause, or the first section; no two sections share an id, and none takes a page's own", () => {
+    const ids = (t: string) => [...dom(t).querySelectorAll("section.nj-sec")].map((s) => s.id);
+    expect(ids(TEMPLATE)).toContain("rca");
+    expect(dom(TEMPLATE).querySelector("#rca h2")).toHaveTextContent("Why it happens");
+    const taken = ids(["*Changes*", "a", "", "*Changes*", "b", "", "*Usage*", "c"].join("\n"));
+    expect(new Set(taken).size).toBe(taken.length);
+    expect(taken.filter((i) => ["changes", "usage"].includes(i))).toEqual([]);
+  });
+  it("counts what a section lists, and the numbered steps of one with code in it", () => {
+    const parts = analysisOf(TEMPLATE).parts;
+    expect(parts.find((p) => p.title === "Evidence")!.count).toBe("2");
+    expect(parts.find((p) => p.title === "What to do")!.count).toBe("3");
+    expect(analysisOf(["*Runbook*", "1. *Verify:* a", "```", "k get pods", "```", "2. *Fix:* b", "", "*Evidence*", "• a"].join("\n")).parts.find((p) => p.title === "Runbook")!.count).toBe("2 steps");
+  });
+  it("its lede is the first sentence of the TL;DR, cut at 240 characters; without one, of the first section", () => {
+    expect(analysisOf(["*TL;DR*", "`shop/orders-api` is killed every few minutes. Raise the limit.", "", "*Evidence*", "• a"].join("\n")).lede).toBe("shop/orders-api is killed every few minutes.");
+    expect(analysisOf(["*TL;DR*", "word ".repeat(100), "", "*Evidence*", "• a"].join("\n")).lede.length).toBeLessThanOrEqual(240);
+    expect(analysisOf(["*Root Cause*", "The probe moved. More.", "", "*Evidence*", "• a"].join("\n")).lede).toBe("The probe moved.");
+    expect(analysisOf("It broke. Badly.").lede).toBe("It broke.");
   });
   it("uses a fixed, small tag vocabulary", () => {
     const tags = new Set([...dom(TEMPLATE).querySelectorAll("*")].map((e) => e.tagName.toLowerCase()));
-    const allowed = new Set(["div", "section", "dl", "dt", "dd", "h3", "p", "ul", "li", "pre", "code", "strong", "em", "table", "thead", "tbody", "tr", "th", "td", "span"]);
+    const allowed = new Set(["div", "section", "header", "h2", "dl", "dt", "dd", "p", "ul", "ol", "li", "pre", "code", "strong", "em", "b", "small", "span", "button", "svg", "path", "rect", "circle", "line"]);
     for (const t of tags) expect(allowed.has(t), `unexpected <${t}>`).toBe(true);
   });
 });
 
 describe("<Rca> on a code fence", () => {
-  it("shows fenced text verbatim, with no emphasis and its brackets as text", () => {
+  it("shows fenced text verbatim, with no emphasis and its brackets as text, under a Copy button", () => {
     const c = dom(FENCED);
-    const pre = c.querySelector("pre.rca-code")!;
+    const pre = c.querySelector(".nj-code pre")!;
     expect(pre).toHaveAttribute("translate", "no");
     expect(pre).toHaveTextContent("*not a heading*");
     expect(pre).toHaveTextContent("invalid memory address <nil>");
     expect(pre.querySelector("strong, nil")).toBeNull();
-  });
-  it("gives each line of an excerpt its own block, with no newline between", () => {
-    const code = dom(FENCED).querySelector("pre.rca-code code")!;
-    expect([...code.querySelectorAll("span")].map((s) => s.textContent)).toEqual(
-      ["• not a bullet", "*not a heading*", "panic: runtime error: invalid memory address <nil>"]);
-    expect(code.textContent).not.toMatch(/\n/);
+    expect(pre.textContent).toBe("• not a bullet\n*not a heading*\npanic: runtime error: invalid memory address <nil>");
   });
   it("renders an unclosed fence as code to the end", () => {
     const c = dom(["*Root Cause*", "x", "", "*Evidence*", "```", "stranded", "*kept*"].join("\n"));
-    expect(c.querySelector("pre.rca-code")).toHaveTextContent("stranded*kept*");
+    expect(c.querySelector(".nj-code pre")).toHaveTextContent("stranded *kept*");
   });
 });
 
@@ -267,14 +313,14 @@ describe("<Rca> on text that is not the template", () => {
   it("renders plainly, every character, nothing restructured", () => {
     const raw = "The api-gateway pods are restarting.\n*This is the important part.*\nNothing else.";
     const c = dom(raw);
-    expect(c.querySelector(".prose > p.prose-text")).toBeInTheDocument();
+    expect(c.querySelector(".nj-doc > p")).toBeInTheDocument();
     expect(c).toHaveTextContent("*This is the important part.*");
     expect(c.querySelector("table, strong, em, code")).toBeNull();
-    expect(c.textContent).toBe(raw);
+    expect(doc(c)).toBe(raw);
   });
   it("keeps its paragraphs and interprets nothing", () => {
     const c = dom("It broke.\n*Badly.*\n\nA second paragraph with _underscores_ in it.");
-    expect([...c.querySelectorAll("p.prose-text")].map((p) => p.textContent)).toEqual(["It broke.\n*Badly.*", "A second paragraph with _underscores_ in it."]);
+    expect([...c.querySelectorAll(".nj-doc p")].map((p) => p.textContent)).toEqual(["It broke.\n*Badly.*", "A second paragraph with _underscores_ in it."]);
     expect(c.querySelector("strong, em, code")).toBeNull();
   });
   it("renders empty and whitespace-only analyses without throwing", () => {
@@ -289,7 +335,7 @@ const count = (c: HTMLElement, h: string) => c.textContent!.split(h).length - 1;
 const noMarkup = (c: HTMLElement) => {
   expect(c.querySelector("img, script, b")).toBeNull();
   expect(c.querySelector("a")).toBeNull();
-  expect(c.querySelectorAll("section.rca-sec").length).toBeLessThanOrEqual(6);
+  expect(c.querySelectorAll("section.nj-sec").length).toBeLessThanOrEqual(6);
 };
 
 describe("<Rca> never builds markup from the text", () => {
@@ -303,17 +349,17 @@ describe("<Rca> never builds markup from the text", () => {
     ].join("\n"));
     noMarkup(c);
     expect(count(c, h)).toBe(9);
-    expect(c.querySelectorAll("section.rca-sec")).toHaveLength(4);
+    expect(c.querySelectorAll("section.nj-sec")).toHaveLength(5);
     expect(c.querySelector("[onerror]")).toBeNull();
   });
   it.each(HOSTILE)("%s, in a refused (non-template) RCA", (h) => {
     const c = dom(`${h}\njust one line of prose`);
     noMarkup(c);
-    expect(c.textContent).toBe(`${h}\njust one line of prose`);
+    expect(doc(c)).toBe(`${h}\njust one line of prose`);
   });
   it("renders every character of a body that is not the template", () => {
     const raw = "*Not* a template\n```\nunclosed `fence`\n• still text _here_\n\nOK <b>b</b>";
-    expect(dom(raw).textContent!.replace(/\s/g, "")).toBe(raw.replace(/\s/g, ""));
+    expect(doc(dom(raw)).replace(/\s/g, "")).toBe(raw.replace(/\s/g, ""));
   });
   // Wall time under load is not the test's business: it has its own, generous, limit.
   it("parses a 200 KB RCA in linear time", { timeout: 60_000 }, () => {

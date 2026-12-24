@@ -31,3 +31,20 @@ it("Chain is the steps of a cause, each with where it was read", () => {
   expect(ol.querySelector("li small")).toHaveTextContent("measured in Prometheus");
   expect(ol.querySelectorAll("small")).toHaveLength(1);
 });
+
+it("Events writes the day before the entry where it changes", () => {
+  const { container } = render(<Events items={[{ at: null, time: "23:50", day: "Dec 22", kind: "alert", title: "a" }, { at: null, time: "00:10", day: null, kind: "agent", title: "b" }]} />);
+  const [marker, a, b] = container.querySelectorAll("li");
+  expect(marker).toHaveClass("nj-marker");
+  expect(marker).toHaveTextContent("Dec 22");
+  expect(a).toHaveAttribute("data-kind", "alert");
+  expect(b).toHaveAttribute("data-kind", "agent");
+  expect(container.querySelectorAll("li")).toHaveLength(3);
+});
+
+it("a long step of a Chain says so, for the stylesheet", () => {
+  const { container } = render(<Chain items={[{ title: "x", long: true }, { title: "y" }]} />);
+  const [a, b] = container.querySelectorAll("li");
+  expect(a).toHaveAttribute("data-long");
+  expect(b).not.toHaveAttribute("data-long");
+});
