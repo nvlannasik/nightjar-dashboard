@@ -12,81 +12,92 @@ const api = (answer: () => Response = () => json(200, postmortems)) =>
     "GET /postmortems": answer,
     "GET /incidents/open-count": () => json(200, openCount),
   });
-const open = async () => { renderApp("/postmortems"); await screen.findByRole("heading", { level: 1, name: "Postmortems" }); };
-const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const open = async () => { renderApp("/postmortems"); await screen.findByRole("heading", { level: 1 }); };
+const rows = () => [...document.querySelectorAll<HTMLElement>(".nj-rows a")];
 
 const many = (n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ ...postmortems.items[0]!, incident_id: 1000 - i })) });
 describe("a list that is cut", () => {
   it("says it shows the latest 100 when it holds exactly 100", async () => {
     api(() => json(200, many(100)));
     await open();
-    expect(await screen.findByText(/^The latest 100 incidents with a draft/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "The latest 100 drafts" })).toBeInTheDocument();
   });
   it("says nothing of the kind at 99", async () => {
     api(() => json(200, many(99)));
     await open();
-    expect(await screen.findByText(/^99 incidents with a draft/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "99 incidents have a draft to review" })).toBeInTheDocument();
     expect(screen.queryByText(/latest/i)).toBeNull();
   });
 });
 
 describe("the postmortem list", () => {
-  it("counts the incidents with a draft and lists one row each, newest first, linking the draft and the incident", async () => {
+  it("says how many incidents have a draft, and lists one row each, newest first, leading to the draft", async () => {
     api();
     await open();
-    await screen.findByRole("table");
+    expect(await screen.findByRole("heading", { level: 1, name: "Three incidents have a draft to review" })).toBeInTheDocument();
     expect(document.title).toBe("Postmortems · Nightjar");
-    expect(screen.getByText(/^3 incidents with a draft/)).toBeInTheDocument();
+    expect(screen.getByText(/The story around them is written by the model, so read it before you share it\./)).toBeInTheDocument();
     expect(rows()).toHaveLength(3);
     const first = within(rows()[0]!);
-    expect(first.getByRole("link", { name: "KubernetesContainerOomKiller" })).toHaveAttribute("href", "/incidents/112/postmortem");
-    expect(first.getByRole("link", { name: "Incident #112" })).toHaveAttribute("href", "/incidents/112");
-    expect(first.getByText("critical")).toBeInTheDocument();
-    expect(first.getByText("heavy-a")).toBeInTheDocument();
-    expect(first.getByText("2")).toHaveAttribute("data-label", "Revisions");
+    expect(rows()[0]).toHaveAttribute("href", "/incidents/112/postmortem");
+    expect(first.getByText("Kubernetes container oom killer in shop")).toBeInTheDocument();
+    expect(first.getByText("Incident #112, shop")).toBeInTheDocument();
+    expect(first.getByText("draft 2")).toBeInTheDocument();
+    expect(first.getByText("3m ago")).toBeInTheDocument();
   });
-  it("a person is their name with the id beside it; a person Slack could not name is the id; nobody is 'automatic'", async () => {
-    api();
-    await open();
-    await screen.findByRole("table");
-    expect(rows()[0]).toHaveTextContent("Alice Example U0AAAA111");
-    // The agent stores NULL for the draft it writes itself when a critical incident resolves.
-    expect(rows()[1]).toHaveTextContent("automatic");
-    expect(rows()[1]).not.toHaveTextContent("unknown");
-    expect(within(rows()[2]!).getByText("U0BBBB222").tagName).toBe("CODE");
-  });
-  it("a row without a namespace or a backend shows a dash and 'unknown', never a blank", async () => {
-    api();
-    await open();
-    await screen.findByRole("table");
-    const last = rows()[2]!;
-    expect(last.querySelector('td[data-label="Namespace"]')).toHaveTextContent("—");
-    expect(last.querySelector('td[data-label="Backend"]')).toHaveTextContent("unknown");
-  });
-  it("declares its phone form and takes the severity's tone on each row", async () => {
-    api();
-    await open();
-    const t = await screen.findByRole("table");
-    expect(t).toHaveAttribute("data-stack");
-    expect(rows()[0]).toHaveAttribute("data-tone", "critical");
-  });
-  it("a single incident is singular", async () => {
+  it("one incident is singular", async () => {
     api(() => json(200, { items: postmortems.items.slice(0, 1) }));
     await open();
-    expect(await screen.findByText(/^1 incident with a draft/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "One incident has a draft to review" })).toBeInTheDocument();
   });
-  it("with no drafts says how one is made, in Slack", async () => {
+  it("names who asked, the id when Slack gave no name, and the agent when nobody did", async () => {
+    api(() => json(200, { items: [
+      postmortems.items[0]!,
+      postmortems.items[1]!,
+      { ...postmortems.items[2]!, requested_by: { id: "U0BBBB222", name: null } },
+    ] }));
+    await open();
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+    expect(rows()[0]).toHaveTextContent("Asked for by Alice Example");
+    expect(rows()[1]).toHaveTextContent("Written by the agent");
+    expect(rows()[1]).not.toHaveTextContent("Asked for by");
+    expect(rows()[2]).toHaveTextContent("Asked for by U0BBBB222");
+  });
+  it("an incident with no namespace says only its number; the backend is not on the list", async () => {
+    api();
+    await open();
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+    expect(within(rows()[2]!).getByText("Incident #108")).toBeInTheDocument();
+    expect(screen.queryByText("heavy-a")).toBeNull();
+  });
+  it("says under the rows how a draft is made, and that the agent can write one when a severe incident is resolved", async () => {
+    api();
+    await open();
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+    expect(screen.getByText("@agent postmortem").tagName).toBe("CODE");
+    expect(screen.getByText(/mention the agent with/)).toBeInTheDocument();
+    expect(screen.getByText(/The agent can also write one by itself when a severe incident is resolved\./)).toBeInTheDocument();
+    expect(screen.queryByText(/hour/)).toBeNull();
+    expect(screen.queryByText(/critical/i)).toBeNull();
+  });
+  it("with no drafts says so and how one is made, with no rows", async () => {
     api(() => json(200, { items: [] }));
     await open();
-    expect(await screen.findByText("No postmortem drafts yet.")).toBeInTheDocument();
-    expect(screen.getByText(/@agent postmortem/)).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(await screen.findByRole("heading", { level: 1, name: "No postmortem drafts yet" })).toBeInTheDocument();
+    expect(screen.getByText("@agent postmortem").tagName).toBe("CODE");
+    expect(rows()).toHaveLength(0);
+    expect(screen.getAllByText("@agent postmortem")).toHaveLength(1);
   });
   it("a failed read says so and is not an empty list", async () => {
     api(() => apiError(503, "unavailable", "down"));
+    renderApp("/postmortems");
+    expect(await screen.findByText("The postmortem drafts could not be read")).toBeInTheDocument();
+    expect(screen.queryByText("No postmortem drafts yet")).toBeNull();
+  });
+  it("a long name wraps and stays a link", async () => {
+    api(() => json(200, { items: [{ ...postmortems.items[0]!, alertname: "A".repeat(120) }] }));
     await open();
-    expect(await screen.findByText("Could not load this.")).toBeInTheDocument();
-    expect(screen.queryByText("No postmortem drafts yet.")).toBeNull();
+    expect((await screen.findAllByRole("link", { name: /^A{20}/ }))).toHaveLength(1);
   });
 });
 

@@ -144,7 +144,10 @@
 .nj-row__title { display: block; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
 .nj-row__sub { display: block; color: var(--ink-3); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .nj-row > .nj-state { flex: 0 0 190px; }
+.nj-row > .nj-row__by { flex: 1 0 190px; }
+.nj-row > .nj-row__rev { flex: 0 0 70px; }
 .nj-row__time { flex: 0 0 72px; text-align: right; white-space: nowrap; }
+.nj-note { max-width: 64ch; }
 .nj-row--stacked { display: grid; gap: 0; }
 
 /* lines of one small thing each, and pairs of a name and a value */
