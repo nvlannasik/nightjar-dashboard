@@ -1,4 +1,4 @@
-import { cn } from "../lib/utils";
+import { cn } from "../../lib/utils";
 
 // The frame, th and td styles are atlas.css's (.table-wrap, th, td): this is the markup.
 // `data-stack` declares the phone form (caption above the value, from each cell's data-label);

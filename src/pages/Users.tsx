@@ -9,7 +9,7 @@ import { Dialog } from "../ui/old/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select } from "../ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/old/table";
 
 const ROLES: { value: Role; label: string }[] = [
   { value: "read_only", label: "read only" },

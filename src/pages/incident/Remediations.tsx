@@ -3,7 +3,7 @@ import type { components } from "../../api/schema";
 import { IconWrench } from "../../app/icons";
 import { fmtDuration } from "../../lib/format";
 import { Empty, Panel } from "../../ui/blocks";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/old/table";
 import { Dash, ToneBadge, tone } from "../../ui/tone";
 import { When } from "../../ui/time";
 import { Who } from "../../ui/who";

@@ -4,7 +4,7 @@ import { fmtCompact, fmtInt, fmtPct, fmtUsd } from "../../lib/format";
 import { IconChip } from "../../app/icons";
 import { CardHead, Empty, Panel } from "../../ui/blocks";
 import { Cost } from "../../ui/cost";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/old/table";
 
 type Tokens = components["schemas"]["TokenTotals"];
 type Line = components["schemas"]["TokenLine"];

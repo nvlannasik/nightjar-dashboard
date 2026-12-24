@@ -1,7 +1,7 @@
 import type { components } from "../../api/schema";
 import { fmtInt } from "../../lib/format";
 import { Panel } from "../../ui/blocks";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/old/table";
 import { Cost } from "../../ui/cost";
 import { pricedTotal } from "../overview/Tokens";
 

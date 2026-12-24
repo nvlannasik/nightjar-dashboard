@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { components } from "../../api/schema";
 import { incidentSummary } from "../../text/mrkdwn";
 import { Breakable } from "../../ui/blocks";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/old/table";
 import { When } from "../../ui/time";
 import { SeverityBadge, StateBadge, tone } from "../../ui/tone";
 

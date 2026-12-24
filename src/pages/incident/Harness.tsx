@@ -3,7 +3,7 @@ import type { components } from "../../api/schema";
 import { fmtInt, fmtLatency } from "../../lib/format";
 import { Panel } from "../../ui/blocks";
 import { QueryView } from "../../ui/query";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/old/table";
 
 type E = components["schemas"]["HarnessEvent"];
 

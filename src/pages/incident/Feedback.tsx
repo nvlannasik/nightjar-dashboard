@@ -1,7 +1,7 @@
 import type { components } from "../../api/schema";
 import { IconSpeech } from "../../app/icons";
 import { Empty, Panel } from "../../ui/blocks";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/old/table";
 import { When } from "../../ui/time";
 import { Dash, ToneBadge, tone } from "../../ui/tone";
 import { Who } from "../../ui/who";

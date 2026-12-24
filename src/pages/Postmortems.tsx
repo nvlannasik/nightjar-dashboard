@@ -5,7 +5,7 @@ import { fmtInt } from "../lib/format";
 import { useNow } from "../lib/useNow";
 import { Breakable, Empty, PageHead } from "../ui/blocks";
 import { QueryView } from "../ui/query";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/old/table";
 import { When } from "../ui/time";
 import { SeverityBadge, tone } from "../ui/tone";
 import { Who } from "../ui/who";

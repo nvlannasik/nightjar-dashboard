@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/old/table";
 import { Dash } from "../ui/tone";
 import { inlineMrkdwn } from "./mrkdwn";
 import { parseRca, type RcaBody, type RcaField } from "./rca";

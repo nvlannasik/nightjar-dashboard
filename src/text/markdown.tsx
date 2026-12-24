@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { ReactNode } from "react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/old/table";
 import { weave, type Rule } from "./mrkdwn";
 
 // Ported from the TS dashboard's markdown.ts: a CommonMark SUBSET sized to what the agent's
