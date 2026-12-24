@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import type { ReactNode } from "react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/old/table";
+import { Code } from "../ui/code";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { weave, type Rule } from "./mrkdwn";
 
 // Ported from the TS dashboard's markdown.ts: a CommonMark SUBSET sized to what the agent's
@@ -75,6 +76,21 @@ function slugger(): (text: string) => string {
   };
 }
 
+/** The text of the first `# heading` (outside a fence) with its markup taken off, and the source without that line; null when there is none. */
+export function takeTitle(src: string): { title: string; rest: string } | null {
+  const lines = src.split("\n");
+  let fenced = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (fenced) { if (/^```\s*$/.test(line)) fenced = false; continue; }
+    if (FENCE_OPEN.test(line)) { fenced = true; continue; }
+    const h = /^#\s+(\S[^\n]*)$/.exec(line);
+    const title = h?.[1]!.replace(/[`*]/g, "").trim();
+    if (title) return { title, rest: lines.filter((_, k) => k !== i).join("\n") };
+  }
+  return null;
+}
+
 /**
  * The document's headings in order, with the ids <Markdown> gives them (same fence rule: a `#`
  * inside a fence is a PromQL comment; same slugger), so a link to one always lands on it. `level`
@@ -94,8 +110,8 @@ export function outlineOf(src: string): Array<{ level: number; text: string; id:
 }
 
 /**
- * Headings start at `<h3>`: the page owns `<h1>` and `<h2>`, so the document's SHALLOWEST heading
- * lands on h3 whatever its depth in the source (the prompt opens at `##`).
+ * Headings start at `<h2>`: the page owns `<h1>` (the draft's own title is lifted out of the text, see
+ * `takeTitle`), so the document's SHALLOWEST heading lands on h2 whatever its depth in the source.
  */
 export function Markdown({ source }: { source: string }) {
   const slug = slugger();
@@ -124,7 +140,7 @@ export function Markdown({ source }: { source: string }) {
       i++;
       while (i < lines.length && !/^```\s*$/.test(lines[i]!)) body.push(lines[i++]!);
       i++; // the closing fence, or the end of input if it was never closed
-      push(<pre className="md-code"><code translate="no">{body.join("\n")}</code></pre>);
+      push(<Code text={body.join("\n")} />);
       continue;
     }
     if (!line.trim()) { closeList(); i++; continue; }
@@ -132,7 +148,7 @@ export function Markdown({ source }: { source: string }) {
     const heading = /^(#{1,6})\s+([^\n]*)$/.exec(line);
     if (heading) {
       closeList();
-      const H = `h${Math.min(heading[1]!.length - top + 3, 6)}` as "h3";
+      const H = `h${Math.min(heading[1]!.length - top + 2, 6)}` as "h2";
       push(<H id={slug(heading[2]!)}>{inline(heading[2]!)}</H>);
       i++;
       continue;
@@ -148,11 +164,11 @@ export function Markdown({ source }: { source: string }) {
       const rows: string[][] = [];
       while (i < lines.length && lines[i]!.trim().length > 0 && lines[i]!.includes("|")) rows.push(splitTableRow(lines[i++]!));
       push(
-        <Table phone="stack">
+        <Table label={head.map(caption).join(", ")}>
           <TableHeader><TableRow>{head.map((c, k) => <TableHead key={k}>{cell(c)}</TableHead>)}</TableRow></TableHeader>
           <TableBody>
             {rows.map((r, k) => (
-              <TableRow key={k}>{r.map((c, j) => <TableCell key={j} label={caption(head[j])}>{cell(c)}</TableCell>)}</TableRow>
+              <TableRow key={k}>{r.map((c, j) => <TableCell key={j} label={caption(head[j]) ?? ""}>{cell(c)}</TableCell>)}</TableRow>
             ))}
           </TableBody>
         </Table>,
@@ -193,5 +209,5 @@ export function Markdown({ source }: { source: string }) {
     push(<p>{inline(para.join("\n"))}</p>);
   }
   closeList();
-  return <div className="md">{out}</div>;
+  return <div className="nj-doc">{out}</div>;
 }

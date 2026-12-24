@@ -2,7 +2,7 @@ import type { components } from "../../api/schema";
 import { fmtCompact, fmtInt, fmtUsd } from "../../lib/format";
 import { safeHref } from "../../lib/safeHref";
 import { slackHref } from "../../lib/slack";
-import { Aside, Section } from "../../ui/page";
+import { Aside, OnThisPage, Section } from "../../ui/page";
 import { Kv, Links } from "../../ui/rows";
 import { At } from "../../ui/time";
 import { Who } from "../../ui/who";
@@ -44,10 +44,7 @@ export function Pane({ d, now, entries }: { d: D; now: Date; entries: Entry[] })
           <Links items={d.children.map((c) => ({ label: c.alertname, to: `/incidents/${c.id}`, note: [c.resolved_at ? "resolved" : "open", c.fired_at ? clockOf(c.fired_at, start.at) : `recorded ${clockOf(c.created_at, start.at)}`].join(", ") }))} />
         </Section>
       )}
-      <nav className="nj-sec" aria-labelledby="on-this-page">
-        <h2 id="on-this-page">On this page</h2>
-        <Links items={entries.map((e) => ({ label: e.title, to: `#${e.id}`, note: e.count }))} />
-      </nav>
+      <OnThisPage entries={entries} />
       {elsewhere.length > 0 && <Section title="Elsewhere"><Links items={elsewhere} /></Section>}
     </Aside>
   );

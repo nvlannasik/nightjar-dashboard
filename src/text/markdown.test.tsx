@@ -41,7 +41,7 @@ describe("<Markdown> never builds markup from the source", () => {
     expect(c.querySelector("img, script, b, section")).toBeNull();
     expect(c.querySelector("a")).toBeNull();
     expect(c.querySelector("[onerror]")).toBeNull();
-    expect(c.querySelector("h3")).toHaveTextContent(h);
+    expect(c.querySelector("h2")).toHaveTextContent(h);
     expect(c.querySelector("li")).toHaveTextContent(`an ${h} item`);
     expect(c.querySelector("pre")).toHaveTextContent(h);
     expect(c.querySelector("td")).toHaveTextContent(h);
@@ -56,12 +56,12 @@ describe("<Markdown> never builds markup from the source", () => {
 
 describe("headings", () => {
   const levels = (src: string) => [...dom(src).querySelectorAll("h1,h2,h3,h4,h5,h6")].map((h) => `${h.tagName.toLowerCase()}#${h.id}`);
-  it("continue the page's hierarchy: the shallowest heading is h3 whatever its source depth", () => {
-    expect(levels("# One")).toEqual(["h3#md-one"]);
-    expect(levels("# One\n## Two")).toEqual(["h3#md-one", "h4#md-two"]);
-    expect(levels("# One\n### Three")).toEqual(["h3#md-one", "h5#md-three"]);
-    expect(levels("## Two\n### Sub")).toEqual(["h3#md-two", "h4#md-sub"]);
-    expect(levels("```\n# comment\n```\n## Two")).toEqual(["h3#md-two"]);
+  it("continue the page's hierarchy: the shallowest heading is h2 whatever its source depth", () => {
+    expect(levels("# One")).toEqual(["h2#md-one"]);
+    expect(levels("# One\n## Two")).toEqual(["h2#md-one", "h3#md-two"]);
+    expect(levels("# One\n### Three")).toEqual(["h2#md-one", "h4#md-three"]);
+    expect(levels("## Two\n### Sub")).toEqual(["h2#md-two", "h3#md-sub"]);
+    expect(levels("```\n# comment\n```\n## Two")).toEqual(["h2#md-two"]);
   });
   it("numbers a repeated heading, and outlineOf gives the ids the text gets, skipping fenced comments", () => {
     const src = "## Loki `logs`\n\n```\n# not a heading\n```\n\n## Loki logs\n### Deep";
@@ -76,8 +76,8 @@ describe("headings", () => {
 
 describe("code", () => {
   it("shows a fence verbatim, with no inline markup", () => {
-    const pre = dom(["```logql", '{namespace="x"} |= `**not bold**`', "```"].join("\n")).querySelector("pre.md-code")!;
-    expect(pre.querySelector("code")).toHaveAttribute("translate", "no");
+    const pre = dom(["```logql", '{namespace="x"} |= `**not bold**`', "```"].join("\n")).querySelector(".nj-code pre")!;
+    expect(pre).toHaveAttribute("translate", "no");
     expect(pre.querySelector("strong")).toBeNull();
     expect(pre).toHaveTextContent('{namespace="x"} |= `**not bold**`');
   });
@@ -94,7 +94,7 @@ describe("code", () => {
   });
   it("never swallows a section heading into a code block", () => {
     const c = dom(PROMPT);
-    for (const pre of c.querySelectorAll("pre.md-code")) expect(pre.textContent).not.toMatch(/^#{2,6} \S/m);
+    for (const pre of c.querySelectorAll(".nj-code pre")) expect(pre.textContent).not.toMatch(/^#{2,6} \S/m);
   });
 });
 
@@ -105,7 +105,7 @@ describe("a line the TS loop never got past", () => {
     expect(c.querySelector("p")).toHaveTextContent("before");
     // the odd line is shown, in the paragraph that continues into "after"
     expect([...c.querySelectorAll("p")][1]!.textContent).toMatch(/x\nafter$/);
-    expect(c.querySelector("h3")).toHaveTextContent("Next");
+    expect(c.querySelector("h2")).toHaveTextContent("Next");
   });
 });
 
@@ -113,7 +113,7 @@ describe("fences with an info string", () => {
   it.each(["c++", "js", "logql"])("%s is an info string: it opens a fence and the closing line closes it", (info) => {
     const c = dom(["```" + info, "# not a heading", "key: v", "```", "", "after"].join("\n"));
     expect(c.querySelector("pre")).toHaveTextContent("# not a heading");
-    expect(c.querySelector("h3")).toBeNull();
+    expect(c.querySelector("h2")).toBeNull();
     expect(c.querySelector("p")).toHaveTextContent("after");
     expect(outlineOf("```" + info + "\n# x\n```")).toEqual([]);
     expect(c.querySelector("pre")!.textContent).not.toContain(info);
@@ -208,7 +208,7 @@ describe("pipe tables", () => {
   it("renders a real table with the phone form, each cell captioned by its header", () => {
     const c = dom(["## Timeline", "", "| Time (UTC) | Event |", "|---|---|", "| 2026-10-14 10:00 | alert fired |", "| 2026-10-14 10:05 | `<script>` ran |"].join("\n"));
     const t = within(c).getByRole("table");
-    expect(t).toHaveAttribute("data-stack");
+    expect(t).toHaveAttribute("aria-label", "Time (UTC), Event");
     expect(within(t).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Time (UTC)", "Event"]);
     const cells = within(t).getAllByRole("cell");
     expect(cells.map((x) => x.getAttribute("data-label"))).toEqual(["Time (UTC)", "Event", "Time (UTC)", "Event"]);
@@ -233,8 +233,8 @@ describe("pipe tables", () => {
 describe("a prompt-shaped document", () => {
   it("renders its constructs and nothing swallowed", () => {
     const c = dom(PROMPT);
-    expect(c).toHaveClass("md");
-    expect([...c.querySelectorAll("h3,h4")].map((h) => h.textContent)).toEqual(["Core rules", "Loki — LogQL patterns", "Pod State Awareness"]);
+    expect(c).toHaveClass("nj-doc");
+    expect([...c.querySelectorAll("h2,h3")].map((h) => h.textContent)).toEqual(["Core rules", "Loki — LogQL patterns", "Pod State Awareness"]);
     expect(c.querySelector("pre")).toHaveTextContent("# a comment, not a heading");
     expect(within(c).getByRole("columnheader", { name: "Pod Status" })).toBeInTheDocument();
     expect(within(c).getByRole("table").querySelector("em")).toHaveTextContent("logs");
@@ -243,9 +243,9 @@ describe("a prompt-shaped document", () => {
   });
   it("renders the postmortem draft, its blockquote marker kept as the character it is", () => {
     const c = dom(postmortem.markdown);
-    expect(c.querySelector("h3")).toHaveTextContent("Postmortem: KubernetesContainerOomKiller in shop");
+    expect(c.querySelector("h2")).toHaveTextContent("Postmortem: KubernetesContainerOomKiller in shop");
     expect(c).toHaveTextContent("> Draft for review.");
-    expect(c.querySelectorAll("h3, h4").length).toBeGreaterThanOrEqual(5);
+    expect(c.querySelectorAll("h2, h3").length).toBeGreaterThanOrEqual(5);
     expect(c.querySelector("pre")).toHaveTextContent("max_over_time(");
   });
 });

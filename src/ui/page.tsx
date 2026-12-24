@@ -6,6 +6,7 @@ import { useNow } from "../lib/useNow";
 import { Bird } from "./brand";
 import { IconButton } from "./button";
 import { Icon } from "./icon";
+import { Links } from "./rows";
 
 const SUFFIX = " · Nightjar";
 type Crumbs = [string] | [{ label: string; to: string }, string];
@@ -95,4 +96,12 @@ export const Pick = ({ to, title, sub, current }: { to: string; title: string; s
     <span className="nj-strong">{title}</span>
     {sub && <span className="nj-muted nj-small">{sub}</span>}
   </Link>
+);
+
+/** The parts of a page, each a link to its address (`id`) with how many it holds, where that is known. */
+export const OnThisPage = ({ entries }: { entries: { id: string; title: string; count?: string }[] }) => (
+  <nav className="nj-sec" aria-labelledby="on-this-page">
+    <h2 id="on-this-page">On this page</h2>
+    <Links items={entries.map((e) => ({ label: e.title, to: `#${e.id}`, note: e.count }))} />
+  </nav>
 );
