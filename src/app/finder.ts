@@ -18,3 +18,9 @@ const subscribe = (l: () => void) => {
 };
 
 export const useFinderOpen = (): boolean => useSyncExternalStore(subscribe, () => open, () => false);
+
+/** What the key is called on this device. Both keys open it everywhere; this is only what is printed. */
+export function shortcutLabel(): string {
+  const p = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform ?? "";
+  return /mac|iphone|ipad/i.test(p) ? "\u2318K" : "Ctrl K";
+}

@@ -1,0 +1,133 @@
+import { Dialog as Base } from "@base-ui/react/dialog";
+import { Command } from "cmdk";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import type { Me } from "../api/client";
+import type { components } from "../api/schema";
+import { useIncidents } from "../api/queries";
+import { progressView } from "../lib/progress";
+import { titleOf } from "../lib/titles";
+import { useNow } from "../lib/useNow";
+import { Icon, type IconName } from "../ui/icon";
+import { closeFinder, openFinder, useFinderOpen } from "./finder";
+import { groupsFor } from "./nav";
+import { setTheme } from "./theme";
+import { useSignOut } from "./signOut";
+
+type Row = components["schemas"]["IncidentRow"];
+const OPEN_MAX = 5;
+const FOUND_MAX = 8;
+const FROM = 3;
+const DEBOUNCE_MS = 250;
+
+/** Every word typed is somewhere in the label, in any case. */
+const matches = (label: string, typed: string): boolean => {
+  const l = label.toLowerCase();
+  return typed.toLowerCase().split(/\s+/).filter(Boolean).every((w) => l.includes(w));
+};
+
+function useDebounced(v: string): string {
+  const [d, setD] = useState(v);
+  useEffect(() => {
+    const id = setTimeout(() => setD(v), DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [v]);
+  return d;
+}
+
+/** Ctrl K and Command K, on any device. Not over another dialog, and not out of a field whose own suggestions are open. */
+export function useFinderKey(): void {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
+      if (document.querySelector('[role="dialog"]:not(.nj-finder), dialog[open]')) return;
+      if (e.target instanceof Element && e.target.closest('[aria-expanded="true"]')) return;
+      e.preventDefault();
+      openFinder();
+    };
+    document.addEventListener("keydown", on);
+    return () => document.removeEventListener("keydown", on);
+  }, []);
+}
+
+type Entry = { id: string; label: string; icon: IconName; note?: string; run: () => void };
+
+function Item({ e }: { e: Entry }) {
+  return (
+    <Command.Item value={e.id} onSelect={e.run}>
+      <Icon name={e.icon} /><span>{e.label}</span>{e.note && <small>{e.note}</small>}
+    </Command.Item>
+  );
+}
+
+function Body({ me, go }: { me: Me; go: (to: string) => void }) {
+  const [typed, setTyped] = useState("");
+  const term = useDebounced(typed.trim());
+  const now = useNow();
+  const signOut = useSignOut();
+  const done = () => closeFinder();
+  const open = useIncidents({ state: "open" }, { live: false });
+  const found = useIncidents({ q: term }, { live: false, enabled: term.length >= FROM });
+  const searching = typed.trim().length >= FROM && (found.isFetching || term !== typed.trim());
+
+  const incident = (r: Row): Entry => {
+    const v = progressView(r.progress, now);
+    return { id: `i${r.id}`, label: titleOf(r), icon: "incidents", note: v.words, run: () => go(`/incidents/${r.id}`) };
+  };
+  // The ones that wait for a person come first; the page already ordered the rest.
+  const mine = [...(open.data?.items ?? [])].sort((a, b) => Number(progressView(b.progress, now).kind === "needs") - Number(progressView(a.progress, now).kind === "needs"))
+    .map(incident).filter((e) => matches(`${e.label} ${e.note}`, typed)).slice(0, OPEN_MAX);
+  const listed = new Set(mine.map((e) => e.id));
+  const byText = term.length >= FROM && found.data ? found.data.items.map(incident).filter((e) => !listed.has(e.id)).slice(0, FOUND_MAX) : [];
+
+  const pages: Entry[] = [
+    ...groupsFor(me.user.role).flatMap((g) => g.items).map((d) => ({ id: `p${d.to}`, label: d.label, icon: d.icon, run: () => go(d.to) })),
+    { id: "p/account", label: "Account", icon: "account" as const, run: () => go("/account") },
+  ].filter((e) => matches(e.label, typed));
+  const theme = (label: string, icon: IconName, t: "dark" | "light" | "auto"): Entry => ({ id: `t${t}`, label, icon, run: () => { setTheme(t); done(); } });
+  const todo = [
+    theme("Dark theme", "dark", "dark"), theme("Light theme", "light", "light"), theme("Follow the device", "system", "auto"),
+    { id: "out", label: "Sign out", icon: "sign-out" as const, run: () => { done(); void signOut(); } },
+  ].filter((e) => matches(e.label, typed));
+
+  const groups: [string, Entry[]][] = [["Open incidents", mine], ["Incidents", byText], ["Pages", pages], ["Do", todo]];
+  const none = groups.every(([, es]) => es.length === 0) && !searching && !open.isFetching;
+  return (
+    <Command label="Find anything" shouldFilter={false}>
+      <div className="nj-finder__input">
+        <Icon name="search" />
+        <Command.Input value={typed} onValueChange={setTyped} aria-label="Find anything" placeholder="An incident or a page" />
+      </div>
+      <Command.List>
+        {groups.map(([name, es]) => es.length > 0 && <Command.Group heading={name} key={name}>{es.map((e) => <Item key={e.id} e={e} />)}</Command.Group>)}
+        {searching && <p className="nj-finder__note" role="status">Searching</p>}
+        {found.isError && term.length >= FROM && <p className="nj-finder__note" role="alert">The incidents could not be searched.</p>}
+        {open.isError && !found.isError && <p className="nj-finder__note" role="alert">The open incidents could not be read.</p>}
+        {none && !found.isError && !open.isError && <p className="nj-finder__note" role="status">Nothing matches &ldquo;{typed.trim()}&rdquo;.</p>}
+      </Command.List>
+    </Command>
+  );
+}
+
+/** Find anything: the open incidents, the incidents the server finds by what was typed, the pages and a few commands. */
+export function Finder({ me }: { me: Me }) {
+  const open = useFinderOpen();
+  const navigate = useNavigate();
+  const { key } = useLocation();
+  const went = useRef(false);
+  useFinderKey();
+  // It closes on any navigation, whoever started it.
+  useEffect(() => closeFinder(), [key]);
+  const go = (to: string) => { went.current = true; void navigate(to); closeFinder(); };
+  return (
+    <Base.Root open={open} onOpenChange={(o) => { if (o) openFinder(); else closeFinder(); }}>
+      <Base.Portal>
+        <Base.Backdrop className="nj-scrim" />
+        {/* Back to where it was only when it closed without going anywhere: after a move the new page has its own start. */}
+        <Base.Popup className="nj-dialog nj-finder" aria-label="Find anything" finalFocus={() => { const stay = !went.current; went.current = false; return stay; }}>
+          <Body me={me} go={go} />
+        </Base.Popup>
+      </Base.Portal>
+    </Base.Root>
+  );
+}

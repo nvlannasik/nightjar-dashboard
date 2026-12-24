@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { incident, incidents, NOW, openCount, postmortem, postmortems } from "../test/fixtures";
-import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
+import { apiError, findRail, json, meOf, mockApi, renderApp } from "../test/harness";
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
 afterEach(() => vi.useRealTimers());
@@ -91,13 +91,13 @@ describe("the postmortem list", () => {
 });
 
 describe("the rail", () => {
-  it("lists Monitor as Overview, Incidents, Postmortems, Daily digests", async () => {
+  it("lists Monitor as Overview, Incidents, Postmortems, Digests", async () => {
     api();
     renderApp("/postmortems");
-    const nav = within(await screen.findByRole("navigation", { name: "Primary" }));
+    const nav = within((await findRail()).getByRole("navigation", { name: "Monitor" }));
     await waitFor(() => expect(nav.getAllByRole("link").slice(0, 4).map((a) => a.getAttribute("href"))).toEqual(["/", "/incidents", "/postmortems", "/digests"]));
     expect(nav.getByRole("link", { name: "Postmortems" })).toHaveAttribute("aria-current", "page");
-    expect(nav.getByRole("link", { name: "Daily digests" })).toBeInTheDocument();
+    expect(nav.getByRole("link", { name: "Digests" })).toBeInTheDocument();
   });
 });
 
@@ -113,7 +113,7 @@ describe("the rail marks the page it is on", () => {
       "GET /incidents/open-count": () => json(200, openCount),
     });
     renderApp(path);
-    const nav = within(await screen.findByRole("navigation", { name: "Primary" }));
+    const nav = await findRail();
     await waitFor(() => expect(nav.getByRole("link", { name: current })).toHaveAttribute("aria-current", "page"));
     return nav;
   };

@@ -1,0 +1,98 @@
+import { screen, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it } from "vitest";
+import { ME_KEY } from "../api/client";
+import { queryClient } from "../api/queryClient";
+import { Forbidden } from "../pages/Forbidden";
+import { findRail, json, meOf, mockApi, renderApp } from "../test/harness";
+import { NAV } from "./nav";
+
+const signedIn = (role: "admin" | "developer" | "read_only" = "admin") =>
+  mockApi({ "GET /auth/me": () => json(200, meOf({ role })), "GET /incidents/open-count": () => json(200, { count: 0, capped: false }), "GET /users": () => json(200, { items: [] }) });
+const tabs = async () => within(await screen.findByRole("navigation", { name: "Primary" }));
+const current = (nav: Awaited<ReturnType<typeof tabs>>) => nav.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
+
+describe("the tabs", () => {
+  it("are Overview, Incidents, Digests and More", async () => {
+    signedIn();
+    renderApp("/account");
+    const t = await tabs();
+    expect(t.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Overview", "/"], ["Incidents", "/incidents"], ["Digests", "/digests"], ["More", "/more"]]);
+  });
+  it.each([["/", "Overview"], ["/incidents", "Incidents"], ["/incidents/42", "Incidents"], ["/digests", "Digests"],
+    ["/postmortems", "More"], ["/incidents/42/postmortem", "More"], ["/users", "More"], ["/account", "More"], ["/more", "More"], ["/nowhere", "More"]])(
+    "%s: the tab that is current is %s", async (path, tab) => {
+      signedIn();
+      renderApp(path);
+      expect(current(await tabs())).toEqual([tab]);
+    });
+});
+
+describe("the sidebar", () => {
+  it("shows the groups the role may open, the current page, and the account with the role in words", async () => {
+    signedIn("read_only");
+    renderApp("/digests");
+    const rail = await findRail();
+    expect(rail.getByRole("navigation", { name: "Monitor" })).toBeInTheDocument();
+    expect(rail.queryByRole("navigation", { name: "Admin" })).toBeNull();
+    expect(rail.getByRole("link", { name: "Digests" })).toHaveAttribute("aria-current", "page");
+    expect(rail.getByRole("link", { name: /alice/i })).toHaveTextContent("Alicereader");
+  });
+  it("takes a group that comes later without a change to the component", async () => {
+    NAV.splice(1, 0, { label: "Infrastructure", min: "read_only", items: [{ to: "/hosts", label: "Hosts", icon: "hosts" }] });
+    try {
+      signedIn();
+      renderApp("/");
+      const rail = await findRail();
+      expect(within(rail.getByRole("navigation", { name: "Infrastructure" })).getByRole("link", { name: "Hosts" })).toHaveAttribute("href", "/hosts");
+      expect(rail.getAllByRole("navigation").map((n) => n.getAttribute("aria-label"))).toEqual(["Monitor", "Infrastructure", "Admin", "You"]);
+    } finally {
+      NAV.splice(1, 1);
+    }
+  });
+  it("has no theme and no sign-out in it", async () => {
+    signedIn();
+    renderApp("/");
+    const rail = await findRail();
+    expect(rail.queryByRole("button", { name: /Dark|Light|Sign out/ })).toBeNull();
+  });
+});
+
+describe("the pages that say no", () => {
+  it("an address that is nothing says so, with a way home and the bird asleep", async () => {
+    signedIn();
+    renderApp("/nowhere");
+    expect(await screen.findByRole("heading", { level: 1, name: "There is no page at this address." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the overview" })).toHaveAttribute("href", "/");
+    expect(document.querySelector(".nj-perch--lone .nj-perch__bird")).not.toBeNull();
+    expect(document.title).toBe("Not found · Nightjar");
+  });
+  it("a role that may not open a page is told who may, and what they are", async () => {
+    signedIn("developer");
+    renderApp("/users");
+    expect(await screen.findByRole("heading", { level: 1, name: "Only admins can open Users." })).toBeInTheDocument();
+    expect(screen.getByText("You are signed in as a developer. An admin can change your role.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the overview" })).toBeInTheDocument();
+    expect(document.querySelector(".nj-perch--lone")).not.toBeNull();
+  });
+
+  describe("a page for developers", () => {
+    afterEach(() => { NAV.pop(); });
+    it("says developers and admins, from nav.ts by the address", async () => {
+      NAV.push({ label: "Agent", min: "developer", items: [{ to: "/harness", label: "Harness", icon: "harness" }] });
+      queryClient.setQueryData(ME_KEY, meOf({ role: "read_only" }));
+      render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={["/harness"]}><Forbidden /></MemoryRouter></QueryClientProvider>);
+      expect(await screen.findByRole("heading", { level: 1, name: "Only developers and admins can open Harness." })).toBeInTheDocument();
+      expect(screen.getByText("You are signed in as a reader. An admin can change your role.")).toBeInTheDocument();
+    });
+  });
+  it("an address nav.ts does not know is only 'You cannot open this page.'", async () => {
+    queryClient.setQueryData(ME_KEY, meOf({ role: "admin" }));
+    render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={["/secret"]}><Forbidden /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByRole("heading", { level: 1, name: "You cannot open this page." })).toBeInTheDocument();
+    expect(screen.getByText("You are signed in as an admin. An admin can change your role.")).toBeInTheDocument();
+  });
+});
+

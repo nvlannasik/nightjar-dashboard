@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ME_KEY } from "../api/client";
@@ -18,7 +18,7 @@ describe("what a screen reader is told", () => {
     const router = renderApp("/postmortems");
     await screen.findByRole("heading", { level: 1, name: "Postmortems" });
     expect(announced()).toBeInTheDocument();
-    expect(announced()).toHaveClass("sr-only");
+    expect(announced()).toHaveClass("nj-sr");
     expect(announced()).toBeEmptyDOMElement();
     await act(() => router.navigate("/digests"));
     await waitFor(() => expect(announced()).toHaveTextContent(/^Daily digests$/));
@@ -33,29 +33,15 @@ describe("what a screen reader is told", () => {
   });
 });
 
-describe("the phone's drawer", () => {
-  it("closes on every navigation, also to the path it is on", async () => {
-    mockApi(routes);
-    const router = renderApp("/incidents?severity=critical");
-    await screen.findByRole("heading", { level: 1, name: "Incidents" });
-    const toggle = screen.getByRole("checkbox", { name: "Navigation menu" });
-    await userEvent.click(toggle);
-    expect(toggle).toBeChecked();
-    await userEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("link", { name: /^Incidents/ }));
-    expect(router.state.location.search).toBe("");
-    expect(toggle).not.toBeChecked();
-  });
-});
-
 describe("an error in the shell itself", () => {
   it("shows a page of ours with a reload button, not the router's default screen", async () => {
-    // A role the generated types forbid: the shell reads it outside any page's own boundary.
-    mockApi({ ...routes, "GET /auth/me": () => json(200, { ...meOf(), user: { ...meOf().user, role: undefined } }) });
+    // A session with no user, which the generated types forbid: the shell reads it outside any page's own boundary.
+    mockApi({ ...routes, "GET /auth/me": () => json(200, { csrf_token: "x" }) });
     vi.spyOn(console, "error").mockImplementation(() => {});
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
     renderApp("/");
-    expect(await screen.findByRole("heading", { name: "The dashboard could not be drawn." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "The dashboard could not be drawn." })).toBeInTheDocument();
     expect(screen.queryByText(/Unexpected Application Error/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Reload this page" }));
     expect(reload).toHaveBeenCalledOnce();
@@ -89,16 +75,16 @@ describe("when a session ends", () => {
   });
   it("signing out is not an ended session", async () => {
     mockApi({ ...routes, "POST /auth/logout": () => json(204) });
-    const router = renderApp("/");
-    await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
+    const router = renderApp("/account");
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
     expect(queryClient.getQueryData(ME_KEY)).toBeNull();
     expect(screen.queryByText(SAYS)).toBeNull();
   });
   it("signing out when the session was already gone (a 401) is still not one", async () => {
     mockApi({ ...routes, "POST /auth/logout": () => apiError(401, "unauthenticated", "x") });
-    const router = renderApp("/");
-    await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[0]!);
+    const router = renderApp("/account");
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
     expect(screen.queryByText(SAYS)).toBeNull();
   });

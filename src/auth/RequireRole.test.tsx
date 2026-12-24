@@ -6,7 +6,8 @@ describe("roles", () => {
   it("read_only does not see Admin in the rail and gets Forbidden on /users", async () => {
     const seen = mockApi({ "GET /auth/me": () => json(200, meOf({ role: "read_only" })) });
     renderApp("/users");
-    expect(await screen.findByRole("heading", { name: /don.t have access/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Only admins can open Users." })).toBeInTheDocument();
+    expect(screen.getByText("You are signed in as a reader. An admin can change your role.")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Overview" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
     expect(screen.queryByText("Admin")).toBeNull();
