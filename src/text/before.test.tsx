@@ -40,14 +40,27 @@ describe("what stands before the report", () => {
     expect(heads.indexOf("Before the report")).toBeGreaterThan(heads.indexOf("Ruled out"));
   });
   it("the verdicts of every labelled shape join the rating; a line with no label stays in the talk", () => {
-    for (const [line, value] of [["* Severity:* `Critical`", "Critical"], ["🔴 → *🟠 Severity:* `High`", "High"], ["🟡 *Severity:* `Medium`", "Medium"], ["🟠 *Severity:* `High` (impact while active)", "High"]] as const) {
+    for (const [line, value] of [["* Severity:* `Critical`", "Critical"], ["🔴 → *🟠 Severity:* `High`", "High"], ["🟡 *Severity:* `Medium`", "Medium"], ["🟠 *Severity:* `High` (impact while active)", "High (impact while active)"], ["🔴 *Severity:* `High` (impact while active; already recovered)", "High (impact while active; already recovered)"]] as const) {
       const c = dom(text("The talk.", "", line, ""));
-      expect(within(c).getByRole("heading", { name: "As the agent rated it" }).closest("section")).toHaveTextContent(`Severity${value}`);
+      expect(within(c).getByRole("heading", { name: "As the agent rated it" }).closest("section")).toHaveTextContent(new RegExp(`^As the agent rated itSeverity${value.replace(/[()]/g, "\\$&")}$`));
       expect(within(c).getByRole("heading", { name: "Before the report" }).closest("section")).not.toHaveTextContent("Severity");
     }
     const c = dom(text("🔴 Critical", ""));
     expect(within(c).getByRole("heading", { name: "Before the report" }).closest("section")).toHaveTextContent("🔴 Critical");
     expect(within(c).queryByRole("heading", { name: "As the agent rated it" })).toBeNull();
+  });
+  it("a labelled line that is talk is not a rating", () => {
+    const c = dom(text("Severity: I think it is the limit.", ""));
+    expect(within(c).queryByRole("heading", { name: "As the agent rated it" })).toBeNull();
+    expect(within(c).getByRole("heading", { name: "Before the report" }).closest("section")).toHaveTextContent("Severity: I think it is the limit.");
+  });
+  it("a fence on one line does not hide the heading after it, and a fence before the report keeps what is in it", () => {
+    const c = dom(text("Run ```kubectl get pods``` first.", ""));
+    expect(titles(text("Run ```kubectl get pods``` first.", ""))[0]).toBe("In short");
+    expect(within(c).getByRole("heading", { name: "Before the report" }).closest("section")).toHaveTextContent("kubectl get pods");
+    const f = dom(text("```", "Severity: High", "```", ""));
+    expect(within(f).getByRole("heading", { name: "Before the report" }).closest("section")).toHaveTextContent("Severity: High");
+    expect(within(f).queryByRole("heading", { name: "As the agent rated it" })).toBeNull();
   });
   it("there is no such section when nothing is left", () => {
     expect(titles(text("---", "", "*🔴 Severity:* `High`", "")).includes("Before the report")).toBe(false);

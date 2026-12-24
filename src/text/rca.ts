@@ -36,7 +36,7 @@ const FENCE = /^\s*```([^\n]*)$/;
 // Three backticks, text, three backticks on one line: a code block of its own, not an opening.
 const ONE_LINE_FENCE = /^\s*```([^\n]+?)```\s*$/;
 const LANGUAGE = /^[a-z0-9]*$/;
-const oneLineFence = (line: string): string | null => ONE_LINE_FENCE.exec(line)?.[1]!.trim() || null;
+export const oneLineFence = (line: string): string | null => ONE_LINE_FENCE.exec(line)?.[1]!.trim() || null;
 // Group 1 is a bullet marker, group 2 an ordinal: which one matched decides whether the section
 // is a set of facts or a sequence of steps. `-` and `*` are not mrkdwn bullets but models use them.
 const MARK = /^\s*(?:([•‣▪·])[ \t]*|([-*+])[ \t]+|(\d+)[.)][ \t]+)/;

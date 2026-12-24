@@ -1,4 +1,4 @@
-import type { RcaField } from "./rca";
+import { oneLineFence, type RcaField } from "./rca";
 
 // The headings of the template's sections, as the page says them (keys: the model's title, lower-cased).
 export const HEADINGS = new Map(Object.entries({
@@ -11,7 +11,9 @@ const FENCE = /^\s*```/;
 const HEADING = /^\s*\*([^*\n]+)\*\s*$/;
 const NOTE = /^\s*⚠/;
 // A verdict with its label, however it is dressed: marks, arrows and emoji before it, bold around it. The colon is required: "Severity is high" is talk.
-const VERDICT = /^[^\p{L}\p{N}]*(Severity|Confidence)[\s*_`]*:[\s*_`]*(\S.*)$/iu;
+const VERDICT = /^[^\p{L}\p{N}]*(Severity|Confidence)[\s*_`]*:[\s*_]*(\S.*)$/iu;
+// What a rating begins with: marks and emoji, then a level. Anything else after the label is talk.
+const LEVEL = /^[^\p{L}\p{N}]*(?:critical|high|medium|low|unknown)\b/iu;
 
 export type Report = {
   /** The whole text, rules removed: what a text with no report in it is shown as. */
@@ -36,7 +38,7 @@ export function splitReport(raw: string): Report {
   let first = -1;
   let fenced = false;
   for (const line of raw.replace(/\r\n?/g, "\n").split("\n")) {
-    if (FENCE.test(line)) fenced = !fenced;
+    if (FENCE.test(line)) { if (fenced || !oneLineFence(line)) fenced = !fenced; }
     else if (!fenced && RULE.test(line)) continue;
     if (first < 0 && !fenced && !FENCE.test(line) && title(line)) first = kept.length;
     kept.push(line);
@@ -46,10 +48,13 @@ export function splitReport(raw: string): Report {
   const noteLines: string[] = [];
   const rated: RcaField[] = [];
   let noting = NOTE.test(kept[0] ?? "");
+  let inFence = false;
   for (const line of kept.slice(0, first)) {
-    const v = VERDICT.exec(line);
+    // What stands in a fence is code, not a rating.
+    if (FENCE.test(line) && (inFence || !oneLineFence(line))) inFence = !inFence;
+    const v = inFence || FENCE.test(line) ? null : VERDICT.exec(line);
     if (noting && line.trim() !== "") noteLines.push(line);
-    else if (v) rated.push({ label: v[1]![0]!.toUpperCase() + v[1]!.slice(1).toLowerCase(), value: v[2]!.trim() });
+    else if (v && LEVEL.test(v[2]!)) rated.push({ label: v[1]![0]!.toUpperCase() + v[1]!.slice(1).toLowerCase(), value: v[2]!.replace(/[\s*_]+$/, "") });
     else rest.push(line);
     if (noting && line.trim() === "") noting = false;
   }
