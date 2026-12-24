@@ -25,7 +25,10 @@ jobs:
       - name: Vendored contract is nightjar's, byte for byte, at the pinned sha
         run: |
           sha=$(cat api/SOURCE)
-          curl -fsSL "https://raw.githubusercontent.com/nvlannasik/nightjar/$sha/api/openapi.yaml" | diff - api/openapi.yaml
+          # Downloaded once, to a file, and only then compared: in a pipe the shell goes on after a failed curl (no pipefail
+          # by default), and diff then prints the whole contract as a difference. A 503 of GitHub's file host is retried.
+          curl -fsSL --retry 5 --retry-all-errors "https://raw.githubusercontent.com/nvlannasik/nightjar/$sha/api/openapi.yaml" -o "$RUNNER_TEMP/openapi.yaml"
+          diff "$RUNNER_TEMP/openapi.yaml" api/openapi.yaml
       - name: No raw HTML
         run: "! grep -rn dangerouslySetInnerHTML src"
       - run: npm run typecheck
