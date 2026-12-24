@@ -37,11 +37,11 @@ describe("what the dialog says is true", () => {
     expect(dialog()).not.toHaveTextContent("Somebody decided");
     expect(within(dialog()).getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
-  it("somebody who did decide is somebody who decided", async () => {
+  it("it says that it was decided, whoever did it", async () => {
     const { state } = await approving(() => json(202, {}));
     state.detail = () => json(200, taken("U0AAAA111"));
     await reread();
-    expect(await within(dialog()).findByRole("alert")).toHaveTextContent("Somebody decided this already.");
+    expect(await within(dialog()).findByRole("alert")).toHaveTextContent("This was decided already.");
   });
   it("a lost answer is not 'nothing ran': it is not known, until a read says; the window ending changes nothing of that", async () => {
     const { state } = await approving(() => apiError(504, "error", "gateway timeout"));
@@ -85,5 +85,73 @@ describe("what the dialog says is true", () => {
     expect(within(block).queryByRole("button")).toBeNull();
     expect(block).toHaveTextContent("Your decision was sent. Reading the incident again.");
     expect(screen.getAllByRole("status").some((s) => s.textContent === "Your decision was sent. Reading the incident again.")).toBe(true);
+  });
+  it("a fix that has finished since is 'taken', not 'running'", async () => {
+    const { state } = await approving(() => { throw new TypeError("network"); });
+    state.detail = () => apiError(503, "unavailable", "down");
+    await press();
+    await within(dialog()).findByText(/not known/);
+    const done = taken("dashboard:alice");
+    state.detail = () => json(200, { ...done, remediations: [{ ...done.remediations[0]!, status: "succeeded" }] });
+    await reread();
+    await waitFor(() => expect(within(dialog()).getByRole("alert")).toHaveTextContent(/^It was taken\.$/));
+  });
+});
+
+describe("a decision whose answer was lost is followed as unknown", () => {
+  const NOT_KNOWN = "It is not known whether your decision was taken. Reading the incident again.";
+  const blockOf = () => document.querySelector<HTMLElement>(".nj-block")!;
+  const lose = async () => {
+    const a = await approving(() => apiError(504, "error", "gateway timeout"));
+    a.state.detail = () => apiError(503, "unavailable", "down");
+    await press();
+    await within(dialog()).findByText(/not known/);
+    return a;
+  };
+  const closeDialog = async () => {
+    await user().click(within(dialog()).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
+  it("the dialog is closed, the reads fail: no buttons, and the block and the status line say it is not known", async () => {
+    await lose();
+    await closeDialog();
+    expect(within(blockOf()).queryByRole("button")).toBeNull();
+    expect(blockOf()).toHaveTextContent(NOT_KNOWN);
+    expect(screen.getAllByRole("status").some((s) => s.textContent === NOT_KNOWN)).toBe(true);
+  });
+  it("a read that says the fix still waits ends it: the block's Approve is back and works", async () => {
+    const { state } = await lose();
+    await closeDialog();
+    state.detail = () => json(200, waiting);
+    await reread();
+    await waitFor(() => expect(within(blockOf()).getByRole("button", { name: "Approve" })).toBeInTheDocument());
+    expect(screen.getAllByRole("status").some((s) => s.textContent === NOT_KNOWN)).toBe(false);
+    await user().click(within(blockOf()).getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+  it("the dialog closed before any read: no buttons, then the buttons", async () => {
+    const { state } = await lose();
+    await closeDialog();
+    expect(within(blockOf()).queryByRole("button")).toBeNull();
+    state.detail = () => json(200, waiting);
+    await reread();
+    await waitFor(() => expect(within(blockOf()).getByRole("button", { name: "Reject" })).toBeInTheDocument());
+  });
+  it("a read that shows anything else goes on as after an accepted decision", async () => {
+    const { state } = await lose();
+    await closeDialog();
+    state.detail = () => json(200, taken("dashboard:alice"));
+    await reread();
+    await waitFor(() => expect(blockOf()).toHaveTextContent("Applying the fix"));
+    expect(blockOf()).not.toHaveTextContent("not known");
+  });
+  it("an accepted decision and one read that still says needs_you: no buttons", async () => {
+    const { state } = await approving(() => json(202, { status: "executing" }));
+    state.detail = () => json(200, waiting);
+    await press();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await reread();
+    expect(within(blockOf()).queryByRole("button")).toBeNull();
+    expect(blockOf()).toHaveTextContent("Your decision was sent. Reading the incident again.");
   });
 });

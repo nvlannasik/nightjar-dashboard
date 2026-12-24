@@ -5,8 +5,10 @@ type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
 
 export const EXPIRED = "The approval window has passed. Nothing ran.";
-export const DECIDED = "Somebody decided this already.";
+export const DECIDED = "This was decided already.";
 export const NOT_TAKEN = "It was not taken.";
+export const SENT = "Your decision was sent. Reading the incident again.";
+export const NOT_KNOWN = "It is not known whether your decision was taken. Reading the incident again.";
 export const UNKNOWN = "It is not known whether this was taken. Reading the incident again.";
 
 /** What the dialog says about a decision that is over, or null while it is still open to be made. `final`: nothing more can be sent from it. */
@@ -23,6 +25,6 @@ export function saidOf(d: D, r: R | undefined, now: Date, kind: "approve" | "rej
   if (!r) return { text: EXPIRED, final: true };
   if (r.status === "proposed" && waitsFor(d, r, now)) return unknown ? { text: NOT_TAKEN, final: false } : null;
   if (r.status === "proposed" || lapsed(r)) return { text: EXPIRED, final: true };
-  if (unknown && mine) return { text: kind === "approve" ? "It was taken: the fix is running." : "It was taken: the fix was rejected.", final: true };
+  if (unknown && mine) return { text: kind === "approve" ? (r?.status === "executing" ? "It was taken: the fix is running." : "It was taken.") : "It was taken: the fix was rejected.", final: true };
   return { text: DECIDED, final: true };
 }

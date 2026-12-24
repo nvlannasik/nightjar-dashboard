@@ -210,7 +210,7 @@ describe("the decision", () => {
     expect(n).toBe(1);
     expect(post(seen)).toHaveLength(1);
   });
-  it.each([["expired", "The approval window has passed. Nothing ran."], ["already_decided", "Somebody decided this already."]])("%s is said in the dialog, whose button is then Close, and the incident is read again", async (code, words) => {
+  it.each([["expired", "The approval window has passed. Nothing ran."], ["already_decided", "This was decided already."]])("%s is said in the dialog, whose button is then Close, and the incident is read again", async (code, words) => {
     const { seen } = await open(waiting, "admin", "/incidents/302", answers(() => apiError(409, code, "refused")));
     await user().click(screen.getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
