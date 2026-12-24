@@ -155,6 +155,7 @@
   .nj-table td:last-child:nth-child(even):not(.nj-table__act) { grid-column: 1 / -1; }
   .nj-table td.nj-table__act { grid-row: 1; grid-column: 2; justify-self: end; }
   .nj-table td.nj-table__act::before { content: none; }
+  .nj-table tbody td.nj-num { text-align: left; }
 }
 /* the shell's own notice (a sign-out that failed) stands over the page it is on */
 .nj-sheet > .nj-stale { margin: 10px var(--edge) 0; }

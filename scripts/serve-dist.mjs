@@ -41,19 +41,19 @@ const users = [me,
 // One 30-day overview: 7d is its tail, and 24h is 25 hourly buckets (the one in progress and the
 // 24 before it, as the API returns them) with the same counts cycled, so each range link shows
 // something different.
-const state = process.env.OVERVIEW || "drawn";
+const night = process.env.OVERVIEW || "drawn";
 const STATES = ["drawn", "real", "empty", "one", "twelve", "spike", "openfail", "ovfail"];
-if (!STATES.includes(state)) throw new Error(`OVERVIEW must be one of ${STATES.join(", ")}, got ${state}`);
+if (!STATES.includes(night)) throw new Error(`OVERVIEW must be one of ${STATES.join(", ")}, got ${night}`);
 const needsMany = [ov.needsRow, { ...ov.needsRow, id: 211, progress: { stage: "needs_you", until: new Date(Date.parse(fx.NOW) + 7 * 60_000).toISOString() } },
   { ...ov.needsRow, id: 212, progress: { stage: "needs_you", until: new Date(Date.parse(fx.NOW) + 20 * 60_000).toISOString() } }];
 const quiet = ov.drawnOpen.items.filter((r) => r.progress.stage !== "needs_you");
 const twelve = { ...ov.drawnOpen, items: [...Array.from({ length: 9 }, (_, i) => ({ ...quiet[i % 2], id: 220 + i })), needsMany[2]], total: 12, has_more: true };
-const openPage = () => ({ one: { ...ov.drawnOpen, items: [quiet[0]], total: 1, has_more: false }, twelve, real: ov.realOpen, empty: ov.emptyPage }[state] ?? ov.drawnOpen);
-const resolvedPage = () => ({ real: ov.realResolved, empty: ov.emptyPage }[state] ?? ov.drawnResolved);
+const openPage = () => ({ one: { ...ov.drawnOpen, items: [quiet[0]], total: 1, has_more: false }, twelve, real: ov.realOpen, empty: ov.emptyPage }[night] ?? ov.drawnOpen);
+const resolvedPage = () => ({ real: ov.realResolved, empty: ov.emptyPage }[night] ?? ov.drawnResolved);
 const overviewFor = (range) => {
-  const base = { real: ov.overviewReal, empty: ov.overviewEmpty }[state] ?? fx.overview;
+  const base = { real: ov.overviewReal, empty: ov.overviewEmpty }[night] ?? fx.overview;
   const o = overview(range, base);
-  if (state === "spike") o.series[o.series.length - 12] = { ...o.series[o.series.length - 12], count: 60, critical: 35, warning: 15, lower: 10 };
+  if (night === "spike") o.series[o.series.length - 12] = { ...o.series[o.series.length - 12], count: 60, critical: 35, warning: 15, lower: 10 };
   return o;
 };
 
@@ -72,7 +72,7 @@ function incidents(q) {
   const st = q.get("state");
   if (st === "open") return openPage();
   if (st === "resolved") return resolvedPage();
-  if (st === "needs_you") return state === "twelve" ? { ...twelve, items: needsMany, total: 3, has_more: false } : ov.drawnNeeds;
+  if (st === "needs_you") return night === "twelve" ? { ...twelve, items: needsMany, total: 3, has_more: false } : ov.drawnNeeds;
   let rows = fx.incidents.items;
   const eq = (k, v) => v && (rows = rows.filter((r) => (r[k] ?? "unknown") === v));
   eq("alertname", q.get("alertname")); eq("namespace", q.get("namespace")); eq("severity", q.get("severity")); eq("cluster", q.get("cluster"));
@@ -95,8 +95,8 @@ function fixtureApi(method, url) {
   switch (true) {
     case path === "/auth/me": return [200, { user: me, csrf_token: "t" }];
     case path === "/users": return [200, { items: users }];
-    case path === "/overview": return state === "ovfail" ? [503, UNAVAILABLE] : [200, overviewFor(url.searchParams.get("range") || "30d")];
-    case path === "/incidents": return state === "openfail" && url.searchParams.get("state") === "open" ? [503, UNAVAILABLE] : [200, incidents(url.searchParams)];
+    case path === "/overview": return night === "ovfail" ? [503, UNAVAILABLE] : [200, overviewFor(url.searchParams.get("range") || "30d")];
+    case path === "/incidents": return night === "openfail" && url.searchParams.get("state") === "open" ? [503, UNAVAILABLE] : [200, incidents(url.searchParams)];
     case path === "/incidents/open-count": return [200, fx.openCount];
     case /^\/incidents\/\d+$/.test(path): return id === ov.proposed.id || id === 211 || id === 212 ? [200, { ...ov.proposed, id, progress: needsMany.find((r) => r.id === id)?.progress ?? ov.proposed.progress }] : id === fx.incident.id ? [200, fx.incident] : id === fx.incidentEmpty.id ? [200, fx.incidentEmpty] : [404, NOT_FOUND];
     case /^\/incidents\/\d+\/harness$/.test(path): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : id === fx.incident.id ? [200, fx.harness] : id === fx.incidentEmpty.id ? [200, { items: [] }] : [404, NOT_FOUND];
