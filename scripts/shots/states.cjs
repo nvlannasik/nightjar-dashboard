@@ -91,6 +91,19 @@ async function users(b, base) {
       // The focus is back on the row's own button, not on the page's body.
       await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Actions for bob", null, { timeout: 2000 }).catch(() => bad.push(`the focus did not return to the row after "${dialog}"`));
     }
+    // A result is seen where the reader is: with the table scrolled to its last row, the panel stands in the window.
+    await page.route((u) => u.pathname.startsWith("/api/v1/users/"), (r) => r.fulfill(r.request().method() === "DELETE" ? { status: 204 } : { json: items[0] }));
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.click(`button[aria-label="Actions for ${long.username}"]`);
+    await page.click('[role=menuitem]:has-text("Sign out everywhere")');
+    await page.waitForSelector("[role=dialog]");
+    await page.waitForTimeout(750); // the confirm button takes no press in its first 600 ms
+    await page.click('[role=dialog] button:has-text("Sign")');
+    await page.waitForSelector(".nj-panel");
+    await page.waitForTimeout(300);
+    const at = await page.evaluate(() => { const r = document.querySelector(".nj-panel").getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight, scrollY]; });
+    if (!(at[0] >= 0 && at[1] <= at[2])) bad.push(`the result is not in the window (${at[0]}..${at[1]} of ${at[2]}, scrolled to ${at[3]})`);
+    await page.screenshot({ path: `${run.out}/users-result-${w}.png` });
     console.log("users long names", w, bad.length ? bad.join("; ") : "ok");
     if (bad.length) fail();
     await page.csp();

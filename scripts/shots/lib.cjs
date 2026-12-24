@@ -31,17 +31,20 @@ function serve(state, port) {
   });
 }
 
-// In the page: every element that is not inside a scroller must lie inside the window ("no element wider than the window").
+// In the page: every element must lie inside the window ("no element wider than the window"). Only what stands in a
+// scroller (an ancestor whose overflow-x is auto or scroll) may reach past it. An ancestor that clips (the sheet and
+// the page do, overflow-x: clip) hides what is wider, it does not excuse it: that is reported too.
+// By design: the end dot of a spark line is drawn half outside its box (`.nj-spark > i`, right: -3.5px).
 function wider() {
   const W = document.documentElement.clientWidth;
   const bad = [];
   for (const el of document.body.querySelectorAll("*")) {
-    if (el.closest(".nj-sr, .nj-skip, svg")) continue;
+    if (el.closest(".nj-sr, .nj-skip, svg") || el.matches(".nj-spark > i")) continue;
     const r = el.getBoundingClientRect();
     if (!r.width || (r.right <= W + 1 && r.left >= -1)) continue;
     let p = el.parentElement, scrolls = false;
-    for (; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") { scrolls = true; break; }
-    if (!scrolls) bad.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} ends at ${Math.round(r.right)} of ${W}`);
+    for (; p && p !== document.body; p = p.parentElement) if (/^(auto|scroll)$/.test(getComputedStyle(p).overflowX)) { scrolls = true; break; }
+    if (!scrolls) bad.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} runs from ${Math.round(r.left)} to ${Math.round(r.right)} of ${W}`);
   }
   const over = document.documentElement.scrollWidth - W;
   return [...(over > 0 ? [`the page scrolls sideways by ${over}px`] : []), ...bad.slice(0, 4)];
