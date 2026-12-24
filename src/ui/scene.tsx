@@ -1,0 +1,100 @@
+import { useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { Link } from "react-router";
+import { cx } from "../lib/cx";
+import { Bird, Eye } from "./brand";
+import { Icon } from "./icon";
+import type { Step } from "./status";
+import { Tip } from "./tip";
+
+type SceneProps = Omit<ComponentProps<"section">, "title" | "children"> & {
+  title: ReactNode; above?: ReactNode; lede?: ReactNode; actions?: ReactNode; foot?: ReactNode; children?: ReactNode;
+};
+
+/** How a page opens: a night with one sentence on how things are. With nothing standing in it, it is flat. */
+export function Scene({ title, above, lede, actions, foot, children, className, ...rest }: SceneProps) {
+  const head = (
+    <>
+      {above && <p className="nj-scene__above">{above}</p>}
+      <h1>{title}</h1>
+      {lede && <p className="nj-scene__lede">{lede}</p>}
+    </>
+  );
+  return (
+    <section {...rest} className={cx("nj-scene nj-night", !children && "nj-scene--flat", className)}>
+      <div className={cx("nj-scene__head", !!actions && "nj-scene__head--act")}>
+        {actions ? <><div className="nj-top">{head}</div><div className="nj-actions">{actions}</div></> : head}
+      </div>
+      {children}
+      {foot && <div className="nj-scene__foot">{foot}</div>}
+    </section>
+  );
+}
+
+export type Unit = { key: string; blocks: ("critical" | "warning" | "lower" | "plain")[]; tip: ReactNode; label: string; to?: string };
+
+// The stylesheet shrinks the blocks to fit forty; more would not be seen, and the tip says the number.
+const MAX_BLOCKS = 40;
+const KEY_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+/**
+ * One block is one incident, a column of them one unit (a day), and the bird sits at the newest end. The
+ * units that lead somewhere are ONE tab stop (the newest): the arrow keys, Home and End move between them,
+ * Enter opens the one in focus. A unit that leads nowhere is only a picture and has no name of its own.
+ */
+export function Perch({ units, label, bird = "awake", low = false }: { units: Unit[]; label: string; bird?: "awake" | "asleep"; low?: boolean }) {
+  const open = units.filter((u) => u.to !== undefined);
+  const [stop, setStop] = useState<string | null>(null);
+  const tabStop = open.some((u) => u.key === stop) ? stop : open.at(-1)?.key;
+
+  function move(e: KeyboardEvent<HTMLElement>) {
+    const links = [...e.currentTarget.querySelectorAll("a")];
+    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    if (at < 0) return;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? links.length - 1 : KEY_STEP[e.key] === undefined ? null : Math.min(links.length - 1, Math.max(0, at + KEY_STEP[e.key]!));
+    if (to === null) return;
+    e.preventDefault();
+    links[to]!.focus();
+  }
+
+  const cells = units.map((u) => {
+    const marks = u.blocks.slice(0, MAX_BLOCKS).map((b, i) => <i key={i} data-sev={b === "plain" ? undefined : b} />);
+    return (
+      <Tip key={u.key} content={u.tip}>
+        {u.to === undefined ? <span>{marks}</span> : (
+          <Link to={u.to} aria-label={u.label} tabIndex={u.key === tabStop ? 0 : -1} onFocus={() => setStop(u.key)}>{marks}</Link>
+        )}
+      </Tip>
+    );
+  });
+  return (
+    <>
+      <div className={cx("nj-perch", low && "nj-perch--wide", units.length === 0 && "nj-perch--lone")}>
+        {units.length > 0 && (open.length > 0
+          ? <div className="nj-units" role="group" aria-label={label} onKeyDown={move}>{cells}</div>
+          : <div className="nj-units" role="img" aria-label={label}>{cells}</div>)}
+        {!low && <Bird width={units.length === 0 ? 180 : 150} className="nj-perch__bird" asleep={bird === "asleep"} />}
+      </div>
+      <div className="nj-branch" aria-hidden="true" />
+    </>
+  );
+}
+
+const WORDS: Record<Step, string> = {
+  done: "done", needs: "waits for you", working: "under way", failed: "did not hold", held: "held", none: "not done", todo: "still to come",
+};
+
+/** The way of one incident along the branch. Each step says its state in words; the first one not done is the current one. */
+export function Way({ steps }: { steps: { step: Step; title: ReactNode; note?: ReactNode }[] }) {
+  const now = steps.findIndex((s) => s.step !== "done");
+  return (
+    <ol className="nj-way">
+      {steps.map((s, i) => (
+        <li key={i} data-step={s.step} aria-current={i === now ? "step" : undefined}>
+          <i>{s.step === "needs" && <Eye size={26} />}{s.step === "working" && <Icon name="checking" turn />}</i>
+          <b>{s.title}<span className="nj-sr">, {WORDS[s.step]}</span></b>
+          {s.note && <span>{s.note}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
