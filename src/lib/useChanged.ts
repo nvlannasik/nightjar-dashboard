@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 type Seen = { scope: string | null; stages: Map<number, string> };
 
-/** How long a row wears its mark: the length of the flash (`--time-notice`). After it the row is as any other, and a second change flashes again. */
+/** How long a row wears its mark: the length of the flash, `--time-notice` in styles/tokens.css (one value in two places: change both). After it the row is as any other, and a second change flashes again. */
 const FLASH_MS = 1600;
 
 /**

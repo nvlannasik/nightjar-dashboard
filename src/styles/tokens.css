@@ -8,7 +8,7 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px; --space-16: 64px;
   --radius-mark: 3px; --radius-chip: 8px; --radius-control: 12px; --radius-block: 16px; --radius-sheet: 20px;
   --size-control-s: 32px; --size-control: 40px; --size-control-touch: 48px; --size-rail: 232px; --size-measure: 64ch; --size-page: 1640px;
-  --time-hover: 120ms; --time-move: 220ms; --time-notice: 1600ms; --ease-move: cubic-bezier(0.2,0.8,0.2,1);
+  --time-hover: 120ms; --time-move: 220ms; --time-notice: 1600ms /* also FLASH_MS in lib/useChanged.ts */; --ease-move: cubic-bezier(0.2,0.8,0.2,1);
 
   --night: #0e1526;
   --ground: #ecf0f9;

@@ -186,3 +186,17 @@ it("causeOf: a step's number is no sentence, on one line or on several, and neve
   expect(causeOf("1. *Symptom:* the kernel killed it.\n2. *Because:* the limit is `256Mi`.\n3. *Because:* c.")).toBe("Symptom: the kernel killed it. Because: the limit is 256Mi.");
   expect(causeOf("1. *Symptom:* only one")).toBe("Symptom: only one.");
 });
+
+it.each([
+  ["1. *Symptom:* the pod exited with code 137. 2. *Because:* the limit is 256Mi.", "Symptom: the pod exited with code 137. Because: the limit is 256Mi."],
+  ["exited with code 137. The limit was low.", "exited with code 137. The limit was low."],
+  ["The restart count is 5. Then it stopped.", "The restart count is 5. Then it stopped."],
+  ["It restarted 2. Then it stopped.", "It restarted 2. Then it stopped."],
+  ["the kernel killed it. 2.", "the kernel killed it."],
+  ["1. *Symptom:* a — _k8s_describe_pod_ 2. *Because:* b — _loki_query_ `shop`", "Symptom: a. Because: b."],
+  ["1. *Symptom:* a — _k8s_describe_pod_ `shop/x` 2. *Because:* b", "Symptom: a. Because: b."],
+  ["1. *Symptom:* a\n2. *Because:* b\n3. *Because:* c", "Symptom: a. Because: b."],
+  ["The volume is 91% full. It grows.", "The volume is 91% full. It grows."],
+  ["The image is at version 1.8.2. Then it fell.", "The image is at version 1.8.2. Then it fell."],
+  ["1. a. 2. b. 3. c. 4. d. 5. e. 6. f. 7. g. 8. h. 9. i. 10. j.", "a. b."],
+])("causeOf: %s", (text, said) => expect(causeOf(text)).toBe(said));

@@ -188,6 +188,8 @@ describe("the preview", () => {
     expect(kind).toHaveTextContent("Needs your approval");
     expect(kind).toHaveTextContent("11 minutes left");
     expect(within(aside()).getByRole("link", { name: "Review the fix" })).toHaveAttribute("href", "/incidents/112");
+    // The block leads there with its own button: the pane's own is the quieter one.
+    expect(within(aside()).getByRole("link", { name: "Open the incident" })).toHaveClass("nj-btn--secondary");
   });
   it("with no proposal on record the block says only its state, not the title again", async () => {
     mockApi({

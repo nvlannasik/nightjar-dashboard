@@ -22,22 +22,46 @@ function words(name: string): string {
   return raise(tokens.map((t) => (acronym(t) ? t : t.toLowerCase())).join(" "));
 }
 
-/**
- * Two sentences of what an analysis found, from a causal chain ("1. *Symptom:* … — _tool_ `ns/res`\n2. *Because:* …"):
- * the citation of the tool goes, and a step is a sentence.
- */
-export function causeOf(rootCause: string, sentences = 2, max = 320): string {
-  // A step number is not a sentence: steps are cut at their numbers, on one line or on several, and the numbers go.
-  const steps = rootCause.split(/\n|\s(?=\d+\.\s)/).map((l) => l.replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "").replace(/^\s*\d+[.)]\s+/, "").trim()).filter(Boolean);
-  return firstSentences(steps.map((l) => (/[.!?]$/.test(l) ? l : `${l}.`)).join("\n"), sentences, max);
-}
-
 const HEADING = /^\s*#+\s/;
 const BOLD_LINE = /^\s*\*[^*]+\*\s*$/;
 const LIST_MARK = /^\s*(?:[-*•]|\d+[.)])\s+/;
 const SHORTCODE = /(^|\s):[a-z][a-z0-9_+-]*:(?=\s|$)/gi;
 const CLOSERS = "[\"')\\]\u201d\u2019\u00bb]*";
 const NOT_AN_END = /\b(?:e\.g|i\.e)$/i;
+
+// Where a step may begin: after the end of a sentence, or of the source that closes a step (`— _tool_`, with or without a `target`).
+const STEP_AFTER = new RegExp(`(?:[.!?]${CLOSERS}|[—–]\\s+_\\S+_(?:\\s+\`[^\`]*\`)?)$`);
+
+/**
+ * The steps of a causal chain, on lines of their own or run together on one. A number is a step's number only when
+ * it is the next one in the row (1, 2, 3 …) and stands at the start of the text, of a line, or after the end of a
+ * sentence or of a source; one at the very end with nothing after it goes whatever it is. Every other number
+ * ("exit code 137.", "count is 5.", "1.8.2.") is part of the text.
+ */
+function stepsOf(text: string): string[] {
+  const out: string[] = [];
+  let next = 1;
+  let from = 0;
+  for (const m of text.matchAll(/(?<![\w.])(\d+)\.(?=\s|$)/g)) {
+    const before = text.slice(0, m.index).trimEnd();
+    const opens = before === "" || text[m.index - 1] === "\n" || STEP_AFTER.test(before);
+    const last = /^\s*$/.test(text.slice(m.index + m[0].length));
+    if (!opens || !(Number(m[1]) === next || last)) continue;
+    if (Number(m[1]) === next) next++;
+    out.push(text.slice(from, m.index));
+    from = m.index + m[0].length;
+  }
+  return [...out, text.slice(from)].flatMap((s) => s.split("\n"));
+}
+
+/**
+ * Two sentences of what an analysis found, from a causal chain ("1. *Symptom:* … — _tool_ `ns/res`\n2. *Because:* …"):
+ * the citation of the tool goes, the numbers of the steps go, and a step is a sentence.
+ */
+export function causeOf(rootCause: string, sentences = 2, max = 320): string {
+  const steps = stepsOf(rootCause).map((l) => l.replace(/(?<!\s)\s+[—–]\s+_[^\n]*$/, "").trim()).filter(Boolean);
+  return firstSentences(steps.map((l) => (/[.!?]$/.test(l) ? l : `${l}.`)).join("\n"), sentences, max);
+}
 
 function plain(line: string): string {
   return line.replace(HEADING, "").replace(LIST_MARK, "").replace(SHORTCODE, "$1")

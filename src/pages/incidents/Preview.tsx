@@ -40,7 +40,8 @@ export function Preview({ row, now }: { row: Row; now: Date }) {
       {!detail.isError && (decision === "needs" || decision === "working" || decision === "failed") && <Decision small row={row} detail={detail} now={now} />}
       {/* The incident's events stand here. */}
       <div className="nj-actions">
-        <LinkButton to={`/incidents/${row.id}`} kind="primary">Open the incident</LinkButton>
+        {/* A block that asks already leads here with its own button. */}
+        <LinkButton to={`/incidents/${row.id}`} kind={decision === "needs" ? "secondary" : "primary"}>Open the incident</LinkButton>
         {d ? d.slack && <LinkButton href={slackHref(d.slack)} icon="thread">Slack thread</LinkButton> : !detail.isError && <Bone w="132px" h={40} />}
       </div>
     </Aside>
