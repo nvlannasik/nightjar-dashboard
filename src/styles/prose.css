@@ -1,0 +1,33 @@
+/* Text a person reads from top to bottom: an analysis, a postmortem, a digest, a playbook, a conversation. */
+.nj-doc { display: grid; gap: 16px; max-width: 70ch; font-size: 17px; line-height: 27px; overflow-wrap: anywhere; }
+.nj-doc > * { min-width: 0; }
+.nj-doc h2 { padding-top: 14px; font-size: 20px; line-height: 28px; letter-spacing: -.01em; }
+.nj-doc h3 { padding-top: 6px; font-size: 17px; line-height: 26px; }
+.nj-doc > :first-child { padding-top: 0; }
+.nj-doc :is(ul, ol) { display: grid; gap: 6px; padding-left: 22px; }
+.nj-doc ul { list-style: disc; }
+.nj-doc ol { list-style: decimal; }
+.nj-doc li::marker { color: var(--ink-3); }
+.nj-doc a { color: var(--twilight); text-underline-offset: 3px; }
+.nj-doc code:not(pre code) { padding: 1px 5px; border-radius: 6px; background: var(--surface-hover); }
+.nj-doc pre { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); overflow-x: auto; font-size: 14px; line-height: 22px; white-space: pre-wrap; }
+.nj-doc blockquote { margin: 0; padding-left: 16px; border-left: 2px solid var(--line); color: var(--ink-2); }
+.nj-doc hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--line); }
+.nj-doc .nj-table { font-size: 15px; line-height: 22px; }
+.nj-doc--compact { font-size: 16px; line-height: 25px; }
+
+/* a conversation */
+.nj-talk { display: grid; gap: 22px; max-width: 760px; }
+.nj-said { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 12px; }
+.nj-said__who { font-weight: 600; }
+.nj-said__text { display: grid; gap: 10px; font-size: 16px; line-height: 25px; overflow-wrap: anywhere; }
+.nj-trace { display: grid; gap: 2px; margin-left: 14px; padding-left: 26px; border-left: 2px solid var(--line); }
+.nj-trace li { display: flex; align-items: center; gap: 10px; min-height: 32px; color: var(--ink-2); }
+.nj-trace li > :last-child { margin-left: auto; color: var(--ink-3); font-size: 14px; white-space: nowrap; }
+.nj-marker { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 14px; line-height: 20px; }
+.nj-marker::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+@container app (max-width: 599px) {
+  .nj-said { grid-template-columns: minmax(0, 1fr); }
+  .nj-said > .nj-face { display: none; }
+  .nj-trace { margin-left: 0; padding-left: 14px; }
+}

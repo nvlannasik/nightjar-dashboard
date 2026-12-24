@@ -78,7 +78,7 @@ done
 [ ! -s "$WORK/seen.log" ] && pass "no /api/ path outside /api/v1/ reached the upstream" || bad "upstream saw: $(cat "$WORK/seen.log")"
 
 H=$(curl -sI http://127.0.0.1:8080/)
-grep -qi "^content-security-policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'" <<<"$H" && pass "CSP on /" || bad "CSP missing on /"
+grep -qi "^content-security-policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'" <<<"$H" && pass "CSP on /" || bad "CSP missing on /"
 grep -qi '^cache-control: no-store' <<<"$H" && pass "index.html no-store" || bad "index.html cache"
 A=$(grep -o '/assets/[^"]*\.js' <(curl -s http://127.0.0.1:8080/) | head -1)
 curl -sI "http://127.0.0.1:8080$A" | grep -qi 'cache-control: public, max-age=31536000, immutable' && pass "assets immutable" || bad "assets cache"

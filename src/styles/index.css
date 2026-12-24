@@ -1,0 +1,10 @@
+/* The look's stylesheet, in cascade order: the typefaces, then tokens, base, parts, scene, layout, prose.
+   Task 3 switches main.tsx over; until then the old sheets run the app. */
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./parts.css";
+@import "./scene.css";
+@import "./layout.css";
+@import "./prose.css";

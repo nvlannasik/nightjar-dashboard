@@ -1,0 +1,100 @@
+/* The night: how every page opens. One sentence says how things are, and where there is a state to show, its
+   picture stands on the branch the bird sits on. .nj-night carries the dark tokens in both themes (tokens.css),
+   so nothing in here knows which theme is on. */
+.nj-night { background: var(--night); color: var(--ink); }
+.nj-scene { display: grid; padding: 26px var(--edge) 20px; box-shadow: inset 0 -1px var(--line); }
+.nj-scene > * { width: 100%; max-width: var(--size-page); }
+.nj-scene--flat { padding-block: 20px 30px; }
+.nj-scene__head { display: grid; gap: 10px; padding-bottom: 26px; }
+.nj-scene--flat .nj-scene__head { padding-bottom: 0; }
+.nj-scene__head--act { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px 32px; }
+.nj-scene h1 { font-size: 36px; line-height: 43px; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; overflow-wrap: anywhere; }
+.nj-scene__above { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; line-height: 20px; }
+.nj-scene__lede { max-width: 72ch; color: var(--ink-2); font-size: 17px; line-height: 27px; }
+.nj-scene__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding-top: 12px; color: var(--ink-3); font-size: 14px; line-height: 20px; }
+.nj-scene__note { flex: 1 1 260px; color: var(--ink-2); }
+/* A view with nothing else on it: the bird sleeps in the middle of the night. */
+.nj-scene:last-child { flex: 1; align-content: center; box-shadow: none; }
+.nj-branch { height: 6px; border-radius: 3px; background: var(--slate); }
+
+/* incidents per day: one block is one incident, and the bird sits at today's end */
+.nj-perch { display: grid; grid-template-columns: minmax(0, 1fr) 168px; align-items: end; }
+.nj-perch--wide { grid-template-columns: minmax(0, 1fr); }
+.nj-perch__bird { position: relative; z-index: 1; justify-self: end; width: 150px; height: 58px; margin-bottom: -11px; }
+.nj-perch--lone { grid-template-columns: minmax(0, 1fr); }
+.nj-perch--lone .nj-perch__bird { justify-self: start; width: 180px; height: 69px; margin: 0 0 -13px 24px; }
+.nj-units { display: flex; align-items: flex-end; gap: 5px; height: 152px; padding-bottom: 4px; }
+.nj-perch--wide .nj-units { height: 72px; }
+.nj-units > * { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column-reverse; gap: 3px; border: 0; padding: 0; border-radius: 4px; background: transparent; cursor: pointer; }
+.nj-units > :hover { background: color-mix(in srgb, var(--twilight) 14%, transparent); }
+.nj-units i { flex: 0 1 8px; min-height: 2px; border-radius: var(--radius-mark); background: var(--twilight); }
+.nj-units i[data-sev=critical] { background: var(--ember); }
+.nj-units i[data-sev=warning] { background: var(--ember-2); }
+.nj-units i[data-sev=lower] { background: transparent; border: 1.5px solid var(--slate); }
+
+/* things that stand on the branch, their names under it: one block is one unit (256 Mi, one pod) */
+.nj-fleet { overflow-x: auto; }
+.nj-stand, .nj-names { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 28px; }
+.nj-stand { align-items: end; padding-bottom: 4px; }
+.nj-stand > span { display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 4px; max-width: 140px; }
+.nj-stand i { flex: none; width: calc((100% - 12px) / 4); height: 9px; border-radius: var(--radius-mark); background: var(--twilight); }
+.nj-stand i[data-unit=hot] { background: var(--ember); }
+.nj-stand i[data-unit=free] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--slate); }
+.nj-stand i[data-unit=unread], .nj-legend i[data-unit=unread] { background: repeating-linear-gradient(135deg, var(--slate) 0 1px, transparent 1px 4px); }
+.nj-legend i[data-unit=used] { background: var(--twilight); }
+.nj-legend i[data-unit=hot] { background: var(--ember); }
+.nj-legend i[data-unit=free] { border: 1.5px solid var(--slate); }
+.nj-names { padding-top: 10px; }
+.nj-names b { display: block; overflow-wrap: anywhere; }
+.nj-names a { text-decoration: none; }
+.nj-names small { display: block; color: var(--ink-3); font-size: 14px; line-height: 20px; }
+.nj-names [data-tone=hot] small { color: var(--ember); }
+.nj-names [data-tone=unread] b { color: var(--ink-3); font-weight: 500; }
+
+/* the way of one incident along the branch, the eye where a person is needed */
+.nj-way { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.nj-way li { position: relative; display: grid; gap: 1px; align-content: start; padding-right: 16px; }
+.nj-way li::before { content: ""; position: absolute; top: 10px; left: 0; right: 0; height: 6px; background: var(--slate); }
+.nj-way li:first-child::before { left: 8px; }
+.nj-way li:last-child::before { content: none; }
+.nj-way li:is([data-step=todo], [data-step=needs], [data-step=working])::before { background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px); }
+.nj-way i { position: relative; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; margin-bottom: 10px; }
+.nj-way i::after { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--twilight); box-shadow: 0 0 0 4px var(--night); }
+.nj-way [data-step=failed] i::after { background: var(--ember); }
+.nj-way [data-step=held] i::after { background: var(--leaf); }
+.nj-way :is([data-step=todo], [data-step=none]) i::after { background: var(--night); box-shadow: inset 0 0 0 2px var(--slate), 0 0 0 4px var(--night); }
+.nj-way :is([data-step=needs], [data-step=working]) i::after { content: none; }
+.nj-way i > svg { width: 26px; height: 26px; border-radius: 50%; background: var(--night); box-shadow: 0 0 0 4px var(--night); }
+.nj-way [data-step=working] i > svg { width: 24px; height: 24px; color: var(--twilight); }
+.nj-way b { overflow-wrap: anywhere; }
+.nj-way [data-step=needs] b { color: var(--amber); }
+.nj-way [data-step=failed] b { color: var(--ember); }
+.nj-way :is([data-step=todo], [data-step=none]) b { color: var(--ink-3); font-weight: 500; }
+.nj-way span { color: var(--ink-3); font-size: 14px; line-height: 20px; }
+
+@container app (max-width: 599px) {
+  .nj-scene, .nj-scene--flat { padding-block: 14px 20px; }
+  .nj-scene h1 { font-size: 29px; line-height: 35px; }
+  .nj-scene__head { padding-bottom: 20px; }
+  .nj-scene__head--act { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .nj-scene__foot { gap: 2px 16px; justify-content: flex-start; }
+  .nj-scene__foot--ends { justify-content: space-between; }
+  .nj-scene__note, .nj-scene__foot .nj-legend { order: 3; flex: 1 0 100%; }
+  .nj-perch { grid-template-columns: minmax(0, 1fr) 92px; }
+  .nj-perch--wide, .nj-perch--lone { grid-template-columns: minmax(0, 1fr); }
+  .nj-perch:not(.nj-perch--lone) .nj-perch__bird { width: 88px; height: 34px; margin-bottom: -6px; }
+  .nj-units { height: 108px; gap: 1.5px; }
+  .nj-units > * { gap: 1.5px; }
+  .nj-units i { flex-basis: 6px; border-radius: 1.5px; border-width: 1px; }
+  .nj-fleet { margin-right: calc(var(--edge) * -1); }
+  .nj-fleet > div { min-width: calc(var(--n) * 92px); }
+  .nj-stand, .nj-names { gap: 0 14px; }
+  /* the branch hangs down and the steps stand beside it */
+  .nj-way { grid-auto-flow: row; }
+  .nj-way li { grid-template-columns: 26px minmax(0, 1fr); gap: 0 12px; padding: 0 0 16px; }
+  .nj-way li::before, .nj-way li:first-child::before { top: 13px; bottom: -13px; left: 10px; right: auto; width: 6px; height: auto; }
+  .nj-way li:is([data-step=todo], [data-step=needs], [data-step=working])::before { background: repeating-linear-gradient(180deg, var(--line) 0 8px, transparent 8px 14px); }
+  .nj-way li:last-child { padding-bottom: 0; }
+  .nj-way i { grid-row: 1 / 3; margin: 0; }
+  .nj-way span { grid-column: 2; }
+}

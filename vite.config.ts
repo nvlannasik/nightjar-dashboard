@@ -7,6 +7,8 @@ import tailwindcss from "@tailwindcss/vite";
 // (they stub fetch) and production is nginx's job.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The CSP has no font-src, so default-src 'self' refuses a data: font: every font stays a file, however small.
+  build: { assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined) },
   // Not the string form: it rewrites Host, and the agent then refuses sign-in (Origin must match Host).
   server: { proxy: { "/api/v1": { target: "http://localhost:3000", changeOrigin: false } } },
   test: {

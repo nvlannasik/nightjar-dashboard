@@ -2,8 +2,8 @@ import { useEffect, useId, useRef } from "react";
 import { cn } from "../../lib/utils";
 
 // A native modal <dialog>, not Radix: @radix-ui/react-dialog pulls in react-remove-scroll-bar,
-// which injects a <style> element, and the CSP (`style-src 'self'`) refuses it, so the scroll
-// lock silently failed (ruling R13). The platform gives the rest for free: showModal() makes
+// which injects a <style> element, and the old CSP refused it (it now allows inline styles; this
+// dialog stays until the pages move to the new one). The platform gives the rest for free: showModal() makes
 // the rest of the page inert, Esc closes it, and closing returns focus to the opener. The
 // backdrop is the ::backdrop pseudo-element; a click on it lands on the <dialog> itself (the
 // visible card is the inner div), which is how a backdrop click is told from a click inside.

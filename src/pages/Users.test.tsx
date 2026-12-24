@@ -63,7 +63,7 @@ describe("Users", () => {
     const styles = document.querySelectorAll("style").length;
     await userEvent.click(await screen.findByRole("button", { name: "Create user" }));
     const dlg = await screen.findByRole("dialog");
-    // Native modal, and nothing injected: a <style> is what the CSP refuses (ruling R13).
+    // Native modal, and nothing injected: no <style> element is added by the dialog (ruling R13).
     expect(document.querySelector("dialog[open]")).toBe(dlg);
     expect(document.querySelectorAll("style").length).toBe(styles);
     expectPlainTyping(within(dlg).getByLabelText("Username"));

@@ -234,7 +234,7 @@ async function visual(b) {
     });
     // Headless Chromium keeps `(pointer: coarse)` false even with hasTouch, and no emulation flag
     // changed that. So the touch rules are tested by cascade: the stylesheet is rewritten on the
-    // wire with the media condition made always-true (a <style> element would be a CSP refusal),
+    // wire with the media condition made always-true (a <style> element would be a second moving part),
     // and the role select is read to see what it computes to.
     if (mobile) await page.route("**/assets/*.css", async (r) => {
       const resp = await r.fetch();

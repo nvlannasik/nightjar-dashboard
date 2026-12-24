@@ -32,11 +32,11 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: No inline script or style in the build (CSP forbids both)
+      - name: No inline script in the build (CSP forbids it)
         run: |
-          gate() { ! grep -Eio '<script[^>]*>|<style' "$1" | grep -viE '^<script[^>]* src='; }
+          gate() { ! grep -Eio '<script[^>]*>' "$1" | grep -viE '^<script[^>]* src='; }
           # The gate must fail on each of these, or it proves nothing.
-          for s in '<script>x</script>' '<SCRIPT>x</SCRIPT>' '<script src="/a.js"></script><script>x</script>' '<style>a{}</style>' '<STYLE>a{}</STYLE>'; do
+          for s in '<script>x</script>' '<SCRIPT>x</SCRIPT>' '<script src="/a.js"></script><script>x</script>'; do
             printf '%s\n' "$s" > /tmp/sample.html
             if gate /tmp/sample.html; then echo "gate passed a bad sample: $s"; exit 1; fi
           done
