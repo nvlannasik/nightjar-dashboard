@@ -6,6 +6,7 @@ import type { components } from "../../api/schema";
 import { describeFix } from "../../lib/titles";
 import { Button } from "../../ui/button";
 import { useMe } from "../../auth/useMe";
+import { useConfirmGuard } from "../../ui/confirm";
 import { Dialog } from "../../ui/dialog";
 import { Kv } from "../../ui/rows";
 import { Sent } from "./params";
@@ -14,9 +15,6 @@ import { DECIDED, EXPIRED, NOT_TAKEN, saidOf, UNKNOWN } from "./said";
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
 export type Decision = "approve" | "reject";
-
-/** A confirm button takes no press for this long after the dialog opens: a double tap on the block's button lands on it. */
-export const CONFIRM_AFTER_MS = 600;
 
 /** A fix that is written to Git and applied by Flux, not run on the cluster by the agent. */
 export const isPullRequest = (r: R) => r.params?.gitops === true;
@@ -35,7 +33,7 @@ export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFoll
   // The fix as the page knows it now, not as it was when the button was pressed.
   const r = d.remediations.find((x) => x.id === id);
   const sent = useRef(false);
-  const [opened] = useState(() => Date.now());
+  const mayConfirm = useConfirmGuard();
   // The call went out and no answer came back: whether it was taken is not known until a read made after it says so.
   const [lost, setLost] = useState<number | null>(null);
   const m = useMutation({
@@ -53,7 +51,7 @@ export function DecideDialog({ d, id, kind, now, readAt, onClose, onSent, onFoll
 
   async function send() {
     // Whatever the press (a tap, Enter, Space), it is the same click: one too soon is not an answer to the question.
-    if ((sent.current && !notTaken) || !r || Date.now() - opened < CONFIRM_AFTER_MS) return;
+    if ((sent.current && !notTaken) || !r || !mayConfirm()) return;
     sent.current = true;
     setLost(null);
     try {

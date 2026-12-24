@@ -9,3 +9,10 @@ export const atLeast = (have: Role, min: Role): boolean => RANK[have] >= RANK[mi
 /** The roles that may do something that needs `min`, as a plural: "admins", "developers and admins". */
 export const rolesFrom = (min: Role): string =>
   (Object.keys(RANK) as Role[]).filter((r) => atLeast(r, min) && r !== "read_only").map((r) => `${ROLE_WORD[r]}s`).join(" and ");
+
+/** What a role may do, in one place: the cards of the role dialog say `card`, the lede of the Users page says `A reader ${lede}`. */
+export const ROLE_MAY: Record<Role, { card: string; lede: string }> = {
+  read_only: { card: "Sees incidents, postmortems and digests.", lede: "sees incidents, postmortems and digests." },
+  developer: { card: "Also sees how the agent worked on an incident.", lede: "also sees how the agent worked on an incident." },
+  admin: { card: "Also approves fixes and manages users.", lede: "also approves fixes and manages accounts." },
+};

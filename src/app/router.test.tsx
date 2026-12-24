@@ -124,7 +124,7 @@ describe("page plumbing", () => {
     const scrollTo = vi.fn();
     vi.stubGlobal("scrollTo", scrollTo);
     const router = renderApp("/users");
-    await screen.findByRole("heading", { name: "Users" });
+    await screen.findByRole("heading", { level: 1, name: "Nobody can sign in" });
     await act(() => router.navigate("/account"));
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0));
     expect(document.querySelectorAll("script")).toHaveLength(0);

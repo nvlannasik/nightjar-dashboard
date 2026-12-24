@@ -187,6 +187,7 @@
 .nj-table tbody tr:last-child > * { border-bottom: 0; }
 .nj-table .nj-num { text-align: right; font-variant-numeric: tabular-nums; }
 .nj-table--fixed { table-layout: fixed; }
+.nj-table--fixed td { overflow-wrap: anywhere; }
 
 /* ---- figures ---- */
 .nj-facts > div { display: flex; align-items: baseline; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -274,6 +275,11 @@
 .nj-bone { display: block; border-radius: 6px; background: var(--line); animation: nj-breathe 1.6s ease-in-out infinite alternate; }
 .nj-face { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--twilight-tint); color: var(--twilight-ink); font-size: 14px; font-weight: 600; }
 .nj-person { display: flex; align-items: center; gap: 12px; }
+.nj-person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.nj-person small { display: block; color: var(--ink-3); font-size: 14px; line-height: 20px; font-weight: 400; }
+/* an account that cannot sign in: the row is quieter */
+.nj-table tr[data-off] > * { color: var(--ink-3); }
+.nj-table tr[data-off] .nj-face { background: var(--surface-hover); }
 
 /* ---- things that float: the only shadows that can be seen. Base UI marks the way in and out ---- */
 .nj-scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); transition: opacity var(--time-move); }
