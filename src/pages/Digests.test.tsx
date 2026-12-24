@@ -52,11 +52,19 @@ describe("the days", () => {
     expect(document.title).toBe("Digests · Nightjar");
     const links = days().getAllByRole<HTMLAnchorElement>("link");
     expect(links.map((a) => a.firstElementChild!.textContent)).toEqual(["Today", "Yesterday", "Sun 20 Dec"]);
-    expect(links[0]).toHaveTextContent(SUMMARY);
-    expect(links[1]).toHaveTextContent("3 hosts healthy · nothing firing · 1 investigation");
+    // a day shows the first two parts of its line; the whole line is the link's name
+    expect(links[0]!.lastElementChild).toHaveTextContent(/^2 hosts healthy, 1 needs a look · 1 alert firing$/);
+    expect(links[1]!.lastElementChild).toHaveTextContent(/^3 hosts healthy · nothing firing$/);
+    expect(links[0]).toHaveAccessibleName(`Today, ${SUMMARY}`);
+    expect(links[1]).toHaveAccessibleName("Yesterday, 3 hosts healthy · nothing firing · 1 investigation");
     expect(links.map((a) => a.getAttribute("aria-current"))).toEqual(["true", null, null]);
     expect(links.map((a) => new URL(a.href).hash)).toEqual(["#digest-2026-12-22", "#digest-2026-12-21", "#digest-2026-12-20"]);
     expect(days().queryByText(/\*/)).toBeNull();
+  });
+  it("a line with no separator is shown whole (the stylesheet cuts it), a line of one part too", async () => {
+    api(() => json(200, { items: [{ day: "2026-12-22", text: "*T*\nall quiet since the night before last", posted_at: "2026-12-22T01:00:00Z" }] }));
+    await open();
+    expect(days().getByRole("link").lastElementChild).toHaveTextContent("all quiet since the night before last");
   });
   it("shows the newest day when no hash names one: its words as the lede, its summary as the headline", async () => {
     api();
@@ -110,6 +118,16 @@ describe("going to a day", () => {
     expect(days().getByRole("link", { name: /Today/ })).not.toHaveAttribute("aria-current");
     await act(() => router.navigate(-1));
     expect(h1()).toHaveTextContent(SUMMARY);
+  });
+  it("says which day is shown when the day changes, not on arrival, and the focus stays on the link", async () => {
+    api();
+    await open();
+    const status = () => screen.getAllByRole("status").map((e) => e.textContent).filter(Boolean);
+    expect(status()).not.toContain("Showing Tuesday, December 22");
+    const link = days().getByRole("link", { name: /Yesterday/ });
+    await userEvent.click(link);
+    expect(status()).toContain("Showing Monday, December 21");
+    expect(document.activeElement).toBe(link);
   });
   it("a link to a day opens that day, and scrolls to it once the data is there", async () => {
     api();

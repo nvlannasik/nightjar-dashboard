@@ -146,9 +146,13 @@
 .nj-row > .nj-state { flex: 0 0 190px; }
 .nj-row > .nj-row__by { flex: 1 0 190px; min-width: 0; overflow-wrap: anywhere; }
 .nj-row > .nj-row__rev { flex: 0 0 70px; }
+@container app (min-width: 1200px) { .nj-row > .nj-row__by { flex-basis: 30ch; } }
 .nj-row__time { flex: 0 0 72px; text-align: right; white-space: nowrap; }
 .nj-note { max-width: 64ch; }
 .nj-row--stacked { display: grid; gap: 0; }
+/* a line with no separator to cut at: two lines in the pane, one on the phone */
+.nj-row--stacked > .nj-muted { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@container app (max-width: 959px) { .nj-row--stacked > .nj-muted { -webkit-line-clamp: 1; } }
 
 /* lines of one small thing each, and pairs of a name and a value */
 .nj-lines > * { padding: 12px 0; border-bottom: 1px solid var(--line); }

@@ -8,7 +8,7 @@ import { DigestBody, digestPlain, parseDigest } from "../text/digest";
 import { Live, Page, PageHead, Pick, Picks, Split } from "../ui/page";
 import { Bone, Read, SceneBones } from "../ui/read";
 import { Scene } from "../ui/scene";
-import { dayInWords, dayName, dayOfHash } from "./digests/days";
+import { dayInWords, dayName, dayOfHash, gist } from "./digests/days";
 
 /** The API returns at most this many days (the newest); a list of exactly this many is cut. */
 const DIGEST_CUT = 30;
@@ -44,11 +44,19 @@ export function Digests() {
     nav.scrollTo?.({ left: nav.scrollLeft + a.left - n.left - 20 });
   }, [shown?.day]);
   useHashScroll(items !== undefined);
+  // Choosing a day is said (not on arrival): the focus stays on the link, and this is what a screen reader hears.
+  const [prev, setPrev] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
+  if (shown && shown.day !== prev) {
+    setPrev(shown.day);
+    if (prev !== null) setSaid(`Showing ${dayInWords(shown.day, now)}`);
+  }
 
   const note = items?.length ? `${items.length === DIGEST_CUT ? "The latest " : ""}${fmtInt(items.length)} day${items.length === 1 ? "" : "s"}` : null;
   return (
     <>
       <PageHead crumbs={["Digests"]} live={q.data && <><Live at={q.dataUpdatedAt} failed={q.isError} />{note && <span className="nj-muted nj-small">{note}</span>}</>} />
+      <p className="nj-sr" role="status">{said}</p>
       <Read query={q} what="The daily digests" loading={<Waiting />}>
         {({ items }) => {
           if (!shown) return <Scene title="No digest yet" lede={<>The first one is posted to the alert channel at the time set for it. <code translate="no">@agent digest</code> shows today&apos;s in Slack.</>} />;
@@ -61,7 +69,9 @@ export function Digests() {
                 <Picks label="Days" ref={strip}>
                   {items.map((r) => {
                     const line = parsed.get(r.day)!.summary;
-                    return <Pick key={r.day} to={`#digest-${r.day}`} title={dayName(r.day, now)} sub={line ? digestPlain(line) : undefined} current={r.day === shown.day} />;
+                    const whole = line ? digestPlain(line) : undefined;
+                    const title = dayName(r.day, now);
+                    return <Pick key={r.day} to={`#digest-${r.day}`} title={title} sub={whole && gist(whole)} name={whole && `${title}, ${whole}`} current={r.day === shown.day} />;
                   })}
                 </Picks>
                 <Page><DigestBody digest={d} /></Page>

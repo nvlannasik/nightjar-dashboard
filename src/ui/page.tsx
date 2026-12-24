@@ -90,9 +90,9 @@ export const Aside = ({ label, children }: { label: string; children: ReactNode 
 /** The things to pick from, on the left of a `Split`. */
 export const Picks = ({ label, children, ref }: { label: string; children: ReactNode; ref?: Ref<HTMLElement> }) => <nav ref={ref} className="nj-picks" aria-label={label}>{children}</nav>;
 
-/** One thing to pick, a link directly in `Picks` (the stylesheet lays its children out as a column, or a strip on the phone). */
-export const Pick = ({ to, title, sub, current }: { to: string; title: string; sub?: string; current?: boolean }) => (
-  <Link to={to} className="nj-row nj-row--stacked" aria-current={current ? "true" : undefined}>
+/** One thing to pick (`name`: what a screen reader says when `sub` is only a part of it), a link directly in `Picks` (the stylesheet lays its children out as a column, or a strip on the phone). */
+export const Pick = ({ to, title, sub, name, current }: { to: string; title: string; sub?: string; name?: string; current?: boolean }) => (
+  <Link to={to} className="nj-row nj-row--stacked" aria-label={name} aria-current={current ? "true" : undefined}>
     <span className="nj-strong">{title}</span>
     {sub && <span className="nj-muted nj-small">{sub}</span>}
   </Link>

@@ -109,6 +109,7 @@
   .nj-aside { border-left: 0; border-top: 1px solid var(--line); padding: 28px var(--edge); }
   .nj-picks { border-right: 0; border-bottom: 1px solid var(--line); grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding: 10px 20px; }
   .nj-picks .nj-row::before { content: none !important; }
+  .nj-picks .nj-row { max-width: 70vw; }
   .nj-page { padding-block: 28px 36px; }
   .nj-gate { grid-template-columns: minmax(0, 1fr); }
   .nj-gate__night { display: none; }

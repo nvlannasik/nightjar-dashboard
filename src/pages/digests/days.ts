@@ -33,3 +33,6 @@ export function dayOfHash(hash: string): string | null {
   const m = /^digest-(\d{4}-\d{2}-\d{2})$/.exec(h);
   return m ? m[1]! : null;
 }
+
+/** The first two parts of a day's line ("2 of 3 hosts need a look · nothing firing"); a line of fewer parts is whole. */
+export const gist = (line: string): string => line.split(" · ").slice(0, 2).join(" · ");
