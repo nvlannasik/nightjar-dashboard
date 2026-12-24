@@ -54,7 +54,7 @@ function Draft({ id }: { id: number }) {
   return (
     <>
       <PageHead crumbs={[{ label: "Postmortems", to: "/postmortems" }, `Incident #${id}`]} title={heading}>
-        {pm && copy.can && <Button kind="quiet" icon={copy.said === "copied" ? "cleared" : "copy"} onClick={copy.copy}>{copy.said === "copied" ? "Copied" : "Copy Markdown"}</Button>}
+        {pm && copy.can && <Button kind="quiet" icon={copy.said === "copied" ? "cleared" : "copy"} onClick={copy.copy}>{copy.said === "copied" ? "Copied" : copy.said === "failed" ? "Could not copy" : "Copy Markdown"}</Button>}
         {pm && <Button icon="download" onClick={() => downloadText(`postmortem-${id}.md`, pm.markdown)}>Download</Button>}
         <span className="nj-sr" role="status">{copy.said === "copied" ? "Copied" : copy.said === "failed" ? "Could not copy" : ""}</span>
       </PageHead>

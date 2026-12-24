@@ -31,6 +31,7 @@ describe("Code", () => {
     await userEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(screen.queryByText("Copied")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Could not copy");
+    expect(screen.getByRole("button", { name: "Could not copy" })).toBeInTheDocument();
   });
   it("with no clipboard there is no button, and the text is still there", () => {
     vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });

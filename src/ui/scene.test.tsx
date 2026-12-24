@@ -38,6 +38,23 @@ describe("Scene", () => {
 const unit = (key: string, to: string | undefined, blocks: Unit["blocks"] = ["critical", "warning"]): Unit =>
   ({ key, blocks, tip: <b>{key} tip</b>, label: `${key}, ${blocks.length} incidents`, to });
 
+describe("Scene, a long name in the title", () => {
+  const NAME = "Postmortem draft — KubernetesNodeUnreachable in cluster (incident #46)";
+  it("may break between a lower-case letter and a capital in a word over 16 characters, and says the same words", () => {
+    render(<Scene title={NAME} />);
+    const h = screen.getByRole("heading", { level: 1 });
+    expect(h.textContent).toBe(NAME);
+    expect(screen.getByRole("heading", { level: 1, name: NAME })).toBe(h);
+    expect([...h.querySelectorAll("wbr")]).toHaveLength(2); // Kubernetes|Node|Unreachable
+  });
+  it("leaves a short word and a title that is not a string alone", () => {
+    render(<Scene title="Hosts that need a look: NodeDown" />);
+    expect(document.querySelector("wbr")).toBeNull();
+    render(<Scene title={<span>KubernetesNodeUnreachable</span>} />);
+    expect(document.querySelector("wbr")).toBeNull();
+  });
+});
+
 describe("Perch", () => {
   const units = [unit("Dec 7", "/i?d=7"), unit("Dec 8", undefined, []), unit("Dec 9", "/i?d=9", ["critical", "warning", "lower", "plain"]), unit("Dec 10", "/i?d=10")];
   const perch = (props: Partial<React.ComponentProps<typeof Perch>> = {}) => wrap(<Perch units={units} label="Incidents per day" {...props} />);

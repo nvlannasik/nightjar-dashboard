@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cx } from "../lib/cx";
 import { Bird, Eye } from "./brand";
@@ -10,12 +10,17 @@ type SceneProps = Omit<ComponentProps<"section">, "title" | "children"> & {
   title: ReactNode; above?: ReactNode; lede?: ReactNode; actions?: ReactNode; foot?: ReactNode; footEnds?: boolean; children?: ReactNode;
 };
 
+// A long name (an alert's) may break where its words do: between a lower-case letter and the capital after it. The text is the same.
+const breakable = (title: ReactNode): ReactNode =>
+  typeof title !== "string" ? title : title.split(/(\S{17,})/).map((part, i) =>
+    i % 2 === 0 ? part : part.split(/(?<=\p{Ll})(?=\p{Lu})/u).map((w, k) => <Fragment key={k}>{k > 0 && <wbr />}{w}</Fragment>));
+
 /** How a page opens: a night with one sentence on how things are. With nothing standing in it, it is flat. `footEnds`: on a phone the foot's first and last parts stand at the two ends of the branch. */
 export function Scene({ title, above, lede, actions, foot, footEnds = false, children, className, ...rest }: SceneProps) {
   const head = (
     <>
       {above && <p className="nj-scene__above">{above}</p>}
-      <h1>{title}</h1>
+      <h1>{breakable(title)}</h1>
       {lede && <p className="nj-scene__lede">{lede}</p>}
     </>
   );

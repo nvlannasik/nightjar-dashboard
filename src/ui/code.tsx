@@ -33,7 +33,7 @@ export function Code({ text, label = "Code" }: { text: string; label?: string })
     <div className="nj-code">
       <header>
         <span>{label}</span>
-        {can && <Button kind="quiet" icon={said === "copied" ? "cleared" : "copy"} onClick={copy}>{said === "copied" ? "Copied" : "Copy"}</Button>}
+        {can && <Button kind="quiet" icon={said === "copied" ? "cleared" : "copy"} onClick={copy}>{said === "copied" ? "Copied" : said === "failed" ? "Could not copy" : "Copy"}</Button>}
         <span className="nj-sr" role="status">{said === "copied" ? "Copied" : said === "failed" ? "Could not copy" : ""}</span>
       </header>
       <pre translate="no">{text}</pre>

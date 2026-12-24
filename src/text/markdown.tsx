@@ -76,19 +76,12 @@ function slugger(): (text: string) => string {
   };
 }
 
-/** The text of the first `# heading` (outside a fence) with its markup taken off, and the source without that line; null when there is none. */
+/** The text of the draft's title with its markup taken off, and the source without that line: only when the first line with text is a `# heading` with words; else null. */
 export function takeTitle(src: string): { title: string; rest: string } | null {
   const lines = src.split("\n");
-  let fenced = false;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (fenced) { if (/^```\s*$/.test(line)) fenced = false; continue; }
-    if (FENCE_OPEN.test(line)) { fenced = true; continue; }
-    const h = /^#\s+(\S[^\n]*)$/.exec(line);
-    const title = h?.[1]!.replace(/[`*]/g, "").trim();
-    if (title) return { title, rest: lines.filter((_, k) => k !== i).join("\n") };
-  }
-  return null;
+  const i = lines.findIndex((l) => l.trim() !== "");
+  const title = i < 0 ? undefined : /^#\s+(\S[^\n]*)$/.exec(lines[i]!)?.[1]!.replace(/[`*]/g, "").trim();
+  return title ? { title, rest: lines.filter((_, k) => k !== i).join("\n") } : null;
 }
 
 /**

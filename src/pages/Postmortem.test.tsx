@@ -15,7 +15,7 @@ const api = (answer: () => Response = () => json(200, postmortem)) =>
     "GET /incidents/112/postmortem": answer,
     "GET /incidents/open-count": () => json(200, openCount),
   });
-const TITLE = "Postmortem: KubernetesContainerOomKiller in shop";
+const TITLE = "Postmortem draft — KubernetesContainerOomKiller in shop (incident #112)";
 const open = async (path = "/incidents/112/postmortem") => {
   const router = renderApp(path);
   await screen.findByRole("heading", { level: 1, name: TITLE });
@@ -39,6 +39,12 @@ describe("the draft", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Postmortem of incident #112" })).toBeInTheDocument();
     expect(within(doc()).getByRole("heading", { level: 2, name: "Summary" })).toBeInTheDocument();
   });
+  it("a # heading that is not the first thing is left in the text, and the page is headed by the incident", async () => {
+    api(() => json(200, { ...postmortem, markdown: "## Summary\n\nIt broke.\n\n# Late title\n\nmore" }));
+    renderApp("/incidents/112/postmortem");
+    expect(await screen.findByRole("heading", { level: 1, name: "Postmortem of incident #112" })).toBeInTheDocument();
+    expect(within(doc()).getByText("Late title")).toBeInTheDocument();
+  });
   it("the crumbs lead to the list, the pane to the incident", async () => {
     api();
     await open();
@@ -47,12 +53,13 @@ describe("the draft", () => {
     expect(within(crumbs).getByText("Incident #112")).toHaveAttribute("aria-current", "page");
     expect(within(aside()).getByRole("link", { name: "#112" })).toHaveAttribute("href", "/incidents/112");
   });
-  it("reads the text as nj-doc: sections are h2, a deeper heading h3, steps stay a numbered list, a fence is code", async () => {
+  it("reads the text as nj-doc: sections are h2, a nested list stays nested, the timeline is a table, steps stay a numbered list, a fence is code", async () => {
     api();
     await open();
-    expect(within(doc()).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Numbers", "Summary", "Timeline", "Action items", "Sources"]);
-    expect(within(doc()).getByRole("heading", { level: 3, name: "What went well" })).toBeInTheDocument();
-    expect(doc().querySelector("ol")!.querySelectorAll("li")).toHaveLength(3);
+    expect(within(doc()).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Summary", "Impact", "Timeline", "Numbers", "Root cause", "What went well", "What went poorly", "Action items", "Sources"]);
+    expect(doc().querySelector("li ul li")).toHaveTextContent("and its configuration had not changed");
+    expect(doc().querySelector("ol")!.querySelectorAll("li")).toHaveLength(2);
+    expect(within(doc()).getAllByRole("cell")).toHaveLength(6);
     expect(within(doc()).getByText(/^max_over_time\(/)).toBeInTheDocument();
     expect(within(doc()).getByText("Bound the cache")).toBeInTheDocument();
     expect(doc().querySelector(".md, .md-code")).toBeNull();
@@ -133,6 +140,7 @@ describe("Copy Markdown", () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Copy Markdown" }));
     expect(screen.queryByRole("button", { name: "Copied" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Could not copy" })).toBeInTheDocument();
     expect(screen.getAllByRole("status").some((s) => s.textContent === "Could not copy")).toBe(true);
   });
   it("with no clipboard the button is left out and Download is still there", async () => {
