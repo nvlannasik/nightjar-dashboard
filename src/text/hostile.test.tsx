@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DigestBody, parseDigest } from "./digest";
 import { Markdown } from "./markdown";
 import { incidentSummary, inlineMrkdwn } from "./mrkdwn";
-import { Rca } from "./RcaView";
+import { Rca } from "../test/rca";
 import { parseRca } from "./rca";
 
 // 200 KB lines built to make a backtracking pattern quadratic. A quadratic form takes tens of

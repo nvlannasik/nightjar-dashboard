@@ -10,7 +10,6 @@ import { fixedClock, open } from "../../test/incident";
 fixedClock();
 type D = components["schemas"]["IncidentDetail"];
 
-const MIN = 60_000;
 const user = () => userEvent.setup();
 const lapsed = (): D => ({ ...waiting, progress: { stage: "no_fix", until: null }, remediations: [{ ...waiting.remediations[0]!, status: "rejected", approved_by: null, result: "expired (approval window passed)" }] });
 const taken = (by: string): D => ({ ...waiting, progress: { stage: "applying", until: null }, remediations: [{ ...waiting.remediations[0]!, status: "executing", approved_by: { id: by, name: null } }] });

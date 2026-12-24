@@ -1,6 +1,7 @@
 import { render, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { analysisOf, Rca } from "./RcaView";
+import { analysisOf } from "./RcaView";
+import { Rca } from "../test/rca";
 import { parseRca } from "./rca";
 
 // The shape the agent's system prompt asks the model for, down to the emoji and the em dashes.
@@ -226,7 +227,7 @@ describe("<Rca> on a template RCA", () => {
   it("What to do is a numbered list whose first half, the horizon, is bold", () => {
     const c = dom(TEMPLATE);
     const items = [...within(c).getByRole("heading", { name: "What to do" }).closest("section")!.querySelectorAll("ol > li")];
-    expect(items.map((li) => li.querySelector("b")!.textContent)).toEqual(["Immediate", "Short-term", "Long-term"]);
+    expect(items.map((li) => li.querySelector("b")!.textContent)).toEqual(["Immediate:", "Short-term:", "Long-term:"]);
     expect(items[0]).toHaveTextContent("raise resources.limits.memory to 512Mi");
   });
   it("Why it happens is a chain of claims with the source under each, and no Symptom or Because", () => {
@@ -238,7 +239,7 @@ describe("<Rca> on a template RCA", () => {
     const chain = within(c).getByRole("heading", { name: "Why it happens" }).closest("section")!.querySelector("ol.nj-chain")!;
     const li = [...chain.querySelectorAll("li")];
     expect(li).toHaveLength(3);
-    expect(li[0]!.querySelector("b")).toHaveTextContent(/^the container is killed at its limit$/);
+    expect(li[0]!.querySelector("b")).toHaveTextContent(/^The container is killed at its limit$/);
     expect(li[0]!.querySelector("small")).toHaveTextContent("k8s_describe_pod shop/orders-api");
     expect(chain.textContent).not.toMatch(/Symptom|Because/);
     expect(li[1]).toHaveAttribute("data-long");
@@ -251,6 +252,70 @@ describe("<Rca> on a template RCA", () => {
     const li = [...c.querySelectorAll("ol.nj-chain li")];
     expect(li.map((x) => x.querySelector("b")!.textContent)).toEqual(["The pod is killed", "It restarts"]);
     expect(li[1]!.querySelector("small")).toHaveTextContent("k8s_list_pods shop");
+  });
+  it("only Symptom and Because are dropped: a hypothesis says so, and both halves of a short claim stay", () => {
+    const c = dom(["*Root Cause*",
+      "1. *Symptom:* the pods restart — _k8s_list_pods_ `shop`",
+      "2. *Because (hypothesis):* the order cache never evicts",
+      "3. *Hypothesis:* a leak in 1.9.0 — _git_history_ `orders-api`",
+      "4. *Unconfirmed:* the node is short of memory",
+      "5. OOM kill — exit code 137 on both pods — _k8s_describe_pod_ `shop/orders-api`",
+      "", "*Evidence*", "• a — b"].join("\n"));
+    const li = [...c.querySelectorAll("ol.nj-chain li")].map((x) => x.querySelector("b")!.textContent);
+    expect(li).toEqual(["The pods restart", "Because (hypothesis): the order cache never evicts", "Hypothesis: a leak in 1.9.0", "Unconfirmed: the node is short of memory", "OOM kill — exit code 137 on both pods"]);
+    expect(c.querySelectorAll(".nj-chain li")[4]!.querySelector("small")).toHaveTextContent("k8s_describe_pod shop/orders-api");
+  });
+  it("the sentence before the steps stands above the chain, and the template's last line under it, as paragraphs of their own", () => {
+    const c = dom(["*Root Cause*", "The checkout slowed down after the rollout.", "1. *Symptom:* a", "2. *Because:* b — _tool_ `x`",
+      "⛔ *Not visible from here:* which request fills the cache", "", "*Evidence*", "• a — b"].join("\n"));
+    const sec = within(c).getByRole("heading", { name: "Why it happens" }).closest("section")!;
+    expect(sec.textContent).toContain("The checkout slowed down after the rollout.");
+    const chain = sec.querySelector(".nj-chain")!;
+    expect(chain.previousElementSibling).toHaveTextContent("The checkout slowed down after the rollout.");
+    expect(chain.nextElementSibling).toHaveTextContent("⛔ Not visible from here: which request fills the cache");
+    expect(chain.querySelector("li:last-child small")!.textContent).not.toContain("Not visible");
+  });
+  it("a claim whose label was dropped begins with a capital, unless it begins with code", () => {
+    const c = dom(["*Root Cause*", "1. *Symptom:* the pods restart", "2. *Because:* `orders-api` is killed", "", "*Evidence*", "• a — b"].join("\n"));
+    expect([...c.querySelectorAll(".nj-chain b")].map((b) => b.textContent)).toEqual(["The pods restart", "orders-api is killed"]);
+  });
+  it("a cause of bullets is a list, not a chain", () => {
+    const c = dom(["*Root Cause*", "• the pods restart — the kernel kills them", "• the cache grows", "", "*Evidence*", "• a — b"].join("\n"));
+    expect(c.querySelector(".nj-chain")).toBeNull();
+    expect(within(c).getByRole("heading", { name: "Why it happens" }).closest("section")!.querySelectorAll("ul > li")).toHaveLength(2);
+  });
+  it("the separators stay: a label keeps its colon, a claim and its reason keep a dash", () => {
+    const c = dom(TEMPLATE);
+    expect(within(c).getByRole("heading", { name: "What to do" }).closest("section")).toHaveTextContent("Immediate: raise resources.limits.memory to 512Mi");
+    expect(within(c).getByRole("heading", { name: "Ruled out" }).closest("section")).toHaveTextContent("Node memory pressure — no node reported MemoryPressure in the window");
+  });
+  it("a text in the model's own order keeps its spaces and its breaks", () => {
+    const c = dom(["*Root Cause*", "x", "", "*Runbook*", "1. step", "   indented line", "", "*Evidence*", "• a — b"].join("\n"));
+    expect(c.querySelector(".nj-doc--model p")).toBeInTheDocument();
+  });
+  it.each([
+    ["bold labels", "*Root Cause*\n1. *Symptom:* checkout is slow — _prom_ `rate(x[5m])`\n2. *Because:* the cache grows — _loki_ `{a=\"b\"}`"],
+    ["a lead and a tail", "*Root Cause*\nIt began after the rollout.\n1. *Symptom:* slow\n2. *Because (hypothesis):* a leak\n⛔ *Not visible from here:* the request mix"],
+    ["wrapped steps", "*Root Cause*\n1. *Symptom:* the pods restart\n   and are killed again\n2. *Because:* the limit is low"],
+    ["plain labels", "*Root Cause*\n1. Symptom: slow checkout\n2. Because: low limit — _k8s_ `shop`"],
+    ["a short claim", "*Root Cause*\n1. OOM kill — exit code 137 on both pods\n2. restarts — _k8s_ `shop`"],
+    ["hypothesis labels", "*Root Cause*\n1. *Hypothesis:* the cache never evicts\n2. *Unconfirmed:* the node is short"],
+    ["numbers inside", "*Root Cause*\n1. *Symptom:* exit code 137, 6 restarts in 40 minutes\n2. *Because:* limit 256Mi, peak 251Mi"],
+    ["bullets", "*Root Cause*\n• the pods restart\n• the cache grows — _loki_"],
+    ["prose", "*Root Cause*\nThe probe moved. The port did not."],
+    ["emoji marks", "*📍 Root Cause*\n1. *Symptom:* slow ⚠️\n⛔ *Not visible from here:* x"],
+  ])("every word of the cause (%s) is on the page, but for the two labels, the marks and the step numbers", (_n, cause) => {
+    const text = `${cause.replace(/\\n/g, "\n")}\n\n*Evidence*\n• a — b`.replace(/\\"/g, '"');
+    // the text of every node, a space between two: block elements are not words run together
+    const nodes: string[] = [];
+    const walk = document.createTreeWalker(dom(text), NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) nodes.push(n.textContent!);
+    const page = nodes.join(" ").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
+    const section = text.split("*Evidence*")[0]!;
+    const words = section.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((w) => w && !/^\d{1,2}$/.test(w) && w !== "root" && w !== "cause");
+    // the two labels are the only words allowed to go (once each, as many times as a step has one)
+    const dropped = new Set(["symptom", "because"]);
+    for (const w of words) if (!dropped.has(w)) expect(` ${page} `.includes(` ${w} `), `"${w}" is missing`).toBe(true);
   });
   it("a cause that is not steps is text", () => {
     const c = dom(["*Root Cause*", "The probe moved.", "", "*Evidence*", "• a — b"].join("\n"));

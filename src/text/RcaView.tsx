@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { firstSentence } from "../lib/titles";
 import { Code } from "../ui/code";
 import { Chain } from "../ui/events";
-import { Section } from "../ui/page";
 import { Kv } from "../ui/rows";
+import { cx } from "../lib/cx";
 import { inlineMrkdwn } from "./mrkdwn";
 import { parseRca, type RcaBody, type RcaField, type RcaRow } from "./rca";
 
@@ -23,48 +23,83 @@ const TAKEN = new Set(["rca", "changes", "related", "remediation", "feedback", "
 const Paragraphs = ({ text }: { text: string }) =>
   text.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter((p) => p !== "").map((p, i) => <p key={i}>{inlineMrkdwn(p)}</p>);
 
-const Doc = ({ compact = false, children }: { compact?: boolean; children: ReactNode }) => <div className={compact ? "nj-doc nj-doc--compact" : "nj-doc"}>{children}</div>;
+// `model`: what a model wrote keeps its own spaces and line breaks.
+const Doc = ({ compact = false, model = false, children }: { compact?: boolean; model?: boolean; children: ReactNode }) =>
+  <div className={cx("nj-doc", compact && "nj-doc--compact", model && "nj-doc--model")}>{children}</div>;
 
 // "claim — _tool_ `target`": the source is the last part of a step, and starts with an underscore.
 // (?<!\s) keeps a long run of spaces from being tried at every position.
 const SOURCE = /(?<!\s)\s+[—–]\s+(?=_)/;
-const PURE_SOURCE = /^_\S+_(?:\s+`[^`]*`)?$/;
 const LONG_STEP = 160;
+const STEP = /^\s*\d+[.)]\s+(.*)$/;
+// Only these two labels are dropped: the chain says them. "Hypothesis:", "Unconfirmed:", "Because (hypothesis):" stay, they are what the claim is.
+const DROPPED = /^(?:\*(?:symptom|because):\*|(?:symptom|because):)\s*/i;
+const SECTION_HEADING = /^\*([^*\n]+)\*$/;
+const FENCE = /^\s*```/;
+
+/** The raw lines of the section whose title (without its emoji, lower-cased) is `key`: the parsed body keeps neither its lead nor its labels. */
+function rawSection(text: string, key: string): string[] | null {
+  let out: string[] | null = null;
+  let fenced = false;
+  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
+    if (FENCE.test(line)) fenced = !fenced;
+    const h = fenced ? null : SECTION_HEADING.exec(line.trim());
+    if (h && out) return out;
+    if (h) { if (h[1]!.replace(/^[^\p{L}\p{N}]+/u, "").trim().toLowerCase() === key) out = []; continue; }
+    out?.push(line);
+  }
+  return out;
+}
+
+const capital = (s: string) => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
 /**
- * A step of a cause. `1. *Symptom:* claim — _tool_ target` arrives as a label (Symptom) and the rest; `1. claim — _tool_ target`
- * as a claim and a source. The label goes: the chain says it. shortcut: a label is told from a claim by being one or two
- * short words with no punctuation and not followed by a bare source; a one-word claim with a plain-text source reads as a label.
+ * The cause as the model wrote it: the sentence before its steps, a chain of the steps (each a claim, with where it was read
+ * under it), and what stands after them (the template's last line, "⛔ Not visible from here"). Null when there are no
+ * numbered steps. Only "Symptom:" and "Because:" are dropped from a step; its claim begins with a capital.
  */
-function step(r: RcaRow): { claim: string; source: string } {
-  const label = r.right !== "" && r.left.length <= 24 && r.left.split(/\s+/).length <= 2 && !/[.,;:`_]/.test(r.left) && !PURE_SOURCE.test(r.right);
-  const [claim, source] = label ? [r.right, ""] : [r.left, r.right];
-  if (source !== "") return { claim, source };
-  const m = SOURCE.exec(claim);
-  return m ? { claim: claim.slice(0, m.index), source: claim.slice(m.index + m[0].length) } : { claim, source: "" };
+function causeNode(lines: string[]): ReactNode {
+  const lead: string[] = [];
+  const steps: string[] = [];
+  const tail: string[] = [];
+  for (const line of lines) {
+    const m = STEP.exec(line);
+    if (tail.length === 0 && m) steps.push(m[1]!.trim());
+    else if (steps.length === 0) lead.push(line);
+    // after the steps, a blank line or a line that opens with a mark (⛔) ends them; any other line wraps the step
+    else if (tail.length > 0 || line.trim() === "" || /^\s*[^\p{L}\p{N}\s*_`"'(\[-]/u.test(line)) tail.push(line);
+    else steps[steps.length - 1] += ` ${line.trim()}`;
+  }
+  if (steps.length === 0) return null;
+  const items = steps.map((t) => {
+    const text = t.replace(DROPPED, "");
+    const m = SOURCE.exec(text);
+    const claim = capital(m ? text.slice(0, m.index) : text);
+    return { title: inlineMrkdwn(claim), note: m ? inlineMrkdwn(text.slice(m.index + m[0].length)) : undefined, long: claim.length > LONG_STEP };
+  });
+  const words = (l: string[]) => l.join("\n").trim() !== "" && <Doc model><Paragraphs text={l.join("\n")} /></Doc>;
+  return <>{words(lead)}<Chain items={items} />{words(tail)}</>;
 }
 
-function rowsNode(key: string, columns: [string, string], lead: string, rows: RcaRow[]): ReactNode {
-  if (key === "root cause") {
-    return <Chain items={rows.map((r) => { const s = step(r); return { title: inlineMrkdwn(s.claim), note: s.source ? inlineMrkdwn(s.source) : undefined, long: s.claim.length > LONG_STEP }; })} />;
-  }
-  // The first half is a label ("Immediate") for the sections that number their steps; elsewhere it is the claim itself.
-  const label = columns[0] === "Horizon" || columns[0] === "Step";
+function rowsNode(label: boolean, lead: string, rows: RcaRow[]): ReactNode {
+  // A label ("Immediate") keeps its colon; a claim and its reason keep a dash.
   const items = rows.map((r, i) => (
     <li key={i}>
-      {label ? <><b>{inlineMrkdwn(r.left)}</b> {inlineMrkdwn(r.right)}</> : <>{inlineMrkdwn(r.left)}{r.right && <> <span className="nj-muted">{inlineMrkdwn(r.right)}</span></>}</>}
+      {label ? <><b>{inlineMrkdwn(r.left)}:</b> {inlineMrkdwn(r.right)}</> : <>{inlineMrkdwn(r.left)}{r.right && <> <span className="nj-muted">— {inlineMrkdwn(r.right)}</span></>}</>}
     </li>
   ));
-  return <Doc compact={!label}>{lead && <Paragraphs text={lead} />}{label ? <ol>{items}</ol> : <ul>{items}</ul>}</Doc>;
+  return <Doc model compact={!label}>{lead && <Paragraphs text={lead} />}{label ? <ol>{items}</ol> : <ul>{items}</ul>}</Doc>;
 }
 
-function bodyNode(key: string, body: RcaBody): ReactNode {
-  if (body.kind === "rows") return rowsNode(key, body.columns, body.lead, body.rows);
+function bodyNode(key: string, body: RcaBody, raw: string[] | null): ReactNode {
+  const cause = key === "root cause" && raw ? causeNode(raw) : null;
+  if (cause) return cause;
+  if (body.kind === "rows") return rowsNode(key !== "root cause" && (body.columns[0] === "Horizon" || body.columns[0] === "Step"), body.lead, body.rows);
   const compact = LATE.has(key);
   if (body.kind === "list") {
-    return <Doc compact={compact}>{body.lead && <Paragraphs text={body.lead} />}<ul>{body.items.map((it, i) => <li key={i}>{inlineMrkdwn(it)}</li>)}</ul></Doc>;
+    return <Doc model compact={compact}>{body.lead && <Paragraphs text={body.lead} />}<ul>{body.items.map((it, i) => <li key={i}>{inlineMrkdwn(it)}</li>)}</ul></Doc>;
   }
-  return <Doc compact={compact}>{body.blocks.map((b, i) => (b.code ? <Code key={i} text={b.text} /> : <Paragraphs key={i} text={b.text} />))}</Doc>;
+  return <Doc model compact={compact}>{body.blocks.map((b, i) => (b.code ? <Code key={i} text={b.text} /> : <Paragraphs key={i} text={b.text} />))}</Doc>;
 }
 
 /** What a section says, as text: for its first sentence and for counting its steps. */
@@ -93,7 +128,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").rep
  */
 export function analysisOf(text: string): { parts: Part[]; lede: string } {
   const parsed = parseRca(text);
-  if (!parsed) return { parts: [{ id: "rca", title: "The analysis", late: false, node: <Doc>{text.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}</Doc> }], lede: ledeOf(text) };
+  if (!parsed) return { parts: [{ id: "rca", title: "The analysis", late: false, node: <Doc model>{text.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}</Doc> }], lede: ledeOf(text) };
 
   const ids = new Set(TAKEN);
   const parts: Part[] = parsed.sections.map((s) => {
@@ -102,7 +137,7 @@ export function analysisOf(text: string): { parts: Part[]; lede: string } {
     let id = slug(heading ?? s.title);
     while (ids.has(id)) id += "-2";
     ids.add(id);
-    return { id, title: heading ?? (s.title || "Analysis"), count: countOf(s.body), late: LATE.has(key), node: bodyNode(key, s.body) };
+    return { id, title: heading ?? (s.title || "Analysis"), count: countOf(s.body), late: LATE.has(key), node: bodyNode(key, s.body, key === "root cause" ? rawSection(text, key) : null) };
   });
   // The verdicts a model closes with (Severity, Confidence) and the fields it wrote first: a line each, as it wrote them.
   const rated: RcaField[] = [...parsed.fields];
@@ -116,10 +151,4 @@ export function analysisOf(text: string): { parts: Part[]; lede: string } {
   const tldr = parsed.sections.find((s) => s.title.toLowerCase() === "tl;dr");
   const first = parsed.sections.find((s) => textOf(s.body) !== "");
   return { parts: shown, lede: ledeOf(textOf((tldr ?? first)?.body ?? { kind: "prose", blocks: [{ code: false, text }] })) };
-}
-
-/** The whole analysis, section after section (the incident page places the parts itself). */
-export function Rca({ text }: { text: string }) {
-  const { parts } = analysisOf(text);
-  return <>{[...parts.filter((p) => !p.late), ...parts.filter((p) => p.late)].map((p) => <Section key={p.id} id={p.id} title={p.title}>{p.node}</Section>)}</>;
 }

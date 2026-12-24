@@ -10,12 +10,12 @@
 .nj-doc li::marker { color: var(--ink-3); }
 .nj-doc a { color: var(--twilight); text-underline-offset: 3px; }
 .nj-doc code:not(pre code) { padding: 1px 5px; border-radius: 6px; background: var(--surface-hover); }
-.nj-doc pre { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); overflow-x: auto; font-size: 14px; line-height: 22px; white-space: pre-wrap; }
+.nj-doc > pre { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); overflow-x: auto; font-size: 14px; line-height: 22px; white-space: pre-wrap; }
 .nj-doc blockquote { margin: 0; padding-left: 16px; border-left: 2px solid var(--line); color: var(--ink-2); }
 .nj-doc hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--line); }
 .nj-doc .nj-table { font-size: 15px; line-height: 22px; }
-/* a model's own line breaks inside a paragraph stay */
-.nj-doc p { white-space: pre-line; }
+/* what a model wrote keeps its own line breaks and spaces (Markdown texts do not: they are not marked) */
+.nj-doc--model p { white-space: pre-wrap; }
 .nj-doc--compact { font-size: 16px; line-height: 25px; }
 
 /* a conversation */
