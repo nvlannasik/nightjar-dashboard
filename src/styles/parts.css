@@ -253,7 +253,7 @@
 .nj-events li.nj-marker { display: flex; padding: 0 0 12px; }
 
 /* ---- boxes with their own ground: they get no line ---- */
-.nj-panel { padding: 18px 20px; border-radius: var(--radius-block); background: var(--surface-hover); display: grid; gap: 8px; }
+.nj-panel { min-width: 0; overflow-wrap: anywhere; padding: 18px 20px; border-radius: var(--radius-block); background: var(--surface-hover); display: grid; gap: 8px; }
 .nj-panel--row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
 .nj-code { border: 1px solid var(--line); border-radius: var(--radius-control); overflow: clip; }
 .nj-code header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: 14px; }

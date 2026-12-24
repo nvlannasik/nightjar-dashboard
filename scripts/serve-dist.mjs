@@ -99,14 +99,17 @@ const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
 // [status, body]
 const MIN = 60_000;
-const iso = (ms) => new Date(Date.parse(fx.NOW) + ms).toISOString().replace(".000Z", "Z");
+// Times are from the real clock, so that a window is open and a check is due when the page is looked at.
+const iso = (ms) => new Date(Date.now() + ms).toISOString().replace(/\.\d+Z$/, "Z");
+const waitingNow = () => ({ ...ic.waiting, created_at: iso(-40 * MIN), fired_at: iso(-65 * MIN), resolved_at: null, progress: { stage: "needs_you", until: iso(11 * MIN) }, remediations: [{ ...ic.waiting.remediations[0], created_at: iso(-4 * MIN) }] });
 const fix = (o) => ({ ...ic.waiting.remediations[0], status: "succeeded", approved_by: { id: "dashboard:alice", name: null }, executed_at: iso(-9 * 60_000), created_at: iso(-10 * 60_000), ...o });
 const chk = (o) => ({ status: "pending", verdict: null, detail: null, checked_at: null, due_at: iso(3 * 60_000), ...o });
-const at = (stage, until, r, o = {}) => ({ ...ic.waiting, progress: { stage, until }, remediations: [r], ...o });
+const at = (stage, until, r, o = {}) => ({ ...waitingNow(), progress: { stage, until }, remediations: [r], ...o });
 let decided = null;
+let repeated = false;
 const variants = {
   301: ic.real,
-  302: () => (decided === "approve" ? at("applying", null, fix({ status: "executing", executed_at: null })) : decided === "reject" ? at("no_fix", null, fix({ status: "rejected", executed_at: null })) : ic.waiting),
+  302: () => (decided === "approve" ? at("applying", null, fix({ status: "executing", executed_at: null })) : decided === "reject" ? at("no_fix", null, fix({ status: "rejected", executed_at: null })) : waitingNow()),
   303: { ...ic.real, id: 303, alertname: "KubernetesPersistentvolumeclaimPendingWithAnExtremelyLongAlertNameForTheNightWatch1234", namespace: "a-namespace-of-exactly-sixty-three-characters-0123456789-abcdefghij" },
   304: { ...ic.real, id: 304, rca: "", confidence: null },
   305: at("applying", null, fix({ status: "executing", executed_at: null }), { id: 305 }),
@@ -119,7 +122,8 @@ const variant = (id) => (typeof variants[id] === "function" ? variants[id]() : v
 
 function fixtureApi(method, url) {
   const path = url.pathname.replace(/^\/api\/v1/, "");
-  if (method === "POST" && path === "/remediations/501/decision") return [202, { status: "executing" }];
+  // The first decision is taken; a second one (reload the page and press again) is refused, as the agent does.
+  if (method === "POST" && path === "/remediations/501/decision") return repeated ? [409, { error: { code: "already_decided", message: "decided already" } }] : [202, { status: "executing" }];
   if (method !== "GET") return [501, { error: { code: "not_implemented", message: "fixture mode answers no writes" } }];
   const id = Number(path.match(/^\/incidents\/(\d+)/)?.[1]);
   switch (true) {
@@ -170,7 +174,7 @@ createServer((req, res) => {
       res.end(JSON.stringify(body));
     };
     if (req.method !== "POST") return answer();
-    return readBody(req, (b) => { try { decided = JSON.parse(b).decision; } catch { /* not JSON */ } answer(); });
+    return readBody(req, (b) => { repeated = decided !== null; try { decided ??= JSON.parse(b).decision; } catch { /* not JSON */ } answer(); });
   }
   file(req, res);
 }).listen(port, () => console.log(`dist on http://localhost:${port}  ${upstream ? `api -> ${upstream.origin}` : `fixtures as ${role}`}`));
