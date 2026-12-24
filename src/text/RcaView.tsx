@@ -63,14 +63,18 @@ function causeNode(lines: string[]): ReactNode {
   const lead: string[] = [];
   const steps: string[] = [];
   const tail: string[] = [];
-  lines.forEach((line, i) => {
+  // Blank lines after a step wait here: the next line with text decides whether they end the steps.
+  let gap: string[] = [];
+  for (const line of lines) {
     const m = STEP.exec(line);
-    if (tail.length === 0 && m) steps.push(m[1]!.trim());
-    else if (steps.length === 0) lead.push(line);
-    // after the steps: a blank line ends them unless a step follows, a pictograph or an emoji code ends them; any other line wraps the step
-    else if (tail.length > 0 || (line.trim() === "" ? !STEP.test(lines.slice(i + 1).find((l) => l.trim() !== "") ?? "") : MARK.test(line))) tail.push(line);
-    else if (line.trim() !== "") steps[steps.length - 1] += ` ${line.trim()}`;
-  });
+    if (tail.length > 0) tail.push(line);
+    else if (steps.length === 0) { if (m) steps.push(m[1]!.trim()); else lead.push(line); }
+    else if (line.trim() === "") gap.push(line);
+    else if (m) { steps.push(m[1]!.trim()); gap = []; }
+    // a pictograph or an emoji code ends the steps; so does any text after a blank line; any other line wraps the step
+    else if (gap.length > 0 || MARK.test(line)) { for (const g of gap) tail.push(g); tail.push(line); }
+    else steps[steps.length - 1] += ` ${line.trim()}`;
+  }
   if (steps.length === 0) return null;
   const items = steps.map((t) => {
     const text = t.replace(DROPPED, "");

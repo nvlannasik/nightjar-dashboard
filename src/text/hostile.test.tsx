@@ -52,3 +52,13 @@ describe("hostile lines at 200 KB", () => {
     });
   });
 });
+
+describe("a cause with 200,000 blank lines", () => {
+  const gap = "\n".repeat(N);
+  it.each([
+    ["between two numbered steps", `*Root Cause*\n1. a${gap}2. b\n\n*Evidence*\n• a — b`],
+    ["between a step and a paragraph", `*Root Cause*\n1. a${gap}Then it stopped.\n\n*Evidence*\n• a — b`],
+  ])("%s is rendered in under a second", (_n, raw) => {
+    under1s(() => render(<Rca text={raw} />).unmount());
+  });
+});
