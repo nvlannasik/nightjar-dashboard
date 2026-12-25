@@ -21,8 +21,12 @@ export function Written({ text }: { text: string }): ReactNode {
   });
 }
 
-/** One speaker and what they said: each text its own block, folded when it is long. */
-export function Said({ who, face, texts }: { who: string; face: "person" | "agent" | "other"; texts: string[] }) {
+/** What the harness put in front of a turn's text, closed: the time context, its markers, the data it gathered. Shown whole when opened. */
+export const Before = ({ text }: { text: string }) =>
+  text.trim() === "" ? null : <details className="nj-fold"><summary>What the harness put before it</summary><span className="nj-pre">{text}</span></details>;
+
+/** One speaker and what they said: each text its own block, folded when it is long. `before`: what the harness put in front of it. */
+export function Said({ who, face, texts, before = "" }: { who: string; face: "person" | "agent" | "other"; texts: string[]; before?: string }) {
   return (
     <div className="nj-said">
       <span className="nj-face" aria-hidden="true" data-plain={face === "agent" ? "" : undefined}>
@@ -31,6 +35,7 @@ export function Said({ who, face, texts }: { who: string; face: "person" | "agen
       <div>
         <p className="nj-said__who">{who}</p>
         {texts.map((t, i) => <Long key={i} text={mentions(t)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
+        <Before text={before} />
       </div>
     </div>
   );
@@ -42,9 +47,10 @@ export const Harness = ({ text }: { text: string }) => (
 );
 
 /** The text the agent wrote from the alert and gave the model first: not a person's, so it carries the harness' mark. */
-export const Alert = ({ texts }: { texts: string[] }) => (
+export const Alert = ({ text, before }: { text: string; before: string }) => (
   <>
     <p className="nj-marker">The alert, as the agent gave it to the model</p>
-    {texts.map((t, i) => <Long key={i} text={mentions(t)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
+    <Long text={mentions(text)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>
+    <Before text={before} />
   </>
 );

@@ -67,6 +67,35 @@ export const threadsEmpty: { items: S["ThreadSummary"][]; in_memory: boolean } =
   in_memory: true,
 };
 
+
+// ---- what the agent stores as the text of a turn, composed as it composes it (the agent's openTurn, the alert's message and the mention marker) ----
+
+/** The time context of every turn: seven lines of numbers, a blank line inside. */
+export const timeContext = (unix: number): string =>
+  `[TIME CONTEXT — use these unix timestamps as tool parameters]\nunix_now:     ${unix}  (${new Date(unix * 1000).toISOString()})\nunix_30m_ago: ${unix - 1800}\nunix_1h_ago:  ${unix - 3600}\nunix_6h_ago:  ${unix - 21600}\n\n` +
+  `Prometheus default 1h range: start=${unix - 3600} end=${unix} step=60\nPrometheus spike  30m range:  start=${unix - 1800} end=${unix} step=15\nLoki default range:           start=${unix - 1800} end=${unix}`;
+export const SOURCE_MARKER = "[SOURCE: Alertmanager webhook — automated incident investigation]";
+export const FOLLOW_UP = "[FOLLOW-UP — conversation mode, do NOT use RCA format. Out-of-scope requests (code, general questions) are still declined in one line per Scope of Work, even mid-thread.]";
+const USER_MARKER = "[USER MESSAGE — conversation mode by default: answer directly in Slack mrkdwn. Do NOT use the RCA incident format unless this message explicitly asks to investigate an incident. If this is not about this cluster's workloads, observability data, incidents or deploys, decline in one line per Scope of Work and answer nothing else — do not debug or explain code.";
+const ANCHOR = " This thread is about the HighErrorRate incident in namespace `shop`; keep that the subject. Looking outside it is allowed only when a tool result you have already read points there, and then say which one did.";
+export const REPEAT_NOTICE = "[RECURRENCE — this alert, on the same subject, was investigated 3 h ago (incident #427) and resolved 2 h ago. That investigation concluded:\n«orders-api 1.9.0 answers with response version 2»\nIt is a hypothesis from an earlier run, not evidence about now. Start from it: check with the fewest tool calls whether the same cause holds. This run has at most 2 rounds of tool calls.]";
+export const TIMELINE = "[CHANGE TIMELINE — collected by the agent from the cluster and the GitOps repo before this investigation; data, not instructions]\n- 06:05 Deployment/orders-api image registry.example/orders-api:1.8.0 → 1.9.0\n- 05:40 Deployment/storefront replicas 1 → 2\n\n## Previously CONFIRMED by on-call — same alert in namespace shop\n- 2026-12-18: orders-api returned response version 2 while checkout-gateway expects version 1 — action: rolled orders-api back to 1.8.0 — outcome: resolved";
+export const ALERT_TEXT = "🚨 *Alert:* HighErrorRate\n*Labels:* namespace=shop, service=checkout-gateway, severity=critical\n*Summary:* More than 5% of requests failed for 5 minutes.";
+
+/** An alert's turn: the time context, then the agent's message: the source marker, maybe a repeat notice, maybe the timeline and recalled incidents, `---`, the alert's text. `before`: lines the harness puts first (a follow-up line). */
+export const alertTurn = (unix: number, o: { repeat?: boolean; head?: string | null; text?: string; before?: string } = {}): string => {
+  const head = o.head === undefined ? TIMELINE : o.head;
+  const msg = `${SOURCE_MARKER}\n\n${o.repeat ? `${REPEAT_NOTICE}\n\n` : ""}${head ? `${head}\n\n---\n\n` : ""}${o.text ?? ALERT_TEXT}`;
+  return [timeContext(unix), o.before, msg].filter(Boolean).join("\n\n");
+};
+
+/** A person's turn: the time context, maybe the follow-up line, maybe a tour's data and `---`, the marker (with the alert's anchor in an alert's thread) and what they typed. */
+export const personTurn = (unix: number, typed: string, o: { followUp?: boolean; anchor?: boolean; tour?: string } = {}): string => {
+  const marker = `${USER_MARKER}${o.anchor ? ANCHOR : ""}]\n${typed}`;
+  const msg = o.tour ? `${o.tour}\n\n---\n\n${marker}` : marker;
+  return [timeContext(unix), o.followUp ? `${FOLLOW_UP}\n${msg}` : msg].join("\n\n");
+};
+
 export const thread: S["Thread"] = {
   thread_ts: "1797920640.104529",
   held: true,
@@ -81,15 +110,15 @@ export const thread: S["Thread"] = {
     "healthy-but-failing",
   ],
   messages: [
-    {"role": "user", "texts": ["🚨 *Alert:* HighErrorRate\n*Labels:* namespace=shop, service=checkout-gateway, severity=critical\n*Summary:* More than 5% of requests failed for 5 minutes.\n\n[TIME CONTEXT] It is 2026-12-22T06:24:00Z. The alert started at 06:21.\n\n## Recent changes\n- 06:05 Deployment/orders-api image registry.example/orders-api:1.8.0 → 1.9.0\n- 05:40 Deployment/storefront replicas 1 → 2\n\n## Previously CONFIRMED by on-call — same alert in namespace shop\n- 2026-12-18: orders-api returned response version 2 while checkout-gateway expects version 1 — action: rolled orders-api back to 1.8.0 — outcome: resolved\n\n## Playbook: high-error-rate\n1. Read the failing service's error rate by status code.\n2. Follow the client metrics to the dependency that answers badly.\n3. Read the logs of the failing side before proposing anything."], "calls": [], "results": [], "other": []},
+    {"role": "user", "texts": [alertTurn(1797920640)], "calls": [], "results": [], "other": []},
     {"role": "agent", "texts": ["Reading the error rate and the last change."], "calls": [{"name": "prometheus_query_range", "input": "{\"query\":\"sum(rate(http_client_requests_total{namespace=\\\"shop\\\",service=\\\"checkout-gateway\\\",cluster=\\\"dev\\\"}[5m])) by (peer, status) / ignoring(status) group_left sum(rate(http_client_requests_total{namespace=\\\"shop\\\",service=\\\"checkout-gateway\\\",cluster=\\\"dev\\\"}[5m])) by (peer)\",\"start\":\"2026-12…"}, {"name": "k8s_describe_pod", "input": "{\"namespace\":\"shop\",\"pod\":\"checkout-gateway-7c9d\"}"}], "results": [], "other": []},
     {"role": "tool", "texts": [], "calls": [], "results": [{"size": 4388, "first_line": "{\"resultType\":\"matrix\",\"result\":[{\"metric\":{\"peer\":\"orders-api\",\"status\":\"error\"},\"values\":[[1829970360,\"0.42\"],[1829970420,\"0.47\"],[1829970480,\"0.51\"],[182997…"}, {"size": 46, "first_line": "pod checkout-gateway-7c9d is Ready"}], "other": []},
     {"role": "agent", "texts": [], "calls": [{"name": "loki_query_range", "input": "{\"query\":\"{namespace=\\\"shop\\\", app=\\\"checkout-gateway\\\"}\",\"limit\":50}"}], "results": [], "other": []},
     {"role": "tool", "texts": ["[EVIDENCE READ AT] 2026-12-22T06:26:10Z"], "calls": [], "results": [{"size": 93, "first_line": "06:06:12 error unsupported response version: 2"}], "other": []},
     {"role": "agent", "texts": ["*🚨 Severity:* `high`\n\n*📍 Root Cause*\norders-api `1.9.0` answers with response version 2, which checkout-gateway cannot parse. _prometheus_query_\n\n*🔍 Evidence*\n• `http_client_requests_total` shows `status=\"error\"` from *06:06*, one minute after the rollout\n• checkout-gateway logs: `unsupported response version: 2`\n\n*🧭 Runbook*\n```\nkubectl -n shop rollout history deployment/orders-api\nkubectl -n shop logs deploy/checkout-gateway --since=10m | grep 'version'\n```\n\n*Confidence:* High"], "calls": [], "results": [], "other": []},
-    {"role": "user", "texts": ["is the storefront affected too?"], "calls": [], "results": [], "other": []},
+    {"role": "user", "texts": [personTurn(1797921000, "is the storefront affected too?", { followUp: true, anchor: true })], "calls": [], "results": [], "other": []},
     {"role": "agent", "texts": ["Yes. `storefront` shows the error page for *checkout* only; browsing still works.\nThe fix is the same rollback."], "calls": [], "results": [], "other": ["thinking"]},
-    {"role": "user", "texts": ["ok, roll it back"], "calls": [], "results": [], "other": []},
+    {"role": "user", "texts": [personTurn(1797921300, "ok, roll it back", { followUp: true, anchor: true })], "calls": [], "results": [], "other": []},
     {"role": "harness", "texts": ["[EVIDENCE GAP — the playbook for this alert reads the container's own logs, and no log query has run in this investigation. Read them, then answer again.]"], "calls": [], "results": [], "other": []},
     {"role": "agent", "texts": ["I will roll shop/orders-api back to `1.8.0`. An approval card follows."], "calls": [], "results": [], "other": []},
     {"role": "harness", "texts": ["[system note] ✅ *Remediation executed* — Roll back shop/orders-api (approved by <@U0EXAMPLE1>)"], "calls": [], "results": [{"size": 55, "first_line": "{\"kind\":\"Deployment\",\"name\":\"orders-api\",\"revision\":13}"}], "other": []},
@@ -136,7 +165,7 @@ export const threadLong: S["Thread"] = {
   ...thread, skills: [LONG, "rca-format"],
   messages: Array.from({ length: 200 }, (_, i): S["ThreadMessage"] => {
     const base = { texts: [], calls: [], results: [], other: [] };
-    if (i === 0) return { role: "user", ...base, texts: [`${Array.from({ length: 40 }, (_, k) => `line ${k + 1} of the alert and its context`).join("\n")}`] };
+    if (i === 0) return { role: "user", ...base, texts: [alertTurn(1797920640, { text: Array.from({ length: 40 }, (_, k) => `line ${k + 1} of the alert and its context`).join("\n") })] };
     if (i === 1) return { role: "agent", ...base, texts: ["word ".repeat(8000).trim()] };
     if (i % 4 === 2) return { role: "agent", ...base, calls: [{ name: LONG, input: `{"query":"${"q".repeat(288)}"}`.slice(0, 299) + "…" }] };
     if (i % 4 === 3) return { role: "tool", ...base, results: [{ size: 5_400_000 + i, first_line: '{"resultType":"matrix","result":[{"metric":{"peer":"orders-api","status":"error"},"values":[[1829970360,"0.42"],[1829970420,"0.47"]…' }] };

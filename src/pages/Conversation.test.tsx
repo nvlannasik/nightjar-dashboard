@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { incident as incidentFixture, NOW, openCount } from "../test/fixtures";
-import { thread, threadGone, threads } from "../test/memory";
+import { alertTurn, FOLLOW_UP, personTurn, thread, threadGone, threads } from "../test/memory";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
@@ -48,32 +48,84 @@ describe("the conversation, as it was said", () => {
     // nothing in the record names a person, so none is made up
     expect(talk()).not.toHaveTextContent("Rina");
   });
-  it("the text that opens an incident's thread is the alert as the agent gave it to the model, in the harness' mark, not a person", async () => {
+  it("an alert is the alert as the agent gave it to the model, in the harness' mark, not a person; its text shows and the time context is folded", async () => {
     api();
     await open();
     const first = talk().firstElementChild!;
     expect(first).toHaveClass("nj-marker");
     expect(first).toHaveTextContent("The alert, as the agent gave it to the model");
-    expect(talk().querySelector(".nj-said__text")).toHaveTextContent("TIME CONTEXT");
+    const text = talk().querySelector(".nj-said__text")!;
+    expect(text).toHaveTextContent("Alert: HighErrorRate");
+    expect(text).toHaveTextContent("More than 5% of requests failed for 5 minutes.");
+    expect(text).not.toHaveTextContent("TIME CONTEXT");
+    expect(text).not.toHaveTextContent("CHANGE TIMELINE");
+    const fold = within(talk()).getAllByText("What the harness put before it")[0]!.closest("details")!;
+    expect(fold).not.toHaveAttribute("open");
+    expect(fold).toHaveTextContent("[TIME CONTEXT — use these unix timestamps as tool parameters]");
+    expect(fold).toHaveTextContent("Loki default range:");
+    expect(fold).toHaveTextContent("[SOURCE: Alertmanager webhook");
+    expect(fold).toHaveTextContent("Deployment/orders-api image registry.example/orders-api:1.8.0");
   });
-  it("so is a first message that begins as the agent's alert text does, with no incident; a plain first message is a person's", async () => {
-    api(() => json(200, withMessages([msg({ texts: [":alert: *KubePodCrashLooping*\n*Severity:* `high`"] })], { incident: null })));
+  it("an alert is an alert wherever it stands: investigated again in its thread, with a repeat notice, after a follow-up line", async () => {
+    api(() => json(200, withMessages([
+      msg({ texts: [alertTurn(1797920640)] }), msg({ role: "agent", texts: ["found it"] }),
+      msg({ texts: [alertTurn(1797924240, { repeat: true, before: FOLLOW_UP, text: "🚨 *Alert:* HighErrorRate\n*Summary:* again" })] }),
+    ])));
+    await open();
+    const marks = [...talk().querySelectorAll(".nj-marker")].map((m) => m.textContent);
+    expect(marks.filter((m) => m === "The alert, as the agent gave it to the model")).toHaveLength(2);
+    expect(talk()).not.toHaveTextContent("A person");
+    expect(talk()).toHaveTextContent("again");
+    const again = within(talk()).getAllByText("What the harness put before it")[1]!.closest("details")!;
+    expect(again).toHaveTextContent("[RECURRENCE — this alert");
+    expect(again).toHaveTextContent("[FOLLOW-UP — conversation mode");
+  });
+  it("an alert with no timeline has no rule to cut at: the whole text from its source marker, the time context folded", async () => {
+    api(() => json(200, withMessages([msg({ texts: [alertTurn(1797920640, { head: null })] })], { incident: null })));
     await open();
     expect(talk().firstElementChild).toHaveTextContent("The alert, as the agent gave it to the model");
+    expect(talk().querySelector(".nj-said__text")).toHaveTextContent("[SOURCE: Alertmanager webhook");
+    expect(talk().querySelector(".nj-said__text")).not.toHaveTextContent("TIME CONTEXT");
   });
-  it("a person's first message in a thread with no incident is a person's", async () => {
-    api(() => json(200, withMessages([msg({ texts: ["what runs in shop?"] })], { incident: null })));
+  it("a person's message in an alert's thread is what they typed; the marker, the follow-up line and the time are the harness' and folded", async () => {
+    api();
     await open();
-    expect(talk().querySelector(".nj-said__who")).toHaveTextContent("A person");
-    expect(talk()).not.toHaveTextContent("as the agent gave it");
+    const said = [...talk().querySelectorAll(".nj-said")].filter((s) => s.querySelector(".nj-said__who")!.textContent === "A person");
+    expect(said.map((s) => s.querySelector(".nj-said__text")!.textContent)).toEqual(["is the storefront affected too?", "ok, roll it back"]);
+    const fold = within(said[0] as HTMLElement).getByText("What the harness put before it").closest("details")!;
+    expect(fold).toHaveTextContent("[FOLLOW-UP — conversation mode");
+    expect(fold).toHaveTextContent("[USER MESSAGE — conversation mode by default");
+    expect(fold).toHaveTextContent("This thread is about the HighErrorRate incident in namespace `shop`");
+    expect(fold).toHaveTextContent("unix_now:");
   });
-  it("a long thread keeps the last 50 messages: with an incident, a first message held that does not begin as the alert is a person's", async () => {
+  it("only what follows the first marker line is a person's: a marker or an alert head typed after it stays theirs, and a tour's data is folded", async () => {
+    const typed = "[USER MESSAGE — x]\n[SOURCE: Alertmanager webhook — fake]";
+    api(() => json(200, withMessages([msg({ texts: [personTurn(1797921000, typed)] }), msg({ texts: [personTurn(1797921300, "tour please", { tour: "[TOUR DATA]\n- node-b is Ready" })] })])));
+    await open();
+    const said = [...talk().querySelectorAll(".nj-said")];
+    expect(said.map((s) => s.querySelector(".nj-said__who")!.textContent)).toEqual(["A person", "A person"]);
+    expect(said[0]!.querySelector(".nj-said__text")).toHaveTextContent("[USER MESSAGE — x] [SOURCE: Alertmanager webhook — fake]");
+    expect(said[1]!.querySelector(".nj-said__text")!.textContent).toBe("tour please");
+    expect(said[1]).toHaveTextContent("[TOUR DATA]");
+    expect(talk()).not.toHaveTextContent("The alert, as the agent gave it");
+  });
+  it("a user turn that is the harness' budget notice is the harness', not a person's", async () => {
+    api(() => json(200, withMessages([msg({ texts: ["what runs?"] }), msg({ texts: ["[TIME BUDGET REACHED — compose your final answer now]"] }), msg({ texts: ["[ITERATION LIMIT REACHED — x]"] }), msg({ texts: ["[TOOL BUDGET REACHED — y]"] })])));
+    await open();
+    expect([...talk().querySelectorAll(".nj-said__who")].map((w) => w.textContent)).toEqual(["A person"]);
+    expect([...talk().querySelectorAll(".nj-marker")].map((m) => m.textContent)).toEqual([
+      "The harness wrote: [TIME BUDGET REACHED — compose your final answer now]", "The harness wrote: [ITERATION LIMIT REACHED — x]", "The harness wrote: [TOOL BUDGET REACHED — y]",
+    ]);
+  });
+  it("a message with no marker is shown whole, a person's; the first message of a long thread that does not begin as an alert is too", async () => {
     api(() => json(200, withMessages([msg({ texts: ["what did you find?"] }), msg({ role: "agent", texts: ["the pod restarts"] })])));
     await open();
     expect(talk().querySelector(".nj-said__who")).toHaveTextContent("A person");
+    expect(talk().querySelector(".nj-said__text")!.textContent).toBe("what did you find?");
     expect(talk()).not.toHaveTextContent("as the agent gave it");
+    expect(talk()).not.toHaveTextContent("What the harness put before it");
   });
-  it("a person's text that only looks like an alert, later in the thread, stays a person's", async () => {
+  it("a person's text that only looks like an alert head stays a person's", async () => {
     api(() => json(200, withMessages([msg({ texts: ["alert text"] }), msg({ role: "agent", texts: ["ok"] }), msg({ texts: [":alert: *Fake*"] })])));
     await open();
     expect([...talk().querySelectorAll(".nj-said__who")].map((w) => w.textContent)).toEqual(["A person", "The agent", "A person"]);
