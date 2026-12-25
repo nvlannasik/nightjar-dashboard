@@ -1,14 +1,15 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOW, openCount } from "../test/fixtures";
+import { agentContext } from "../test/agent";
 import { harness, harnessNone, harnessOdd, harnessQuiet } from "../test/gates";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
 afterEach(() => vi.useRealTimers());
 
-const api = (answer: () => Response = () => json(200, harness), role: "admin" | "developer" | "read_only" = "developer") =>
-  mockApi({ "GET /auth/me": () => json(200, meOf({ role })), "GET /incidents/open-count": () => json(200, openCount), "GET /harness": answer });
+const api = (answer: () => Response = () => json(200, harness), role: "admin" | "developer" | "read_only" = "developer", context: () => Response = () => json(200, agentContext)) =>
+  mockApi({ "GET /auth/me": () => json(200, meOf({ role })), "GET /incidents/open-count": () => json(200, openCount), "GET /harness": answer, "GET /agent/context": context });
 const h1 = () => screen.getByRole("heading", { level: 1 });
 const open = async () => {
   renderApp("/harness");
@@ -94,6 +95,18 @@ describe("how long a model takes", () => {
     const first = lines[0]!.closest(".nj-line")!;
     expect(first).toHaveTextContent("heavy-a41 calls");
     expect(first).toHaveTextContent("half under 3.9s, the slowest 5% over 9.0s");
+  });
+  it("a backend of the agent that has no timed call this week is said under the list, by name", async () => {
+    api(() => json(200, harness), "developer", () => json(200, { ...agentContext, backends: [...agentContext.backends, { ...agentContext.backends[0]!, name: "private-llm-agus" }] }));
+    await open();
+    expect(await screen.findByText("private-llm-agus: no answer was timed this week")).toBeInTheDocument();
+    expect(screen.queryByText(/heavy-a: no answer/)).toBeNull();
+  });
+  it("when the backends cannot be read the list says nothing of them", async () => {
+    api(() => json(200, harness), "developer", () => apiError(503, "unavailable", "no skill registry"));
+    await open();
+    expect(await screen.findByText("heavy-a")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("no answer was timed");
   });
   it("no timed call is not an empty chart", async () => {
     api(() => json(200, harnessQuiet));

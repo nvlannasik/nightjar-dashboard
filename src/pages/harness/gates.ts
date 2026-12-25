@@ -67,7 +67,8 @@ export function latencies(llm: Llm[]): Lat[] {
   const pct = (ms: number) => Math.min(100, Math.max(0, (ms / scale) * 100));
   return llm.map((l) => ({
     backend: l.backend, calls: l.calls, middle: l.p50_ms, slow: l.p95_ms,
-    says: `half under ${fmtLatency(l.p50_ms)}, the slowest 5% over ${fmtLatency(l.p95_ms)}`,
+    // The slowest 5% of fewer than 20 calls is less than one call: the agent's p95 is then about the slowest one.
+    says: l.calls < 20 ? `half under ${fmtLatency(l.p50_ms)}, the slowest took ${fmtLatency(l.p95_ms)}` : `half under ${fmtLatency(l.p50_ms)}, the slowest 5% over ${fmtLatency(l.p95_ms)}`,
     left: pct(l.p50_ms), width: Math.max(0, pct(l.p95_ms) - pct(l.p50_ms)),
   }));
 }

@@ -1,4 +1,4 @@
-import { useHarnessStats } from "../api/queries";
+import { useAgentContext, useHarnessStats } from "../api/queries";
 import { fmtInt } from "../lib/format";
 import { Live, Page, PageHead } from "../ui/page";
 import { Empty, Read, SceneBones } from "../ui/read";
@@ -12,6 +12,8 @@ const COVERS = "The counts below also cover side investigations, conversations a
 /** What the code around the model did: how often each check stepped in, what became of it, and how long the model took. */
 export function Harness() {
   const q = useHarnessStats();
+  // The backends the agent holds, to say which of them was not timed; a read that fails says nothing of them.
+  const held = useAgentContext().data?.backends.map((b) => b.name) ?? [];
   return (
     <>
       <PageHead crumbs={["Harness"]} live={q.data && <Live at={q.dataUpdatedAt} failed={q.isError} />} />
@@ -27,7 +29,7 @@ export function Harness() {
                 {checks.length === 0
                   ? <Empty title="No check has recorded a decision in 30 days">Every investigation writes its checks' decisions when it ends. This stays empty while none has run, or while the agent does not record them.</Empty>
                   : <Checks checks={checks} />}
-                <Latency rows={latencies(h.llm)} />
+                <Latency rows={latencies(h.llm)} silent={held.filter((n) => !h.llm.some((l) => l.backend === n))} />
               </Page>
             </>
           );

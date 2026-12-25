@@ -71,6 +71,10 @@ describe("how long a model takes", () => {
     expect(l[0]!.left + l[0]!.width).toBeCloseTo(10.2, 1);
     expect(l[0]!.says).toBe("half under 3.9s, the slowest 5% over 9.0s");
   });
+  it("a backend with fewer than 20 timed calls has no 5%: its slowest call is said", () => {
+    expect(latencies([{ backend: "a", calls: 19, p50_ms: 3900, p95_ms: 9000 }])[0]!.says).toBe("half under 3.9s, the slowest took 9.0s");
+    expect(latencies([{ backend: "a", calls: 20, p50_ms: 3900, p95_ms: 9000 }])[0]!.says).toBe("half under 3.9s, the slowest 5% over 9.0s");
+  });
   it("a middle above the slowest 5% (it cannot be) draws no negative bar, and no call is a scale of one", () => {
     expect(latencies([{ backend: "a", calls: 1, p50_ms: 5, p95_ms: 3 }])[0]!.width).toBe(0);
     expect(latencies([])).toEqual([]);

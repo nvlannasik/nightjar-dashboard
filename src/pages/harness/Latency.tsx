@@ -3,7 +3,7 @@ import { plural } from "../../lib/words";
 import type { Lat } from "./gates";
 
 /** The model calls of the week, one line a backend on one scale: a mark at the middle, a bar to the slowest 5%. */
-export function Latency({ rows }: { rows: Lat[] }) {
+export function Latency({ rows, silent = [] }: { rows: Lat[]; silent?: string[] }) {
   return (
     <Section title="How long a model takes to answer" note={rows.length > 0 ? "the mark is the middle, the bar reaches the slowest 5%, this week" : undefined}>
       {rows.length === 0 ? <p className="nj-muted">No model call was timed this week.</p> : (
@@ -23,6 +23,7 @@ export function Latency({ rows }: { rows: Lat[] }) {
           ))}
         </div>
       )}
+      {rows.length > 0 && silent.map((b) => <p key={b} className="nj-muted nj-small">{`${b}: no answer was timed this week`}</p>)}
     </Section>
   );
 }
