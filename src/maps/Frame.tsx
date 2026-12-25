@@ -2,7 +2,7 @@ import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useNodesIn
 import "@xyflow/react/dist/style.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "../ui/button";
-import { markDragEnd } from "./drag";
+import { Dense, MANY_CARDS, markDragEnd } from "./drag";
 
 // The smallest type on a card is 12.5px; below this share of its size it would be under 11px, so a map that would need less than
 // this stays at its size and the frame scrolls, and one that is too tall is shown at this size and panned, not squeezed.
@@ -51,8 +51,19 @@ function Flow({ nodes, edges, nodeTypes, compact, label, width, height, map }: {
   // The map is fitted once its cards are measured (they are not drawn before), and again when the frame's width changes.
   const measured = useNodesInitialized();
   useEffect(() => { if (measured && !compact) fit(rf, map, { width, height }); }, [measured, compact, rf, height, width, map]);
+  // A card the keyboard reaches is brought into the frame (narrow, the browser scrolls the frame itself; wide, the library draws the map, so it pans it).
+  const bring = (e: React.FocusEvent) => {
+    const id = (e.target as Element).closest<HTMLElement>(".react-flow__node")?.dataset.id;
+    const n = id ? rf.getNode(id) : undefined;
+    // the browser also scrolls a frame that hides its overflow to a focused card: the map is moved by the library, not by that
+    (e.currentTarget as HTMLElement).closest(".nj-map__scroll")?.scrollTo?.(0, 0);
+    if (!n || compact) return;
+    const { x, y, zoom } = rf.getViewport();
+    const [left, top] = [x + n.position.x * zoom, y + n.position.y * zoom];
+    if (left < 0 || top < 0 || left + (n.width ?? 0) * zoom > width || top + (n.height ?? 0) * zoom > height) void rf.setCenter(n.position.x + (n.width ?? 0) / 2, n.position.y + (n.height ?? 0) / 2, { zoom, duration: 0 });
+  };
   return (
-    <ReactFlow
+    <ReactFlow onFocus={bring}
       nodes={shown} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onNodeDragStop={markDragEnd}
       aria-label={label}
       // Nothing here connects, deletes or selects: the map shows, and a node is a link.
@@ -95,17 +106,24 @@ export function MapFrame({ nodes, edges, nodeTypes, label, anchor }: { nodes: No
   useEffect(() => {
     if (compact && box.current) box.current.scrollLeft = Math.max(0, start - 16);
   }, [compact, start]);
+  // Many cards: the map is one stop (its cards are not tab stops; the page's list or table has them all), and a link before it goes past it.
+  const dense = nodes.filter((n) => n.type !== "head").length > MANY_CARDS;
+  const after = useRef<HTMLSpanElement>(null);
   return (
     <div className="nj-map" data-compact={compact || undefined}>
-      <div className="nj-map__scroll" ref={box}>
+      {dense && <a className="nj-skip" href="#" onClick={(e) => { e.preventDefault(); after.current?.focus(); }}>Skip the map</a>}
+      <div className="nj-map__scroll" ref={box} {...(dense ? { tabIndex: 0, role: "group", "aria-label": label } : {})}>
         <div className="nj-map__canvas" style={{ height, width: compact ? size.width : undefined }}>
           {width !== null && (
-            <ReactFlowProvider key={`${compact}-${seen.n}`}>
-              <Flow nodes={nodes} edges={edges} nodeTypes={nodeTypes} compact={compact} label={label} width={width} height={height} map={size} />
-            </ReactFlowProvider>
+            <Dense value={dense}>
+              <ReactFlowProvider key={`${compact}-${seen.n}`}>
+                <Flow nodes={nodes} edges={edges} nodeTypes={nodeTypes} compact={compact} label={label} width={width} height={height} map={size} />
+              </ReactFlowProvider>
+            </Dense>
           )}
         </div>
       </div>
+      {dense && <span ref={after} tabIndex={-1} />}
     </div>
   );
 }

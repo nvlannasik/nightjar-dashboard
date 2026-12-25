@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema";
-import { isShort, unmanaged } from "./facts";
+import { isShort } from "./facts";
 
 type S = components["schemas"];
 

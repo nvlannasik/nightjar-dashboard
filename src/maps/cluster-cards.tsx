@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { Icon, type IconName } from "../ui/icon";
 import type { ClusterNode, Lane, Link as Target } from "./cluster-graph";
 import { clusterCardClass } from "./cluster-legend";
-import { justDragged } from "./drag";
+import { Dense, justDragged } from "./drag";
 
 export type ClusterCardData = { lane: Lane; title: string; sub: string; tone: ClusterNode["tone"]; link: Target };
 export type ClusterCardNode = Node<ClusterCardData, "cluster">;
@@ -21,6 +21,7 @@ export const Where = createContext<(anchor: string) => string>((a) => `#${a}`);
  */
 export function ClusterCard({ data }: NodeProps<ClusterCardNode>) {
   const to = use(Where);
+  const tab = use(Dense) ? -1 : undefined;
   const body = (
     <>
       <Icon name={ICON[data.lane]} />
@@ -32,8 +33,8 @@ export function ClusterCard({ data }: NodeProps<ClusterCardNode>) {
     <>
       <Handle type="target" position={Position.Left} isConnectable={false} />
       {l === null ? <div className={clusterCardClass(data.tone, true)}>{body}</div>
-        : "anchor" in l ? <Link to={to(l.anchor)} draggable={false} className={clusterCardClass(data.tone)} onClick={(e) => { if (justDragged()) e.preventDefault(); }}>{body}</Link>
-        : <a href={l.href} target="_blank" rel="noopener noreferrer" draggable={false} className={clusterCardClass(data.tone)} onClick={(e) => { if (justDragged()) e.preventDefault(); }}>{body}<span className="nj-sr">, opens in a new tab</span></a>}
+        : "anchor" in l ? <Link to={to(l.anchor)} tabIndex={tab} draggable={false} className={clusterCardClass(data.tone)} onClick={(e) => { if (justDragged()) e.preventDefault(); }}>{body}</Link>
+        : <a href={l.href} tabIndex={tab} target="_blank" rel="noopener noreferrer" draggable={false} className={clusterCardClass(data.tone)} onClick={(e) => { if (justDragged()) e.preventDefault(); }}>{body}<span className="nj-sr">, opens in a new tab</span></a>}
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </>
   );

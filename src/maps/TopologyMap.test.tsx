@@ -84,6 +84,27 @@ describe("the map", () => {
     for (const n of document.querySelectorAll<HTMLElement>(".react-flow__node")) { expect(n.style.pointerEvents).toBe("all"); expect(n).toHaveClass("draggable"); }
   });
 
+  it("more than twelve cards are one stop: a Skip the map link before it, no tab stop on a card, and the frame can be scrolled by key", async () => {
+    frame(1400);
+    draw();
+    const skip = await screen.findByRole("link", { name: "Skip the map" });
+    expect(document.querySelectorAll(".nj-node").length).toBeGreaterThan(12);
+    expect([...document.querySelectorAll(".nj-node")].every((a) => a.getAttribute("tabindex") === "-1")).toBe(true);
+    const frameBox = screen.getByRole("group", { name: "What the agent depends on, as a map" });
+    expect(frameBox).toHaveAttribute("tabindex", "0");
+    fireEvent.click(skip);
+    expect(document.activeElement).toBe(document.querySelector(".nj-map > span"));
+  });
+
+  it("twelve cards or fewer keep every card a tab stop, and no skip link", async () => {
+    frame(1400);
+    draw({ ...topology, backends: [] });
+    await map().findByRole("link", { name: /^Slack/ });
+    expect(document.querySelectorAll(".nj-node").length).toBeLessThanOrEqual(12);
+    expect(screen.queryByRole("link", { name: "Skip the map" })).toBeNull();
+    expect(map().getByRole("link", { name: /^Slack/ })).not.toHaveAttribute("tabindex");
+  });
+
   it("a name of sixty characters is in the node whole (the ellipsis is the stylesheet's)", async () => {
     frame(1400);
     draw(topologyLong);

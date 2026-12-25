@@ -2,7 +2,7 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { createContext, use } from "react";
 import { Link } from "react-router";
 import { cardClass } from "./card-variants";
-import { justDragged } from "./drag";
+import { Dense, justDragged } from "./drag";
 import { NodeIcon } from "./icons";
 import type { Kind } from "./topology-graph";
 
@@ -19,12 +19,13 @@ export const Choice = createContext<{ current: string | null; to: (id: string) =
  */
 export function Card({ id, data }: NodeProps<CardNode>) {
   const { current, to } = use(Choice);
+  const dense = use(Dense);
   const on = current === id;
   return (
     <>
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <Link
-        to={to(id)} preventScrollReset draggable={false} className={cardClass({ kind: data.kind, off: data.off, current: on })} aria-current={on ? "true" : undefined}
+        to={to(id)} preventScrollReset tabIndex={dense ? -1 : undefined} draggable={false} className={cardClass({ kind: data.kind, off: data.off, current: on })} aria-current={on ? "true" : undefined}
         onClick={(e) => { if (justDragged()) e.preventDefault(); }}
       >
         <NodeIcon name={data.icon} />
