@@ -49,3 +49,13 @@ export function barOf(b: Backend, known: boolean): { fill: Fill; pct: number }[]
 const PLAIN = /^[\w -]+(\|[\w -]+)*$/;
 /** A pattern that is only words to choose between, said as those words; any other pattern is null (it is shown as written). */
 export const whenWords = (when: string): string | null => (PLAIN.test(when) ? when.split("|").join(", ") : null);
+
+const MODES: Record<string, string> = { "mode:alert": "for every alert investigation", "mode:postmortem": "for a postmortem draft" };
+/** A playbook loaded by the kind of run, said in words when its pattern is exactly that; any other pattern is null. */
+export const modeWords = (when: string): string | null => MODES[when] ?? null;
+
+/** What the headline's figure keeps for the longest answer any backend may give, when this backend's own bar keeps less. Null when they agree. */
+export const sharedReserve = (c: Ctx, b: Backend): number | null => {
+  const most = Math.max(...c.backends.map((x) => x.reserve));
+  return b.name === c.effective.backend && most !== b.reserve ? most : null;
+};

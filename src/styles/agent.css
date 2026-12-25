@@ -7,6 +7,7 @@
 /* a trigger in one line of a table: the pattern is whole on the playbook's page */
 .nj-clip { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 code.nj-clip { font-size: 14px; }
-.nj-pattern { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nj-cap::first-letter { text-transform: uppercase; }
+.nj-pattern { max-height: calc(12 * 22px + 16px); overflow: auto; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* a name or a word of a file may be as long as a line: it breaks where the line ends, in the sentence under a title and in a fixed table's row head */
 .nj-scene__lede, .nj-table--fixed tbody th { overflow-wrap: anywhere; }

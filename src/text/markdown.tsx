@@ -19,20 +19,27 @@ const RULES: Rule[] = [
   [/(^|[^\w_])_([^_\s][^_]*?)_(?!_)(?=[^\w_]|$)/gm, "em"],
 ];
 
-// Code spans come out FIRST and never see emphasis: a span is a tool name or a query, verbatim.
-// The capturing split puts the spans at the odd indices.
-const inline = (text: string): ReactNode =>
-  text.split(/(`[^`]+`)/).map((part, i) =>
-    i % 2 === 1 ? <code key={i} translate="no">{part.slice(1, -1)}</code> : <Fragment key={i}>{weave(part, RULES)}</Fragment>,
-  );
+// Code spans are set aside FIRST and never see emphasis (a span is a tool name or a query, verbatim), but emphasis may begin, end and
+// contain one: each span stands in the text as two private-use characters (a model's own are replaced) and comes back as <code>.
+const SPAN = /\uE000[\uE100-\uF8FF]/;
+const inline = (text: string): ReactNode => {
+  const spans: string[] = [];
+  const safe = text.replace(/[\uE000-\uF8FF]/g, "\uFFFD").replace(/`[^`]+`/g, (m) => {
+    if (spans.length >= 0x1700) return m;
+    spans.push(m.slice(1, -1));
+    return "\uE000" + String.fromCharCode(0xe100 + spans.length - 1);
+  });
+  return weave(safe, RULES, (t) => t.split(new RegExp(`(${SPAN.source})`)).map((part, i) =>
+    i % 2 === 1 ? <code key={i} translate="no">{spans[part.charCodeAt(1) - 0xe100]}</code> : part));
+};
 
 type Item = { text: string; subs: List[] };
-type List = { tag: "ul" | "ol"; items: Item[] };
+type List = { tag: "ul" | "ol"; start: number; items: Item[] };
 
 function ListView({ list }: { list: List }) {
   const Tag = list.tag;
   return (
-    <Tag>
+    <Tag start={Tag === "ol" && list.start !== 1 ? list.start : undefined}>
       {list.items.map((it, i) => <li key={i}>{inline(it.text)}{it.subs.map((l, k) => <ListView key={k} list={l} />)}</li>)}
     </Tag>
   );
@@ -42,15 +49,17 @@ function ListView({ list }: { list: List }) {
 const FENCE_OPEN = /^```[^`]*$/;
 
 /** One `- ` / `1. ` item, or null. `indent` is how deep, counted in leading spaces. */
-function listItem(line: string): { ordered: boolean; indent: number; text: string } | null {
+function listItem(line: string): { ordered: boolean; indent: number; text: string; n: number } | null {
   const m = /^(\s*)(?:([-*])|(\d+)\.)\s+([^\n]*)$/.exec(line);
   if (!m) return null;
-  return { ordered: !m[2], indent: m[1]!.length, text: m[4]! };
+  return { ordered: !m[2], indent: m[1]!.length, text: m[4]!, n: Number(m[3] ?? 1) };
 }
 
 // Pipe tables, added for the postmortem draft's `## Timeline` and kept minimal: header row,
 // separator row, body rows; no alignment, no column-count enforcement. `|` splits only when
 // unescaped: the draft writes `\|` for a literal pipe inside a cell.
+const startsBlock = (line: string): boolean => FENCE_OPEN.test(line) || /^#{1,6}\s/.test(line);
+
 function splitTableRow(line: string): string[] {
   const parts = line.trim().split(/(?<!\\)\|/);
   // Only the OUTER delimiters leave empty strings: drop those two, not every empty cell.
@@ -143,7 +152,17 @@ export function Markdown({ source }: { source: string }) {
       push(<Code text={body.join("\n")} />);
       continue;
     }
-    if (!line.trim()) { closeList(); i++; continue; }
+    if (!line.trim()) {
+      // A list goes on over a blank line when what follows is another item of its own level or a line indented under an item.
+      let k = i + 1;
+      while (k < lines.length && !lines[k]!.trim()) k++;
+      const next = k < lines.length ? lines[k]! : "";
+      const nextItem = listItem(next);
+      const goes = list !== null && (nextItem ? nextItem.ordered === (list.tag === "ol") && nextItem.indent <= base : /^\s+\S/.test(next) && !startsBlock(next));
+      if (!goes) closeList();
+      i++;
+      continue;
+    }
 
     const heading = /^(#{1,6})\s+([^\n]*)$/.exec(line);
     if (heading) {
@@ -187,19 +206,26 @@ export function Markdown({ source }: { source: string }) {
       if (!nested) {
         if (list && list.tag !== tag) closeList();
         if (!list) base = item.indent;
-        list ??= { tag, items: [] };
+        list ??= { tag, start: item.n, items: [] };
         list.items.push({ text: item.text, subs: [] });
       } else {
         const parent = list!.items[list!.items.length - 1]!;
         let sub = parent.subs[parent.subs.length - 1];
-        if (sub?.tag !== tag) parent.subs.push((sub = { tag, items: [] }));
+        if (sub?.tag !== tag) parent.subs.push((sub = { tag, start: item.n, items: [] }));
         sub.items.push({ text: item.text, subs: [] });
       }
       i++;
       continue;
     }
 
-    closeList();
+    // A line that goes on after an item, and starts no block, belongs to the item (the deepest one last written).
+    if (list) {
+      let at: Item = list.items[list.items.length - 1]!;
+      for (let sub = at.subs[at.subs.length - 1]; sub; sub = at.subs[at.subs.length - 1]) at = sub.items[sub.items.length - 1]!;
+      at.text += "\n" + line.trim();
+      i++;
+      continue;
+    }
     // A paragraph runs until a blank line or anything that starts a block. Its first line is taken
     // unconditionally: TS's loop took none for a line like "```a``` x" (it ends a paragraph and is
     // no fence, since an info string has no backtick) and never advanced, which here would freeze

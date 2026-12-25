@@ -2,7 +2,7 @@ import type { components } from "../../api/schema";
 import { fmtInt } from "../../lib/format";
 import { Meter } from "../../ui/meter";
 import { Section } from "../../ui/page";
-import { barOf, NO_MODEL, roomWords, shareWords, toolsUnknown } from "./budget";
+import { barOf, NO_MODEL, roomWords, shareWords, sharedReserve, toolsUnknown } from "./budget";
 
 type Ctx = components["schemas"]["AgentContext"];
 
@@ -17,17 +17,18 @@ export function Windows({ c }: { c: Ctx }) {
         <div className="nj-windows">
           {c.backends.map((b, i) => {
             const room = roomWords(b, known);
+            const most = known ? sharedReserve(c, b) : null;
             return (
               <div className="nj-window" key={i}>
                 <div className="nj-window__head">
                   <span>
                     <b className="nj-strong" translate="no">{b.name}</b>{" "}
-                    <span className="nj-muted">{b.model !== NO_MODEL && <><span translate="no">{b.model}</span>, </>}{fmtInt(b.window)} tokens{b.name === c.effective.backend && ", the smallest window"}</span>
+                    <span className="nj-muted">{b.model !== NO_MODEL && <><span translate="no">{b.model}</span>, </>}{fmtInt(b.window)} tokens{c.backends.length > 1 && b.name === c.effective.backend && ", the smallest window"}</span>
                   </span>
                   <span className={room.bad ? "nj-num nj-bad nj-medium" : "nj-num nj-dim"}>{room.text}</span>
                 </div>
                 <Meter xl parts={barOf(b, known)} />
-                <p className="nj-muted nj-small">{shareWords(b, known)}</p>
+                <p className="nj-muted nj-small">{shareWords(b, known)}{most !== null && ` The figure above keeps ${fmtInt(most)} for the longest answer any backend may give; this bar keeps its own ${fmtInt(b.reserve)}.`}</p>
               </div>
             );
           })}

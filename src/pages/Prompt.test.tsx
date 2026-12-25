@@ -147,6 +147,22 @@ describe("a playbook", () => {
     expect(pre).toHaveAttribute("translate", "no");
     expect(pane().getByText("Characters").nextElementSibling).toHaveTextContent("4,870 of 8,000");
   });
+  it("a playbook loaded by a kind of run says so in words, with no pattern box", async () => {
+    sk("rca-format", () => json(200, { ...skills["rca-format"]!, when: "mode:postmortem" }));
+    await openSkill("rca-format");
+    expect(pane().getByText("Loaded for").nextElementSibling).toHaveTextContent("for a postmortem draft");
+    expect(pane().queryByRole("region", { name: "The pattern" })).toBeNull();
+  });
+  it("a pattern of 26 lines is in a box that breaks after a bar, scrolls, can be focused and is named; the text is whole", async () => {
+    const when = Array.from({ length: 80 }, (_, i) => `a-trigger-${i}`).join("|");
+    sk("high-error-rate", () => json(200, { ...skills["high-error-rate"]!, when }));
+    await openSkill("high-error-rate");
+    const box = pane().getByRole("region", { name: "The pattern" });
+    expect(box).toHaveAttribute("tabindex", "0");
+    expect(box.textContent).toBe(when);
+    expect(box.querySelectorAll("wbr")).toHaveLength(79);
+    expect(box.previousSibling?.textContent ?? "").toContain("ignoring case");
+  });
   it("says 'always' for one that is always carried, and shows no pattern", async () => {
     sk("house-rules");
     await openSkill("house-rules");

@@ -5,7 +5,9 @@ import { NotHere } from "../ui/nothere";
 import { PageHead } from "../ui/page";
 import { Read, SceneBones } from "../ui/read";
 import { Kv } from "../ui/rows";
+import { modeWords } from "./context/budget";
 import { DocPage } from "./context/DocPage";
+import { Pattern } from "./context/Pattern";
 
 const CONTEXT = { label: "Context", to: "/context" };
 const BACK = { to: "/context", label: "Back to the context" };
@@ -27,7 +29,7 @@ function One({ name }: { name: string }) {
         <DocPage parent={CONTEXT} crumb={s.name} label="About this playbook" source={s.body}
           title={<span translate="no">{s.name}</span>} lede={s.description}
           about={<Kv rows={[
-            ["Loaded for", s.always ? "Always, in every investigation" : <>When this pattern matches, ignoring case<pre className="nj-pattern" translate="no">{s.when}</pre></>],
+            ["Loaded for", s.always ? "Always, in every investigation" : modeWords(s.when) ? <span className="nj-cap">{modeWords(s.when)}</span> : <>When this pattern matches, ignoring case<Pattern text={s.when} /></>],
             ["Characters", `${fmtInt(s.chars)} of ${fmtInt(s.max_chars)}`],
           ]} />} />
       )}

@@ -3,7 +3,7 @@ import type { components } from "../../api/schema";
 import { fmtInt } from "../../lib/format";
 import { Section } from "../../ui/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
-import { whenWords } from "./budget";
+import { modeWords, whenWords } from "./budget";
 
 type Skill = components["schemas"]["SkillSummary"];
 
@@ -13,6 +13,8 @@ export const skillPath = (name: string): string => `/context/${encodeURIComponen
 /** When a playbook is carried, in one line: always, the words to choose between, or the pattern as written (all of it is on the playbook's page). */
 export function LoadedFor({ s }: { s: Pick<Skill, "always" | "when"> }) {
   if (s.always) return <span className="nj-dim">always</span>;
+  const mode = modeWords(s.when);
+  if (mode) return <span className="nj-dim">{mode}</span>;
   const words = whenWords(s.when);
   return words !== null ? <span className="nj-dim nj-clip" translate="no">{words}</span> : <code className="nj-dim nj-clip" translate="no">{s.when}</code>;
 }

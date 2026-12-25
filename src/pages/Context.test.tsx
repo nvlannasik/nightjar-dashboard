@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOW, openCount } from "../test/fixtures";
-import { agentContext, agentContextLong, agentContextReal, agentContextUnread } from "../test/agent";
+import { agentContext, agentContextLong, agentContextReal, agentContextUnread, agentPrompt, skillList } from "../test/agent";
+import { outlineOf } from "../text/markdown";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
@@ -93,11 +94,16 @@ describe("where the window goes", () => {
     expect(windows()).toHaveLength(6);
     expect(windows()[0]).toHaveTextContent(agentContextLong.backends[0]!.name);
   });
+  it("one backend is not 'the smallest window'", async () => {
+    api(() => json(200, agentContextReal));
+    await open();
+    expect(windows()[0]).not.toHaveTextContent("the smallest window");
+  });
   it("one backend that names no model does not print the dash", async () => {
     api(() => json(200, agentContextReal));
     await open();
     expect(windows()).toHaveLength(1);
-    expect(windows()[0]).toHaveTextContent(/^claude 200,000 tokens, the smallest window/);
+    expect(windows()[0]).toHaveTextContent(/^claude 200,000 tokens/);
     expect(windows()[0]).not.toHaveTextContent("—");
   });
   it("a window of nothing draws no bar and does not divide by it", async () => {
@@ -109,6 +115,32 @@ describe("where the window goes", () => {
     api(() => json(200, { ...agentContext, backends: [] }));
     await open();
     expect(screen.getByText("The agent has no backend to read a window from.")).toBeInTheDocument();
+  });
+});
+
+describe("the figure above and the bar of the backend it names", () => {
+  const withReserves = (r: number[]) => ({ ...agentContext, backends: agentContext.backends.map((b, i) => ({ ...b, reserve: r[i]! })) });
+  it("when the backends keep different answers, the bar of that backend says what the figure keeps", async () => {
+    api(() => json(200, withReserves([16384, 10096, 10096])));
+    await open();
+    expect(windows()[2]).toHaveTextContent("The figure above keeps 16,384 for the longest answer any backend may give; this bar keeps its own 10,096.");
+    expect(windows()[0]).not.toHaveTextContent("The figure above");
+    expect(windows()[1]).not.toHaveTextContent("The figure above");
+  });
+  it("when they keep the same, nothing is said", async () => {
+    api();
+    await open();
+    expect(document.body).not.toHaveTextContent("The figure above");
+  });
+  it("when the named backend keeps the most itself, nothing is said", async () => {
+    api(() => json(200, withReserves([10096, 10096, 16384])));
+    await open();
+    expect(document.body).not.toHaveTextContent("The figure above");
+  });
+  it("with the tools unread no figure is kept, so nothing is said", async () => {
+    api(() => json(200, { ...agentContextUnread, backends: agentContextUnread.backends.map((b, i) => ({ ...b, reserve: i === 0 ? 16384 : b.reserve })) }));
+    await open();
+    expect(document.body).not.toHaveTextContent("The figure above");
   });
 });
 
@@ -142,6 +174,15 @@ describe("the playbooks", () => {
     await open();
     expect(within(rows()[0]!).getByRole("link")).toHaveAttribute("href", "/context/a%20b%2Fc%3Fd");
   });
+  it("a playbook loaded by a kind of run says it in words when the pattern is exactly that, else the pattern", async () => {
+    const mk = (when: string) => ({ ...skillList[4]!, when });
+    api(() => json(200, { ...agentContext, skills: [mk("mode:alert"), mk("mode:postmortem"), mk("mode:alert|x"), mk("mode:conversation")] }));
+    await open();
+    expect(cells(rows()[0]!)[2]).toBe("for every alert investigation");
+    expect(cells(rows()[1]!)[2]).toBe("for a postmortem draft");
+    expect(cells(rows()[2]!)[2]).toBe("mode:alert|x");
+    expect(cells(rows()[3]!)[2]).toBe("mode:conversation");
+  });
   it("21 playbooks are 21 rows", async () => {
     api(() => json(200, agentContextReal));
     await open();
@@ -173,6 +214,16 @@ describe("the rules", () => {
     api(() => json(200, { ...agentContext, core: { ...agentContext.core, sections: ["Notes", "Loki", "Notes"] } }));
     await open();
     expect(parted().map((a) => a.getAttribute("href"))).toEqual(["/prompt#md-notes", "/prompt#md-loki", "/prompt#md-notes-2"]);
+  });
+  it("the address of a part is the slug of its heading in the text of the rules: no heading of another level in the drawn prompt shares one with a ## heading", async () => {
+    api();
+    await open();
+    const ids = outlineOf(agentPrompt.body).filter((h) => h.level === 2).map((h) => `/prompt#${h.id}`);
+    expect(parted().map((a) => a.getAttribute("href"))).toEqual(ids);
+    // the pin: a ### heading takes its own slug, and none of the ## ones is renumbered by it
+    const all = outlineOf(agentPrompt.body);
+    expect(new Set(all.map((h) => h.id)).size).toBe(all.length);
+    expect(all.some((h) => h.level === 3)).toBe(true);
   });
   it("a prompt with no part of its own is its lines only", async () => {
     api(() => json(200, agentContextReal));

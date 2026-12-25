@@ -8,6 +8,8 @@ import { Section } from "../../ui/page";
 
 type Core = components["schemas"]["CoreBudget"];
 
+// shortcut: the slug counts every heading of the page, and `sections` holds only the `##` ones. A heading of another level with the same text
+// before a `##` one would shift its address by one. The agent's rules do not do that, and Context.test.tsx pins it for the drawn prompt.
 /** Each part of the rules with the address of its heading on the rules' page: the page's own slugger, so that a heading said twice has its second address. */
 export const partLinks = (sections: string[]): { text: string; to: string }[] => {
   const ids = outlineOf(sections.map((s) => `## ${s}`).join("\n"));
