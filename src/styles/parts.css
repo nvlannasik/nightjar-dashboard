@@ -334,6 +334,7 @@
 
 /* ---- hosts: a name with its place, a figure with its week, a meter with its words ---- */
 .nj-line__fill > .nj-meter { flex: 1; }
+.nj-group { padding-top: var(--space-6); }
 .nj-bare { text-decoration: none; }
 .nj-name { display: block; text-decoration: none; overflow-wrap: anywhere; }
 .nj-name > small { display: block; color: var(--ink-3); font-size: 14px; line-height: 20px; font-weight: 400; }

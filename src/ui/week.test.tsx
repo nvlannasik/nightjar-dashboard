@@ -28,10 +28,26 @@ describe("the week", () => {
     expect(document.querySelector(".nj-week__dot")).toBeNull();
     expect(document.querySelectorAll(".nj-week__gap")).toHaveLength(1);
   });
+  it("a lone point between two gaps is a stroked dot, not a bare moveto", () => {
+    draw([null, 200, null, 150, 160]);
+    expect(path("nj-week__line")).toMatch(/^M25 \S+ L25 \S+ M75 /);
+    // and it is seen: a mark of its own stands on it
+    expect((document.querySelector(".nj-week__lone") as HTMLElement).style.left).toBe("25%");
+  });
+  it("the newest dot stands on the newest point, whatever their number", () => {
+    draw([200, 250, 300]);
+    expect((document.querySelector(".nj-week__dot") as HTMLElement).style.left).toBe("100%");
+  });
+  it("one point in all: the line is a dot and the dot stands on it", () => {
+    draw([200]);
+    expect(path("nj-week__line")).toMatch(/^M50 (\S+) L50 \1$/);
+    expect((document.querySelector(".nj-week__dot") as HTMLElement).style.left).toBe("50%");
+    expect(document.querySelector(".nj-week__lone")).toBeNull();
+  });
   it("a mark is a dotted line with its words, above the floor, and the dot is hot below it", () => {
-    draw([300, 80], { value: 100, text: "below 100 Mi the kubelet evicts pods" });
+    draw([300, 80], { value: 100, text: "under 100 Mi the host is critical" });
     expect(document.querySelector(".nj-week__mark")).not.toBeNull();
-    expect(screen.getByText("below 100 Mi the kubelet evicts pods")).toBeInTheDocument();
+    expect(screen.getByText("under 100 Mi the host is critical")).toBeInTheDocument();
     expect(document.querySelector(".nj-week__dot")).toHaveAttribute("data-tone", "hot");
   });
   it("is one tab stop whose arrow keys read it point by point and say each, and it is all in a table", async () => {

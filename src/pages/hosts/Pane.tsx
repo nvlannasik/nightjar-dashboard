@@ -17,7 +17,7 @@ function disk(c: Card, history: History) {
   if (!d) return "no figure";
   const r = history?.root_disk;
   const days = r?.days_to_full;
-  return `${d.used_pct}%${days != null ? `, full in about ${Math.round(days)} days` : r?.forecast ? `, ${r.forecast}` : ""}`;
+  return `${d.used_pct}%${days != null ? `, full in ${days < 1 ? "less than a day" : Math.round(days) === 1 ? "about 1 day" : `about ${Math.round(days)} days`}` : r?.forecast ? `, ${r.forecast}` : ""}`;
 }
 
 /** What a host is, as facts under a head: its place, its pods, its load, its agent; and what moved in the day. */
@@ -32,6 +32,7 @@ export function Pane({ c, history }: { c: Card; history: History }) {
     ["Up", h ? (h.uptime_hours === null ? "not reported" : fmtElapsed(h.uptime_hours * 3_600_000)) : NO],
     ["Disk", disk(c, history)],
     ["Swap", h ? h.swap : NO],
+    ...(c.k8s?.taints.length ? [["Taints", <span translate="no" key="t">{c.k8s.taints.join(", ")}</span>] as [string, React.ReactNode]] : []),
     ["Host agent", c.agent ? `version ${c.agent.version ?? "not known"}` : <span className="nj-muted">none reports from it</span>],
     ...(c.agent && !c.cluster ? [["May restart", c.agent.units.length ? <span translate="no" key="u">{c.agent.units.join(", ")}</span> : "nothing"] as [string, React.ReactNode]] : []),
     ...(h ? [["Last report", `${fmtElapsed(h.age_seconds * 1000)} ago`] as [string, React.ReactNode]] : []),

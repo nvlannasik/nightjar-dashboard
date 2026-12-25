@@ -122,7 +122,7 @@ const k3s = (id: string, server: boolean, avail: number, total: number): Card =>
   const p = pods(server ? 12 : 9, server ? 700 : 900, total - 300);
   return card({
     id, cluster: "dev", roles: server ? ["control-plane", "master"] : [], control_plane: server, k8s: k8s(), pods: p, agent: agent(), host,
-    budget: server ? { parts: [{ key: "k3s", label: "k3s (server and agent)", mi: 900 }, { key: "pods", label: "other pods", mi: 400 }, { key: "free", label: "available", mi: avail }], total_mi: total, allocatable_mi: p.allocatable_mi } : null,
+    budget: server ? { parts: [{ key: "k3s", label: "k3s (API server, scheduler, controllers, kubelet and datastore in one process)", mi: 900 }, { key: "pods", label: "other pods", mi: 400 }, { key: "free", label: "available", mi: avail }], total_mi: total, allocatable_mi: p.allocatable_mi } : null,
     lowest_7d: weekOf(avail, 30),
   });
 };
@@ -143,7 +143,10 @@ export const hostOf = (id: string, f: S["Fleet"] = fleet): { host: Card; history
     root_disk: { used_percent: host.host?.disk?.used_pct ?? 0, change_per_day: "+0.4Gi", days_to_full: 29, forecast: null },
     gaps: ["2026-12-18T01:00:00.000Z → 2026-12-18T12:00:00.000Z (660 min)"],
   };
-  return { host, history, actions: actions.filter((a) => a.host === host.id), unread: [] };
+  // Two weeks as a host can really have them: node-d reported once, between two silences; vm-backup has one point in all.
+  const only = (at: number[]) => (history ? { ...history, lowest: history.lowest.filter((_, i) => at.includes(i)).map((b, i, all) => ({ ...b, mi: all.length === 1 || i === 1 ? b.mi : null })) } : history);
+  const shown = host.id === "node-d" ? only([4, 14, 22]) : host.id === "vm-backup" ? only([27]) : history;
+  return { host, history: shown, actions: actions.filter((a) => a.host === host.id), unread: [] };
 };
 /** `GET /clusters/{name}/hosts`. */
 export const clusterOf = (name: string, f: S["Fleet"] = fleet): { group: S["HostGroup"]; actions: S["HostAction"][]; unread: string[] } | null => {

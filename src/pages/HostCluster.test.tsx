@@ -30,6 +30,11 @@ describe("the headline", () => {
     expect(headline(withAvail({ ...dev, holders: [{ label: "controller-manager", node: "node-b" }, { label: "scheduler", node: "node-a" }, { label: "API VIP", node: "node-a" }] }, "node-a", 20))).toBe("node-a carries most of the control plane and has 20 Mi left");
     expect(headline(withAvail({ ...dev, holders: [{ label: "scheduler", node: "node-c" }, { label: "API VIP", node: "node-a" }, { label: "controller-manager", node: "node-b" }] }, "node-c", 20))).toBe("node-c holds the scheduler and has 20 Mi left");
   });
+  it("says 'the least' only when every control plane host was read", () => {
+    const old = { ...dev, cards: dev.cards.map((c) => (c.id === "node-a" ? { ...c, host: null } : c)) };
+    expect(headline(withAvail(old, "node-c", 90))).toBe("node-c has the least memory left of those that reported, 90 Mi");
+    expect(headline(withAvail(dev, "node-c", 90))).toBe("node-c has the least memory left, 90 Mi");
+  });
   it("a k3s cluster with one server has no lease holder and no such sentence", () => {
     expect(headline(fleetReal.clusters[0]!)).toBe("node-a runs the control plane and has 640 Mi left");
     expect(holdersLede(fleetReal.clusters[0]!)).toBeNull();
@@ -62,7 +67,7 @@ describe("the cluster page", () => {
     expect(bars.map((b) => (b.parentElement as HTMLElement).style.width)).toEqual(["48.4968%", "48.4968%", "100%"]);
     // the colours are those of the design; the free part is hatched
     expect([...bars[0]!.children].map((i) => i.className)).toEqual(["nj-c1", "nj-c2", "nj-c4", "nj-c5", "nj-c3", "nj-free"]);
-    expect(within(s).getByText(/kube-apiserver 890 Mi, controller-manager 120 Mi, other pods 602 Mi, etcd \(systemd\) 260 Mi, containerd \+ kubelet 240 Mi, available 154 Mi; its pods may use 1\.7 Gi\./)).toBeInTheDocument();
+    expect(within(s).getByText(/API server 890 Mi, Controller manager 120 Mi, Other pods 602 Mi, etcd 260 Mi, System 240 Mi, Free 154 Mi; its pods may use 1\.7 Gi\./)).toBeInTheDocument();
     expect(within(s).getByText("154 Mi free of 1.8 Gi")).toBeInTheDocument();
     expect([...s.querySelectorAll(".nj-legend li")].map((l) => l.textContent)).toEqual(["API server", "Controller manager", "Other pods", "etcd", "System", "Free"]);
     expect(bars[0]!.closest("div[class=nj-budget]")).not.toBeNull();
@@ -74,7 +79,9 @@ describe("the cluster page", () => {
     await open("/nodes/c/dev");
     const bar = document.querySelector(".nj-meter")!;
     expect([...bar.children].map((i) => i.className)).toEqual(["nj-c1", "nj-c4", "nj-free", "nj-c0"]);
-    expect([...document.querySelectorAll(".nj-legend li")].map((l) => l.textContent)).toEqual(["k3s (server and agent)", "Other pods", "Free", "GPU driver"]);
+    expect([...document.querySelectorAll(".nj-legend li")].map((l) => l.textContent)).toEqual(["k3s", "Other pods", "Free", "GPU driver"]);
+    // the words under the bar use the names of the legend
+    expect(document.querySelector(".nj-budget p")).toHaveTextContent(/^k3s 900 Mi, Other pods 400 Mi, Free 640 Mi, GPU driver 100 Mi;/);
   });
   it("the table of nodes: pods, room, memory left, disk and what Kubernetes says, in words", async () => {
     api();

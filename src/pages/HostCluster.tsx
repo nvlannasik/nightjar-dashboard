@@ -28,7 +28,9 @@ export function headline(g: Group): string {
   const held = g.holders.filter((h) => h.node === least.name);
   if (held.length * 2 > g.holders.length && g.holders.length > 1) return `${least.name} carries most of the control plane and has ${left} left`;
   if (held.length > 0) return `${least.name} holds the ${list(held.map((h) => leaseWord(h.label)))} and has ${left} left`;
-  return planes.length === 1 ? `${least.name} runs the control plane and has ${left} left` : `${least.name} has the least memory left, ${left}`;
+  if (planes.length === 1) return `${least.name} runs the control plane and has ${left} left`;
+  // "The least" is a claim about all of them: with one not read, it is about those that were.
+  return known.length === planes.length ? `${least.name} has the least memory left, ${left}` : `${least.name} has the least memory left of those that reported, ${left}`;
 }
 
 /** Who holds which role: "The controller manager and the API address sit on node-b, the scheduler on node-a." */

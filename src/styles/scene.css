@@ -54,6 +54,11 @@
 .nj-names [data-tone=hot] small { color: var(--ember); }
 .nj-names [data-tone=unread] b { color: var(--ink-3); font-weight: 500; }
 
+/* the dates of the week stand under their points, by the same share of the width */
+.nj-weekdates { position: relative; flex: 1 1 100%; height: 20px; }
+.nj-weekdates > span { position: absolute; top: 0; translate: -50% 0; white-space: nowrap; }
+.nj-weekdates > :first-child { translate: 0 0; }
+.nj-weekdates > :last-child { translate: -100% 0; }
 /* the week of a host: the lowest memory of each six hours, a gap where nothing was reported */
 /* the week and its text for a screen reader: the hidden table is placed against this, not against the scene, whose children are 100% wide */
 .nj-weekly { position: relative; }
@@ -64,9 +69,10 @@
 .nj-week__gap { fill: var(--slate); opacity: .2; }
 .nj-week__mark { stroke: var(--ember); stroke-width: 1.5; stroke-dasharray: 1 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .nj-week__dot, .nj-week__at { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--twilight); box-shadow: 0 0 0 3px var(--night); translate: -50% -50%; }
+.nj-week__lone { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--twilight); translate: -50% -50%; }
 .nj-week__dot[data-tone=hot] { background: var(--ember); }
 .nj-week__at { width: 14px; height: 14px; background: transparent; box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 2px var(--night); }
-.nj-week__tag { position: absolute; translate: -50% 0; white-space: nowrap; color: var(--ink-3); font-size: 14px; line-height: 20px; }
+.nj-week__tag { position: absolute; translate: -50% 0; padding: 0 6px; border-radius: var(--radius-mark); background: var(--night); white-space: nowrap; color: var(--ink-3); font-size: 14px; line-height: 20px; }
 .nj-week__tag[data-tone=hot] { translate: 0 4px; color: var(--ember); }
 .nj-week__tag[data-flip] { translate: 0 calc(-100% - 4px); }
 .nj-week__read { position: absolute; top: -2px; right: 0; padding: 2px 8px; border-radius: var(--radius-control); background: var(--night); color: var(--ink); font-size: 14px; line-height: 20px; box-shadow: 0 0 0 1px var(--line); }

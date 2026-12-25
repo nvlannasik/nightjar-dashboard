@@ -305,7 +305,10 @@ describe("the finder finds hosts", () => {
     setup();
     await screen.findByRole("heading", { level: 1, name: /Alice/ });
     await ctrlK();
-    await userEvent.type(await screen.findByRole("combobox", { name: "Find anything" }), "node-e");
+    await userEvent.type(await screen.findByRole("combobox", { name: "Find anything" }), "vm-build");
+    await waitFor(() => expect(options()).toContain("vm-buildstandalone, 2.9 Gi left, 1 hour ago"));
+    await userEvent.clear(input());
+    await userEvent.type(input(), "node-e");
     await waitFor(() => expect(options()).toContain("node-edev, no report"));
     await userEvent.clear(input());
     await userEvent.type(input(), "zz");

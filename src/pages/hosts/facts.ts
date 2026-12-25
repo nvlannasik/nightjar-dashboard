@@ -12,12 +12,17 @@ export const hostTo = (c: Card): string => `/nodes/h/${enc(c.id)}`;
 export const clusterTo = (name: string): string => `/nodes/c/${enc(name)}`;
 
 /** Memory as a person says it: Mi under a gibibyte, else Gi with one decimal ("154 Mi", "1.8 Gi"). */
-export const fmtMi = (mi: number): string => (Math.abs(mi) < 1024 ? `${fmtInt(Math.round(mi))} Mi` : `${(mi / 1024).toFixed(1)} Gi`);
+export const fmtMi = (mi: number): string => {
+  const r = Math.round(mi); // rounded first: 1023.6 is 1.0 Gi, never "1,024 Mi"
+  return Math.abs(r) < 1024 ? `${fmtInt(r)} Mi` : `${(r / 1024).toFixed(1)} Gi`;
+};
 
 const lower = (n: number): string => count(n).toLowerCase();
 
 /** What deserves a look is what the card flags at warning or critical: the flags are the agent's own judgement, listed worst first. */
-export const needsLook = (c: Card): boolean => c.flags.some((f) => f.tone === "warning" || f.tone === "critical");
+// A tone this page does not know (a newer agent) is never "fine": only the two known quiet ones are.
+const QUIET = new Set(["", "ok"]);
+export const needsLook = (c: Card): boolean => c.flags.some((f) => !QUIET.has(f.tone));
 
 /** Critical about memory, by the fields the flags are made from (never by their text): the kubelet says so, the pods' room or the host's own is under 100 Mi. */
 export const memoryHot = (c: Card): boolean =>

@@ -11,8 +11,8 @@ const KNOWN: Record<string, Kind> = {
   etcd: { id: "etcd", fill: "c5", label: "etcd" }, pods: { id: "pods", fill: "c4", label: "Other pods" },
   runtime: { id: "system", fill: "c3", label: "System" }, os: { id: "system", fill: "c3", label: "System" }, free: { id: "free", fill: "free", label: "Free" },
 };
-// k3s is the API server, the controller manager and the kubelet in one process: it takes the colour of the first, and its own label.
-const kindOf = (p: Part): Kind => (p.key === "k3s" ? { id: "k3s", fill: "c1", label: p.label } : KNOWN[p.key] ?? { id: `?${p.key}`, fill: "c0", label: p.label });
+// k3s is the API server, the controller manager and the kubelet in one process: it takes the colour of the first, and the name k3s (the agent's long label is in no legend).
+const kindOf = (p: Part): Kind => (p.key === "k3s" ? { id: "k3s", fill: "c1", label: "k3s" } : KNOWN[p.key] ?? { id: `?${p.key}`, fill: "c0", label: p.label });
 
 type Segment = Kind & { mi: number };
 /** The parts of one bar, in the API's order, the parts of one colour joined. */
@@ -53,7 +53,7 @@ export function Budget({ g, planes }: { g: Group; planes: Card[] }) {
             {b && (
               <>
                 <div style={{ width: `${(b.total_mi / most) * 100}%` }}><Meter xl parts={segs.map((s) => ({ fill: s.fill, pct: (s.mi / Math.max(1, b.total_mi)) * 100 }))} /></div>
-                <p className="nj-muted nj-small">{b.parts.map((p) => `${p.label} ${fmtMi(p.mi)}`).join(", ")}; its pods may use {fmtMi(b.allocatable_mi)}.</p>
+                <p className="nj-muted nj-small">{segs.map((s) => `${s.label} ${fmtMi(s.mi)}`).join(", ")}; its pods may use {fmtMi(b.allocatable_mi)}.</p>
               </>
             )}
           </div>

@@ -30,7 +30,7 @@ describe("the head", () => {
     expect(hostHeadline({ ...card("node-e"), agent: card("node-b").agent }, 0)).toBe("node-e has a host agent that sends no snapshot");
   });
   it("the lede says what its pods may use and use, and MemoryPressure only on a Kubernetes node", () => {
-    expect(hostLede(card("node-b"))).toBe("Its pods may use 1,700 Mi and use 1,612. Kubernetes reports MemoryPressure when less than 100 Mi of that is left, whatever the machine itself has free.");
+    expect(hostLede(card("node-b"))).toBe("Its pods may use 1.7 Gi and use 1.6 Gi. Kubernetes reports MemoryPressure when less than 100 Mi of that is left, whatever the machine itself has free.");
     expect(hostLede(card("vm-backup"))).toBeUndefined();
     expect(hostLede({ ...card("node-b"), pods: null })).toMatch(/^Kubernetes did not say what its pods use\./);
     expect(hostLede(card("vm-build"))).toMatch(/^Its last report said 2\.9 Gi left of 4\.0 Gi\.$/);
@@ -70,7 +70,7 @@ describe("the host page", () => {
     expect(week.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     // a dotted line at 100 Mi, with its words, on a Kubernetes node
     expect(week.querySelector(".nj-week__mark")).not.toBeNull();
-    expect(within(week).getByText("below 100 Mi the kubelet evicts pods")).toBeInTheDocument();
+    expect(within(week).getByText("under 100 Mi the host is critical")).toBeInTheDocument();
     // a gap that is wide enough has its words
     expect(within(week).queryAllByText("no report")).toHaveLength(0);
     // the same numbers, in a table
@@ -101,10 +101,29 @@ describe("the host page", () => {
     expect(s.querySelector(".nj-meter i")).toHaveClass("nj-hot");
     expect(s.querySelectorAll(".nj-meter i.nj-hot")).toHaveLength(1);
   });
+  it.each([[0.4, "76%, full in less than a day"], [1.2, "76%, full in about 1 day"], [29, "76%, full in about 29 days"]])("the disk's forecast of %s days is said as '%s'", async (days, said) => {
+    api((id) => { const d = hostOf(id)! as Detail; return json(200, { ...d, history: { ...d.history!, root_disk: { ...d.history!.root_disk!, days_to_full: days } } }); });
+    await open("/nodes/h/node-b");
+    expect(within(screen.getByRole("complementary", { name: "Details" })).getByText(said)).toBeInTheDocument();
+  });
+  it("the taints of a node stand in the pane, because they say why no pod lands there", async () => {
+    api();
+    await open("/nodes/h/node-b");
+    expect(within(screen.getByRole("complementary", { name: "Details" })).getByText("node-role.kubernetes.io/control-plane:NoSchedule")).toBeInTheDocument();
+  });
+  it("a history shorter than 28 points has its dates under their own points, and 'Now' at the end", async () => {
+    api((id) => { const d = hostOf(id)! as Detail; return json(200, { ...d, history: { ...d.history!, lowest: d.history!.lowest.slice(-12) } }); });
+    await open("/nodes/h/node-b");
+    const dates = [...document.querySelectorAll<HTMLElement>(".nj-weekdates > span")].map((s) => [s.textContent, s.style.left]);
+    expect(dates.at(-1)).toEqual(["Now", "100%"]);
+    expect(dates[0]![1]).toBe("0%");
+    // 12 points: the tick at index 8 is 8/11 of the way
+    expect(dates.some(([, l]) => l === "72.7273%")).toBe(true);
+  });
   it("what was done here: the restarts with their outcome and the silences, in a list with its address", async () => {
     api();
     await open("/nodes/h/node-b");
-    const s = screen.getByRole("heading", { name: "What was done here" }).closest("section")!;
+    const s = screen.getByRole("heading", { name: "What happened here" }).closest("section")!;
     expect(s).toHaveAttribute("id", "actions");
     const items = [...s.querySelectorAll("ol.nj-events li")].map((li) => li.textContent);
     expect(items).toHaveLength(2);
@@ -121,6 +140,11 @@ describe("the host page", () => {
     expect(pane.getByText("none, a machine on its own")).toBeInTheDocument();
     expect(pane.getByText("nginx.service, backup-agent.service")).toBeInTheDocument();
     expect(pane.queryByText("Pods")).toBeNull();
+  });
+  it("what happened here is the title, and the id stays", async () => {
+    api();
+    await open("/nodes/h/node-b");
+    expect(screen.getByRole("heading", { name: "What happened here" }).closest("section")).toHaveAttribute("id", "actions");
   });
   it("a host that never reported, Kubernetes knows it: no week, one sentence, and no figure invented", async () => {
     api();

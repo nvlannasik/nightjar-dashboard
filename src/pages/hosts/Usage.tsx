@@ -30,7 +30,7 @@ export function Usage({ c }: { c: Card }) {
       {procs.length > 0 ? <Bars items={procs} scale={scale} hot={hot} /> : <p className="nj-muted">No process was reported.</p>}
       {units.length > 0 && (
         <>
-          <p className="nj-muted nj-small">By service</p>
+          <p className="nj-muted nj-small nj-group">By service</p>
           <Bars items={units} scale={scale} hot={false} />
         </>
       )}

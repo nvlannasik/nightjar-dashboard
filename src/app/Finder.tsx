@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import type { Me } from "../api/client";
 import type { components } from "../api/schema";
 import { useHosts, useIncidents } from "../api/queries";
+import { fmtElapsed } from "../lib/format";
 import { progressView } from "../lib/progress";
 import { enc, fmtMi } from "../pages/hosts/facts";
 import { titleOf } from "../lib/titles";
@@ -91,7 +92,7 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
   // A host is found by what was typed; with nothing typed they would only crowd out the incidents.
   const hostEntries: Entry[] = typed.trim() ? (hosts.data ? [...hosts.data.clusters.flatMap((g) => g.cards), ...hosts.data.standalone] : []).map((c): Entry => ({
     id: `h${c.cluster}/${c.id}`, label: c.id, icon: "hosts", run: () => go(`/nodes/h/${enc(c.id)}`),
-    note: `${c.cluster ?? "standalone"}, ${c.host ? `${fmtMi(c.host.available_mi)} left` : "no report"}`,
+    note: `${c.cluster ?? "standalone"}, ${c.host ? `${fmtMi(c.host.available_mi)} left${c.host.stale ? `, ${fmtElapsed(c.host.age_seconds * 1000)} ago` : ""}` : "no report"}`,
   })).filter((e) => matches(`${e.label} ${e.note}`, typed)).slice(0, HOSTS_MAX) : [];
   const pages: Entry[] = [
     ...groupsFor(me.user.role).flatMap((g) => g.items).map((d) => ({ id: `p${d.to}`, label: d.label, icon: d.icon, run: () => go(d.to) })),
@@ -132,7 +133,7 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
         {groups.map(([name, es]) => es.length > 0 && <Command.Group heading={name} key={name}>{es.map((e) => <Item key={e.id} e={e} />)}</Command.Group>)}
         {searching && <p className="nj-finder__note" role="status">Searching</p>}
         {found.isError && term.length >= FROM && <p className="nj-finder__note" role="alert">The incidents could not be searched.</p>}
-        {hosts.isError && typed.trim() && <p className="nj-finder__note" role="alert">The hosts could not be read.</p>}
+        {hosts.isError && !hosts.data && typed.trim() && <p className="nj-finder__note" role="alert">The hosts could not be read.</p>}
         {open.isError && !found.isError && <p className="nj-finder__note" role="alert">The open incidents could not be read.</p>}
         {none && !found.isError && !open.isError && <p className="nj-finder__note" role="status">Nothing matches &ldquo;{typed.trim()}&rdquo;.</p>}
       </Command.List>

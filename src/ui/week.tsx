@@ -35,8 +35,8 @@ export function Week({ points, label, mark, table }: {
   const x = (i: number) => (n < 2 ? 50 : (i / (n - 1)) * 100);
   const y = (v: number) => 100 - (v / top) * 100;
   const pieces = runs(points, false);
-  const line = pieces.map((r) => points.slice(r.from, r.to + 1).map((p, k) => `${k === 0 ? "M" : "L"}${pct(x(r.from + k))} ${pct(y(p.value!))}`).join(" ")).join(" ");
-  // A single point has no line to draw: a zero-length piece with a round cap is a dot.
+  // A lone point has no line to draw: a zero-length piece with a round cap is a dot (a bare moveto is not stroked by any browser).
+  const line = pieces.map((r) => points.slice(r.from, r.to + 1).map((p, k) => `${k === 0 ? "M" : "L"}${pct(x(r.from + k))} ${pct(y(p.value!))}`).join(" ") + (r.from === r.to ? ` L${pct(x(r.from))} ${pct(y(points[r.from]!.value!))}` : "")).join(" ");
   const ground = pieces.filter((r) => r.to > r.from).map((r) => `M${pct(x(r.from))} 100 ${points.slice(r.from, r.to + 1).map((p, k) => `L${pct(x(r.from + k))} ${pct(y(p.value!))}`).join(" ")} L${pct(x(r.to))} 100Z`).join(" ");
   const cell = 100 / Math.max(1, n - 1);
   const gaps = runs(points, true).map((r) => ({ ...r, a: Math.max(0, x(r.from) - cell / 2), b: Math.min(100, x(r.to) + cell / 2) }));
@@ -62,7 +62,8 @@ export function Week({ points, label, mark, table }: {
         <div aria-hidden="true">
           {gaps.filter((g) => g.to - g.from + 1 >= GAP_WORDS_FROM).map((g) => <span key={g.from} className="nj-week__tag" style={{ left: `${pct((g.a + g.b) / 2)}%`, top: "28%" }}>no report</span>)}
           {mark && <span className="nj-week__tag" data-tone="hot" data-flip={y(mark.value) > 72 ? "" : undefined} style={{ left: 0, top: `${pct(y(mark.value))}%` }}>{mark.text}</span>}
-          {newest !== null && <i className="nj-week__dot" data-tone={mark && newest < mark.value ? "hot" : undefined} style={{ left: "100%", top: `${pct(y(newest))}%` }} />}
+          {pieces.filter((r) => r.from === r.to && r.from !== n - 1).map((r) => <i key={r.from} className="nj-week__lone" style={{ left: `${pct(x(r.from))}%`, top: `${pct(y(points[r.from]!.value!))}%` }} />)}
+          {newest !== null && <i className="nj-week__dot" data-tone={mark && newest < mark.value ? "hot" : undefined} style={{ left: `${pct(x(n - 1))}%`, top: `${pct(y(newest))}%` }} />}
           {at !== null && point?.value != null && <i className="nj-week__at" style={{ left: `${pct(x(at))}%`, top: `${pct(y(point.value))}%` }} />}
           {point && <span className="nj-week__read">{point.read}</span>}
         </div>

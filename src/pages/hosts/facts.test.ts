@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fleet, fleetReal } from "../../test/hosts";
-import { blockMi, byAttention, fleetHeadline, flagWords, fmtMi, k8sWords, memoryHot, otherUnread, scopeOf, whereOf, type Card } from "./facts";
+import { blockMi, byAttention, fleetHeadline, flagWords, fmtMi, k8sWords, memoryHot, needsLook, otherUnread, scopeOf, whereOf, type Card } from "./facts";
 
 const cards = [...fleet.clusters.flatMap((g) => g.cards), ...fleet.standalone];
 const by = (id: string): Card => cards.find((c) => c.id === id)!;
@@ -8,6 +8,8 @@ const by = (id: string): Card => cards.find((c) => c.id === id)!;
 describe("memory in words", () => {
   it("is Mi under a gibibyte and Gi above, with the thousands apart", () => {
     expect([154, 1023, 1024, 1839, 4980, 0].map(fmtMi)).toEqual(["154 Mi", "1,023 Mi", "1.0 Gi", "1.8 Gi", "4.9 Gi", "0 Mi"]);
+    // rounded first: never "1,024 Mi"
+    expect(fmtMi(1023.6)).toBe("1.0 Gi");
   });
 });
 
@@ -31,6 +33,15 @@ describe("the headline of the fleet", () => {
   it("names two clusters that did not answer", () => {
     const g = (name: string) => ({ ...fleet.clusters[1]!, name });
     expect(h(cards, [g("stg"), g("prd")])).toMatch(/, and stg and prd did not answer$/);
+  });
+});
+
+describe("a tone this page does not know", () => {
+  it("needs a look, and is never fine", () => {
+    const odd = { ...by("node-a"), flags: [{ text: "from a newer agent", tone: "severe" as never }] };
+    expect(needsLook(odd)).toBe(true);
+    expect(needsLook({ ...odd, flags: [{ text: "x", tone: "ok" }, { text: "y", tone: "" }] })).toBe(false);
+    expect(fleetHeadline([odd], [])).toBe("One host needs a look");
   });
 });
 
