@@ -342,7 +342,9 @@
 .nj-figure .nj-spark { margin-top: 0; }
 .nj-figure > small { grid-column: 1 / -1; }
 .nj-cellmeter { display: grid; gap: 5px; min-width: 84px; }
-.nj-cellmeter[data-off] { opacity: .55; }
+/* an old reading: the bar is quiet, its words keep their contrast */
+.nj-cellmeter[data-off] .nj-meter { opacity: .55; }
+.nj-cellmeter[data-off] > .nj-small { color: var(--ink-2); }
 .nj-flags { display: grid; gap: 4px; }
 .nj-notes { display: grid; gap: 4px; color: var(--ink-2); overflow-wrap: anywhere; }
 .nj-budget { display: grid; gap: 22px; }
