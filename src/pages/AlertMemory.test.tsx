@@ -80,7 +80,7 @@ describe("the rows", () => {
     expect(r.getByText("shop")).toBeInTheDocument();
     expect(r.getByText("investigated 14 times")).toBeInTheDocument();
     expect(r.getByText("2 confirmed")).toBeInTheDocument();
-    expect(row("HighErrorRate")).toHaveTextContent("3 fixes held, 1 made it worse, 1 not settled");
+    expect(row("HighErrorRate")).toHaveTextContent("3 fixes held, 1 made it worse, 1 did not hold or has no verdict");
     expect(r.getByText("3h ago")).toBeInTheDocument();
     expect(row("HighErrorRate")).toHaveAttribute("href", "/memory/alert?name=HighErrorRate&ns=shop");
   });
@@ -102,10 +102,10 @@ describe("the rows", () => {
     await open();
     expect(within(row("A")).getByText("investigated once")).toBeInTheDocument();
     expect(row("A")).toHaveTextContent("1 fix held");
-    expect(row("A")).not.toHaveTextContent("not settled");
-    expect(row("B")).toHaveTextContent("1 fix held, 1 made it worse, 1 not settled");
-    expect(row("C")).toHaveTextContent("2 fixes tried, none settled");
-    expect(row("C")).not.toHaveTextContent("held");
+    expect(row("A")).not.toHaveTextContent("verdict");
+    expect(row("B")).toHaveTextContent("1 fix held, 1 made it worse, 1 did not hold or has no verdict");
+    expect(row("C")).toHaveTextContent("2 fixes tried, none held");
+    expect(row("C")).not.toHaveTextContent("verdict");
   });
   it("a name of 120 characters is shown whole, as a name", async () => {
     const long = "KubernetesContainerOomKillerRepeatedly".repeat(3) + "x".repeat(6);

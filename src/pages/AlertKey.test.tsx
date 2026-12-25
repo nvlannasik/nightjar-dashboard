@@ -82,9 +82,9 @@ describe("what a person confirmed, what was tried, what it concluded", () => {
     const line = (n: string) => t.getByRole("link", { name: new RegExp(n) });
     expect(line("GATEWAY_TIMEOUT_MS")).toHaveTextContent("Held");
     expect(line("Restart shop/orders-api")).toHaveTextContent("Made it worse");
-    expect(line("Scale shop/orders-api")).toHaveTextContent("Failed to run");
-    expect(line("Cordon node-c")).toHaveTextContent("Did not change it");
-    expect(line("Uncordon node-d")).toHaveTextContent("Ran, no check recorded");
+    expect(line("Scale shop/orders-api")).toHaveTextContent("Failed or cut off, see the incident");
+    expect(line("Cordon node-c")).toHaveTextContent("Did not hold");
+    expect(line("Uncordon node-d")).toHaveTextContent("No verdict");
     expect(line("Taint node-e")).toHaveTextContent("Result not known to this page");
     expect(line("GATEWAY_TIMEOUT_MS")).toHaveAttribute("href", "/incidents/424");
   });

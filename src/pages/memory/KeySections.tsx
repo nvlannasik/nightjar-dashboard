@@ -21,15 +21,15 @@ const incident = (id: number) => `/incidents/${id}`;
 
 /** What a fix came to, in words: the check's verdict, or why there is none. A verdict or a status this page does not know is said as that. */
 export function fixWords(r: Pick<Fix, "status" | "verdict">): [ProgressKind, string] {
-  if (r.status === "failed") return ["failed", "Failed to run"];
+  if (r.status === "failed") return ["failed", "Failed or cut off, see the incident"];
   if (r.status !== "succeeded") return ["none", "State not known to this page"];
   switch (r.verdict) {
     case "recovered": return ["held", "Held"];
     case "worse": return ["failed", "Made it worse"];
-    case "unchanged": return ["none", "Did not change it"];
+    case "unchanged": return ["none", "Did not hold"];
     case "inconclusive": return ["none", "Not clear"];
     case "pending": return ["working", "Not checked yet"];
-    case null: return ["none", "Ran, no check recorded"];
+    case null: return ["none", "No verdict"];
     default: return ["none", "Result not known to this page"];
   }
 }

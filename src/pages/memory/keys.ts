@@ -56,7 +56,7 @@ export function fixesOf(r: Pick<Key, "remediations" | "recovered" | "worse">): {
     held: r.recovered > 0 ? `${fix(r.recovered)} held` : null,
     worse: r.worse > 0 ? `${fmtInt(r.worse)} made it worse` : null,
     // A fix that ran and was not judged (unchanged, unclear, not checked yet) is neither of the two.
-    rest: rest > 0 ? (settled ? `${fmtInt(rest)} not settled` : `${fix(rest)} tried, none settled`) : null,
+    rest: rest > 0 ? (settled ? `${fmtInt(rest)} ${rest === 1 ? "did not hold or has no verdict" : "did not hold or have no verdict"}` : `${fix(rest)} tried, none held`) : null,
   };
 }
 
