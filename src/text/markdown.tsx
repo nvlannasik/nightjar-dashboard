@@ -160,7 +160,7 @@ export function Markdown({ source }: { source: string }) {
       const nextItem = listItem(next);
       const goes = list !== null && (nextItem ? nextItem.ordered === (list.tag === "ol") && nextItem.indent <= base : /^\s+\S/.test(next) && !startsBlock(next));
       if (!goes) closeList();
-      i++;
+      i = k; // the rest of the run has the same answer: do not look over it again
       continue;
     }
 

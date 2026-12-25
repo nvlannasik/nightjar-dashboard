@@ -89,3 +89,13 @@ describe("the preview's cause of a hostile stored text", () => {
     under1s(() => causeOf(text));
   });
 });
+
+describe("200,000 blank lines through Markdown", () => {
+  const gap = "\n".repeat(N);
+  it.each([
+    ["inside a list", `- a${gap}- b`],
+    ["between two paragraphs", `one${gap}two`],
+  ])("%s are read in under a second", (_n, raw) => {
+    under1s(() => render(<Markdown source={raw} />).unmount());
+  });
+});
