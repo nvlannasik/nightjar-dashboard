@@ -1,5 +1,6 @@
 import { rowId } from "../../maps/cluster-graph";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
+import { bareServices, reachedAt } from "./reach";
 import { byHand, declared, readyWords, stateOf, shortImage, type Declared, type Git, type Ns, type Wl } from "./facts";
 
 /** What someone acts on first: short of the pods it wants, then what was made by hand, then the rest as the namespace lists them. */
@@ -20,11 +21,16 @@ function Where({ d }: { d: Declared }) {
   }
 }
 
+function Reach({ lines }: { lines: string[] }) {
+  if (lines.length === 0) return <span className="nj-muted">no Service lists it</span>;
+  return <ul className="nj-flags">{lines.map((l) => <li key={l} className="nj-mono" translate="no">{l}</li>)}</ul>;
+}
+
 /** The table: every workload with what it runs and where it is declared, the ones that are not ready first. */
 export function Workloads({ ns, git }: { ns: Ns; git: Git }) {
   return (
     <Table label={`Workloads in ${ns.name}`}>
-      <TableHeader><TableRow><TableHead>Workload</TableHead><TableHead>Ready</TableHead><TableHead>Image</TableHead><TableHead>Declared in</TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow><TableHead>Workload</TableHead><TableHead>Ready</TableHead><TableHead>Image</TableHead><TableHead>Reached at</TableHead><TableHead>Declared in</TableHead></TableRow></TableHeader>
       <TableBody>
         {byAttention(ns.workloads).map((w) => {
           const ready = readyWords(w);
@@ -36,6 +42,7 @@ export function Workloads({ ns, git }: { ns: Ns; git: Git }) {
                 {w.images.length === 0 ? <span className="nj-muted">none listed</span>
                   : w.images.map((img, i) => <span key={i} className="nj-mono nj-image" title={img} translate="no">{shortImage(img)}</span>)}
               </TableCell>
+              <TableCell label="Reached at"><Reach lines={reachedAt(ns, w)} /></TableCell>
               <TableCell label="Declared in"><Where d={declared(w, ns.name, git)} /></TableCell>
             </TableRow>
           );
@@ -43,4 +50,11 @@ export function Workloads({ ns, git }: { ns: Ns; git: Git }) {
       </TableBody>
     </Table>
   );
+}
+
+/** The Services that no workload of the namespace stands behind: the table has no row for them, so a line under it does. */
+export function BareServices({ ns }: { ns: Ns }) {
+  const bare = bareServices(ns);
+  if (bare.length === 0) return null;
+  return <p className="nj-muted nj-small">{bare.length === 1 ? "A Service" : "Services"} with no workload here: <span translate="no">{bare.join("; ")}</span>.</p>;
 }

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { inventory, inventoryEmpty, inventoryPartial, ns, oneCluster, wl } from "../test/cluster";
@@ -41,6 +41,18 @@ describe("the night", () => {
     expect(document.body.textContent).not.toMatch(/nothing runs/i);
     expect(screen.getByRole("heading", { name: "Nothing to show here" })).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("the table says where each workload is reached, and the Services no workload stands behind", async () => {
+    const pg = ns("postgresql", [], [{ name: "pg-rw", type: "ClusterIP", ports: ["5432/TCP"], serves: [] }]);
+    await open("/cluster?ns=shop");
+    const row = within(screen.getByRole("table", { name: "Workloads in shop" })).getAllByRole("row").find((r) => within(r).queryByText("storefront"))!;
+    expect(row.querySelector("[data-label='Reached at']")).toHaveTextContent("shop.example");
+    expect(row.querySelector("[data-label='Reached at']")).toHaveTextContent("Service storefront, 80/TCP");
+    expect(screen.queryByText(/with no workload here/)).toBeNull();
+    cleanup();
+    await open("/cluster?ns=postgresql", { inventory: () => json(200, { ...inventory, namespaces: [...inventory.namespaces, pg] }) });
+    expect(screen.getByText(/^A Service with no workload here: /)).toHaveTextContent("pg-rw (5432/TCP)");
   });
 
   it("an inventory with no namespace says so", async () => {

@@ -7,7 +7,7 @@ import { apiError, json, renderApp } from "../test/harness";
 
 const h1 = () => screen.getByRole("heading", { level: 1 });
 const row = (name: string) => within(screen.getByRole("table", { name: /^Workloads in/ })).getAllByRole("row").find((r) => within(r).queryByText(name))!;
-const declared = (name: string) => row(name).querySelectorAll("td")[2]!;
+const declared = (name: string) => row(name).querySelectorAll("td")[3]!;
 const open = async (reads: Parameters<typeof clusterApi>[0] = {}) => {
   const seen = clusterApi(reads);
   const router = renderApp("/cluster");
