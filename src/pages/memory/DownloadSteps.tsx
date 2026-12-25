@@ -8,6 +8,7 @@ import { Button } from "../../ui/button";
 function refusal(status: number, body: unknown): string {
   let code = "", message = "";
   try { const e = ((typeof body === "string" ? JSON.parse(body) : body) as { error?: { code?: unknown; message?: unknown } }).error; code = String(e?.code ?? ""); message = String(e?.message ?? ""); } catch { /* not JSON */ }
+  if (status === 404) return "No steps are recorded for this conversation.";
   if (status === 413) return "This trace is too large to download here.";
   if (status === 503 && code === "busy") return "Another trace is being downloaded. Try again in a moment.";
   return describe(new ApiError(status, code || "error", message || `Request failed (${status})`));

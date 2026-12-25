@@ -339,6 +339,12 @@ describe("downloading the steps", () => {
     expect(await pane().findByText("This trace is too large to download here.")).toBeInTheDocument();
     expect(saved).toEqual([]);
   });
+  it("a conversation with no steps recorded says so, and saves nothing", async () => {
+    trace(() => apiError(404, "not_found", "no such trace"));
+    await press();
+    expect(await pane().findByText("No steps are recorded for this conversation.")).toBeInTheDocument();
+    expect(saved).toEqual([]);
+  });
   it("another download under way is said, with a moment to wait", async () => {
     trace(() => apiError(503, "busy", "too many requests at once; try again"));
     await press();
