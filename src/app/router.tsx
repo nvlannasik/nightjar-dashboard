@@ -14,6 +14,7 @@ import { CannotOpen } from "./CannotOpen";
 import { Account } from "../pages/Account";
 import { AlertKey } from "../pages/AlertKey";
 import { AlertMemory } from "../pages/AlertMemory";
+import { Conversations } from "../pages/Conversations";
 import { Digests } from "../pages/Digests";
 import { Incident } from "../pages/Incident";
 import { Host } from "../pages/Host";
@@ -108,6 +109,7 @@ const routes: RouteObject[] = [
                 { path: "cluster", element: <Suspense fallback={<ClusterLoading />}><Cluster /></Suspense> },
                 { path: "memory", element: <RequireRole min="developer"><AlertMemory /></RequireRole> },
                 { path: "memory/alert", element: <RequireRole min="developer"><AlertKey /></RequireRole> },
+                { path: "memory/threads", element: <RequireRole min="developer"><Conversations /></RequireRole> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },
