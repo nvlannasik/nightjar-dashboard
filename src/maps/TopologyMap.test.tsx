@@ -105,6 +105,18 @@ describe("the map", () => {
     expect(map().getByRole("link", { name: /^Slack/ })).not.toHaveAttribute("tabindex");
   });
 
+  it("on a touch screen a card is never dragged, even wide, and the zoom buttons stay", async () => {
+    frame(1400);
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(pointer: coarse)", addEventListener() {}, removeEventListener() {} }));
+    draw();
+    await map().findByRole("link", { name: /^Slack/ });
+    for (const n of document.querySelectorAll<HTMLElement>(".react-flow__node")) expect(n).not.toHaveClass("draggable");
+    expect(document.querySelector(".nj-map")).toHaveAttribute("data-touch", "true");
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+    vi.stubGlobal("DOMMatrixReadOnly", Matrix);
+  });
+
   it("a name of sixty characters is in the node whole (the ellipsis is the stylesheet's)", async () => {
     frame(1400);
     draw(topologyLong);

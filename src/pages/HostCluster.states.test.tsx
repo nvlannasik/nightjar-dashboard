@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { components } from "../api/schema";
 import { json, meOf, mockApi, renderApp } from "../test/harness";
-import { allRead, k8sNotRead, notInRegistry, oldSnapshot } from "../test/hostStates";
+import { allRead, k8sNotRead, noHostRows, notInRegistry, oldSnapshot } from "../test/hostStates";
 
 type S = components["schemas"];
 const show = async (fleet: S["Fleet"]) => {
@@ -27,6 +27,10 @@ describe("one cluster, state by state", () => {
     expect(rows()[1]).not.toHaveTextContent("as it was");
     expect(document.querySelector("[data-stale] .nj-meter")).not.toBeNull();
     expect(document.querySelector(".nj-budget")).toHaveTextContent(/free of [\d.]+ Gi, as it was 6 hours ago/);
+  });
+  it("with the host rows unread the head says the control plane's memory could not be read", async () => {
+    await show(noHostRows());
+    expect(h1()).toHaveTextContent("The memory of dev's control plane could not be read");
   });
   it("a hot disk is hot here too", async () => {
     const f = allRead();

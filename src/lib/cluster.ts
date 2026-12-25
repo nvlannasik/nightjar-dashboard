@@ -73,10 +73,11 @@ const parts = (image: string) => {
 };
 
 /** What an image is, to be set beside Git's value for the key that holds it: the tag when the key is a tag, else the whole image. */
-export function runs(image: string, key: string): string {
+export function runs(image: string, key: string, whole = false): string {
   const p = parts(image);
-  if (/tag$/i.test(key)) return p.tag ?? (p.digest ? shortDigest(p.digest) : "an image with no tag");
-  return p.ref + (p.digest ? `@${shortDigest(p.digest)}` : "");
+  const dg = (d: string) => (whole ? d : shortDigest(d));
+  if (/tag$/i.test(key)) return p.tag ?? (p.digest ? dg(p.digest) : "an image with no tag");
+  return p.ref + (p.digest ? `@${dg(p.digest)}` : "");
 }
 
 /** An image as the table prints it: no registry, no path, the digest cut. The whole reference stands in the cell's title. */
@@ -104,8 +105,9 @@ export function declared(w: Wl, ns: string, git: Git): Declared {
   const keys = keysOf(git, ns, w);
   // A place whose value is not what runs, and is not flagged as drift, cannot be this workload's (another release's line in the same file): it is not shown as its own.
   const mine = (k: GitKey | null | undefined, running: string | null): k is GitKey => !!k && (k.drift || running === null || running === k.git_value);
-  const image = keys?.image && mine(keys.image, w.images.length === 1 ? runs(w.images[0]!, keys.image.key) : null) ? keys.image : null;
-  const key = image ?? (mine(keys?.replicas, w.desired === null ? null : String(w.desired)) ? keys!.replicas : null);
+  const image = keys?.image && mine(keys.image, w.images.length === 1 ? runs(w.images[0]!, keys.image.key, true) : null) ? keys.image : null;
+  // an image line that is another workload's takes the replicas line of the same target with it
+  const key = image ?? (keys?.image ? null : mine(keys?.replicas, w.desired === null ? null : String(w.desired)) ? keys!.replicas : null);
   if (!key && (keys?.image || keys?.replicas) && m.type === "helmrelease" && m.name) return { kind: "release", name: m.name };
   if (key) {
     const drifted = keys?.image?.drift ? keys.image : keys?.replicas?.drift ? keys.replicas : null;

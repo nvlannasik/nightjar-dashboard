@@ -106,6 +106,17 @@ describe("a model that is not there yet", () => {
     expect(screen.queryByText(/^Git as of/)).toBeNull();
   });
 
+  it("on a page that stays open with an old model the asks start again after 5 minutes, twelve at a time", async () => {
+    const old = { model: { ...modelAnswer.model!, snapshot: { ...modelAnswer.model!.snapshot, at: new Date(Date.parse(NOW) - 3 * 3_600_000).toISOString() } } };
+    const { seen } = await open({ model: () => json(200, old) });
+    for (let i = 0; i < 14; i++) await advance(5000);
+    await waitFor(() => expect(asks(seen)).toBe(13));
+    await advance(4 * 60_000);
+    expect(asks(seen)).toBe(13);
+    await advance(2 * 60_000);
+    await waitFor(() => expect(asks(seen)).toBeGreaterThan(13));
+  });
+
   it("asks at most twelve times more, and then says Git was not read", async () => {
     const { seen } = await open({ model: () => json(200, noModelYet) });
     for (let i = 0; i < 14; i++) await advance(5000);

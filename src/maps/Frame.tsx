@@ -44,9 +44,9 @@ function useWidth(ref: React.RefObject<HTMLElement | null>): number | null {
   return w;
 }
 
-function Flow({ nodes, edges, nodeTypes, compact, label, width, height, map }: { nodes: Node[]; edges: Edge[]; nodeTypes: NodeTypes; compact: boolean; label: string; width: number; height: number; map: Size }) {
+function Flow({ nodes, edges, nodeTypes, compact, touch, label, width, height, map }: { nodes: Node[]; edges: Edge[]; nodeTypes: NodeTypes; compact: boolean; touch: boolean; label: string; width: number; height: number; map: Size }) {
   // A card is a link: it takes a tap whatever the width, and a finger on it scrolls the frame rather than moving it. A node that says it is not draggable (a lane's name) is left as it is.
-  const [shown, , onNodesChange] = useNodesState(nodes.map((n) => (n.draggable === false ? n : { ...n, draggable: !compact, style: { ...n.style, pointerEvents: "all" as const } })));
+  const [shown, , onNodesChange] = useNodesState(nodes.map((n) => (n.draggable === false ? n : { ...n, draggable: !compact && !touch, style: { ...n.style, pointerEvents: "all" as const } })));
   const rf = useReactFlow();
   // The map is fitted once its cards are measured (they are not drawn before), and again when the frame's width changes.
   const measured = useNodesInitialized();
@@ -54,6 +54,8 @@ function Flow({ nodes, edges, nodeTypes, compact, label, width, height, map }: {
   // A card the keyboard reaches is brought into the frame (narrow, the browser scrolls the frame itself; wide, the library draws the map, so it pans it).
   const bring = (e: React.FocusEvent) => {
     if (compact) return;
+    // only a keyboard focus brings the card in: a press on a cut card is still a click
+    try { if (!(e.target as Element).matches(":focus-visible")) return; } catch { /* no :focus-visible: treat as keyboard */ }
     const id = (e.target as Element).closest<HTMLElement>(".react-flow__node")?.dataset.id;
     const n = id ? rf.getNode(id) : undefined;
     // the browser also scrolls a frame that hides its overflow to a focused card: the map is moved by the library, not by that
@@ -69,7 +71,7 @@ function Flow({ nodes, edges, nodeTypes, compact, label, width, height, map }: {
       aria-label={label}
       // Nothing here connects, deletes or selects: the map shows, and a node is a link.
       nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} deleteKeyCode={null} disableKeyboardA11y
-      nodesDraggable={!compact} panOnDrag={!compact} zoomOnPinch={!compact} zoomOnDoubleClick={false}
+      nodesDraggable={!compact && !touch} panOnDrag={!compact && !touch} zoomOnPinch={!compact && !touch} zoomOnDoubleClick={false}
       // The wheel is never the map's: a map that takes the scroll traps a reader who is on the way to what is below it. With
       // preventScrolling off the library lets through only a wheel event that carries ctrlKey, so Ctrl is the key (Cmd and a mouse wheel
       // carry none): that is what the legend says.
@@ -98,6 +100,8 @@ export function MapFrame({ nodes, edges, nodeTypes, label, anchor }: { nodes: No
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box);
   const size = useMemo(() => boundsOf(nodes), [nodes]);
+  // A touch screen never drags a card, at any width: a finger scrolls the page (the zoom buttons stay).
+  const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)").matches ?? false, []);
   const compact = width !== null && width / size.width < READABLE;
   const height = compact ? size.height : Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, size.height));
   // New data re-lays the map out, and so drops a reader's drags: what was moved by hand would overlap what came.
@@ -111,14 +115,14 @@ export function MapFrame({ nodes, edges, nodeTypes, label, anchor }: { nodes: No
   const dense = nodes.filter((n) => n.type !== "head").length > MANY_CARDS;
   const after = useRef<HTMLSpanElement>(null);
   return (
-    <div className="nj-map" data-compact={compact || undefined}>
+    <div className="nj-map" data-compact={compact || undefined} data-touch={touch || undefined}>
       {dense && <a className="nj-skip" href="#" onClick={(e) => { e.preventDefault(); after.current?.focus(); }}>Skip the map</a>}
       <div className="nj-map__scroll" ref={box} {...(dense ? { tabIndex: 0, role: "group", "aria-label": label } : {})}>
         <div className="nj-map__canvas" style={{ height, width: compact ? size.width : undefined }}>
           {width !== null && (
             <Dense value={dense}>
               <ReactFlowProvider key={`${compact}-${seen.n}`}>
-                <Flow nodes={nodes} edges={edges} nodeTypes={nodeTypes} compact={compact} label={label} width={width} height={height} map={size} />
+                <Flow nodes={nodes} edges={edges} nodeTypes={nodeTypes} compact={compact} touch={touch} label={label} width={width} height={height} map={size} />
               </ReactFlowProvider>
             </Dense>
           )}

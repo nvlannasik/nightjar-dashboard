@@ -116,6 +116,15 @@ describe("the Declared in column", () => {
     expect(declared(x, "shop", at(key("0.0.1", true))).kind).toBe("git");
     expect(declared(x, "shop", at(key("1.1.0", false))).kind).toBe("git");
   });
+  it("an image pinned by digest is compared by its whole digest; a rejected image line takes the replicas line of the target with it", () => {
+    const rel = { type: "helmrelease" as const, name: "report", namespace: "shop", chart: null, path: null };
+    const d = `sha256:${"ab".repeat(32)}`;
+    const x = wl("worker", 1, 1, `registry.example/worker@${d}`, rel);
+    const key = (git_value: string, k = "image.tag") => ({ path: "p.yaml", line: 3, key: k, git_value, drift: false });
+    const at = (image: ReturnType<typeof key>, replicas: ReturnType<typeof key> | null = null): Git => ({ state: "read", model: { ...model, change_at: { "wl/shop/worker": { image, replicas } } } });
+    expect(declared(x, "shop", at(key(d))).kind).toBe("git");
+    expect(declared(x, "shop", at(key("sha256:other"), key("1", "replicas")))).toEqual({ kind: "release", name: "report" });
+  });
   it("a workload no release owns is that whether or not Git was read", () => {
     expect(declared(w("debug-shell"), "shop", { state: "reading", model: null }).kind).toBe("unmanaged");
   });

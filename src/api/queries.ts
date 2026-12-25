@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, call } from "./client";
 import type { operations } from "./schema";
 
@@ -93,14 +93,27 @@ export const MODEL_STALE_MS = 5 * 60_000;
 export function useClusterModel(name: string, enabled = true) {
   const asked = useRef(0);
   const [count, setCount] = useState(0);
+  const last = useRef(0);
   const q = useQuery({
     queryKey: ["cluster", name, "model"], enabled,
-    queryFn: () => { asked.current += 1; setCount(asked.current); return call(api.GET("/clusters/{name}/model", { params: { path: { name } } })); },
+    queryFn: () => { asked.current += 1; last.current = Date.now(); setCount(asked.current); return call(api.GET("/clusters/{name}/model", { params: { path: { name } } })); },
     refetchInterval: (query) => {
       const m = query.state.data?.model;
       const old = !!m && Date.now() - Date.parse(m.snapshot.at) > MODEL_STALE_MS;
       return (m === null || old) && asked.current <= MODEL_ASKS ? MODEL_WAIT_MS : false;
     },
   });
+  // A page that stays open with an old model asks again: after 5 minutes the twelve start over, and never in a hidden tab.
+  const { refetch, data } = q;
+  useEffect(() => {
+    const old = !!data?.model && Date.now() - Date.parse(data.model.snapshot.at) > MODEL_STALE_MS;
+    if (!enabled || !old) return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "hidden" || asked.current <= MODEL_ASKS || Date.now() - last.current < MODEL_STALE_MS) return;
+      asked.current = 0;
+      void refetch();
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [enabled, data, refetch]);
   return { ...q, waiting: q.data === undefined ? q.isPending : q.data.model === null && count <= MODEL_ASKS };
 }

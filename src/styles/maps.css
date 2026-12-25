@@ -7,7 +7,7 @@
 .nj-map__scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .nj-map__canvas { position: relative; }
 .nj-map .react-flow { --xy-background-color: transparent; --xy-background-pattern-dots-color: var(--line); --xy-attribution-background-color: transparent; font: inherit; }
-.nj-map[data-compact] .react-flow__pane { touch-action: auto; cursor: default; }
+.nj-map:is([data-compact], [data-touch]) .react-flow__pane { touch-action: auto; cursor: default; }
 .nj-map .react-flow__handle { opacity: 0; pointer-events: none; min-width: 0; min-height: 0; width: 1px; height: 1px; }
 .nj-map .nj-edge .react-flow__edge-path { fill: none; stroke: var(--line-control); stroke-width: 1.5; }
 .nj-map .nj-edge--off .react-flow__edge-path { stroke-dasharray: 3 5; }

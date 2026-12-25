@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRow
 import { NotFoundHere } from "./hosts/NotFoundHere";
 import { Budget, leaseWord } from "./hosts/Budget";
 import { Disk, HostName } from "./hosts/HostTable";
+import { saysNoReport } from "../lib/hosts";
 import { fmtMi, k8sWords, notAsked, reasonWords, type Card, type Group } from "./hosts/facts";
 import { UnreadLines } from "./hosts/Panels";
 import { fmtElapsed } from "../lib/format";
@@ -22,6 +23,8 @@ export function headline(g: Group): string {
   if (!g.reachable) return notAsked(g) ? `The agent has no connection to ${g.name}` : `${g.name} did not answer`;
   const planes = g.cards.filter((c) => c.control_plane);
   const known = planes.filter((c) => c.host && !c.host.stale);
+  // No plane has a report, and no flag says why: the rows were not read.
+  if (planes.length > 0 && planes.every((c) => !c.host && !saysNoReport(c))) return `The memory of ${g.name}'s control plane could not be read`;
   if (g.cards.length === 0) return `No node of ${g.name} is known`;
   if (known.length === 0) return planes.length === 0 ? `${g.name} has ${lower(g.cards.length)} ${g.cards.length === 1 ? "node" : "nodes"} and none is known as a control plane` : `No control plane node of ${g.name} reports its memory now`;
   const least = known.reduce((a, b) => (b.host!.available_mi < a.host!.available_mi ? b : a));

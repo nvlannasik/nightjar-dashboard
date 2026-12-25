@@ -42,7 +42,7 @@ describe("the headline", () => {
   it("a cluster that did not answer, one with no node, one whose control plane has not reported", () => {
     expect(headline(fleet.clusters[1]!)).toBe("stg did not answer");
     expect(headline({ ...dev, cards: [] })).toBe("No node of dev is known");
-    expect(headline({ ...dev, cards: dev.cards.map((c) => ({ ...c, host: null })) })).toBe("No control plane node of dev reports its memory now");
+    expect(headline({ ...dev, cards: dev.cards.map((c) => ({ ...c, host: null, flags: [{ text: "no devops-vm-agent reports here", tone: "warning" as const }] })) })).toBe("No control plane node of dev reports its memory now");
     expect(headline({ ...dev, cards: dev.cards.filter((c) => !c.control_plane) })).toBe("dev has two nodes and none is known as a control plane");
   });
   it("who holds which role is the lede", () => {

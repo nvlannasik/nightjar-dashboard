@@ -51,6 +51,13 @@ describe("the fleet says fine only for what was read", () => {
     expect(row).toHaveTextContent("Kubernetes does not list it as a node of this cluster.");
     expect(row).not.toHaveTextContent("Kubernetes was not read");
   });
+  it("with the host rows unread a cordoned node still says there is no report", async () => {
+    const f = noHostRows();
+    f.clusters[0]!.cards[1]!.flags = [{ text: "cordoned", tone: "warning" }];
+    api(f);
+    await open();
+    expect(within(screen.getByRole("table", { name: "Hosts that need a look" })).getAllByRole("row")[1]).toHaveTextContent("No report.");
+  });
   it("says what is missing in What to know", async () => {
     api(noHostRows());
     await open();

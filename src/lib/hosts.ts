@@ -17,6 +17,8 @@ const QUIET = new Set(["", "ok"]);
 export const needsLook = (c: Card): boolean => c.flags.some((f) => !QUIET.has(f.tone));
 
 /** What of a host was not read: the agent leaves a flag out for what it could not read, so no flag is not "fine". */
+/** A flag of the agent that already says why there is no report. */
+export const saysNoReport = (c: Card): boolean => c.flags.some((f) => f.text === "no devops-vm-agent reports here" || /^agent v\S+ sends no snapshot$/.test(f.text));
 export const notANode = (c: Card): boolean => c.flags.some((f) => f.text === "not a node of this cluster");
 export const missing = (c: Card): string[] => [
   ...(c.host ? [] : ["no report"]),

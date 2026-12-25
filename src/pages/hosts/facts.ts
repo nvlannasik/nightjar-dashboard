@@ -1,6 +1,6 @@
 import type { components } from "../../api/schema";
 import { fmtElapsed } from "../../lib/format";
-import { enc, fmtMi, missing, needsLook, notANode, standing } from "../../lib/hosts";
+import { enc, fmtMi, missing, needsLook, saysNoReport, standing } from "../../lib/hosts";
 import { andList, cap, count } from "../../lib/words";
 
 export { enc, fmtMi, missing, needsLook, standing };
@@ -116,7 +116,7 @@ export const noAgentFlag = (c: Card): boolean => c.flags.some((f) => f.text === 
 /** Why a host needs a look, in words, worst first, then what of it was not read: the same lines on the fleet's table and on the host's own page. */
 export function reasonsOf(c: Card): string[] {
   // A flag already says why there is no report; what else was not read is said after the flags.
-  const gaps = missing(c).filter((g) => c.flags.length === 0 || g !== "no report");
+  const gaps = missing(c).filter((g) => g !== "no report" || !saysNoReport(c));
   return [...c.flags.map((f) => flagWords(f.text)), ...gaps.map((g) => `${cap(g)}.`)];
 }
 

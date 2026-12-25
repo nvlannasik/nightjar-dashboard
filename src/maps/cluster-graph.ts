@@ -1,6 +1,6 @@
 import type { Declared, Git, Ns, Wl } from "../lib/cluster";
 import { declared, readyWords, stateOf } from "../lib/cluster";
-import { safeHref } from "../lib/safeHref";
+import { hostHref } from "../lib/safeHref";
 import { plural } from "../lib/words";
 
 export type Lane = "host" | "service" | "workload" | "declared";
@@ -15,8 +15,6 @@ export type ClusterGraph = { nodes: ClusterNode[]; edges: ClusterEdge[]; left: s
 export const wlKey = (w: Wl): string => `${w.kind}/${w.name}`;
 export const rowId = (w: Wl): string => `w-${w.kind}-${w.name}`;
 
-// A card is a link to a web address only for a plain host name: "*", a wildcard or anything with a scheme in it is shown as text.
-const hrefOf = (host: string): string | null => (/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(host) ? safeHref(`https://${host}`) : null);
 
 const DECLARED: Record<Declared["kind"], { title: string; sub: (d: Declared) => string }> = {
   git: { title: "Git", sub: (d) => (d.kind === "git" && d.says ? "drifted" : "in step") },
@@ -55,7 +53,7 @@ export function buildClusterGraph(ns: Ns, git: Git): ClusterGraph {
       const id = `host/${h}`;
       if (!placed.has(id)) {
         placed.add(id);
-        const href = hrefOf(h);
+        const href = hostHref(h);
         nodes.push({ id, lane: "host", row: at++, title: h === "*" ? "any host" : h, sub: ingressOf(h), tone: null, link: href ? { href } : null });
       }
       edge(id, `svc/${svc}`);

@@ -2,7 +2,7 @@ import { fmtElapsed } from "../../lib/format";
 import { useNow } from "../../lib/useNow";
 import { rowId } from "../../maps/cluster-graph";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
-import { bareServices, reachedAt } from "./reach";
+import { bareServices, reachedAt, type Line } from "./reach";
 import { declared, readyWords, stateOf, shortImage, unmanaged, type Declared, type Git, type Ns, type Wl } from "../../lib/cluster";
 
 /** What someone acts on first: short of the pods it wants, then what is not managed by Flux or Helm, then the rest as the namespace lists them. */
@@ -24,9 +24,9 @@ function Where({ d }: { d: Declared }) {
   }
 }
 
-function Reach({ lines }: { lines: string[] }) {
+function Reach({ lines }: { lines: Line[] }) {
   if (lines.length === 0) return <span className="nj-muted">no Service lists it</span>;
-  return <ul className="nj-flags">{lines.map((l) => <li key={l} className="nj-mono" translate="no">{l}</li>)}</ul>;
+  return <ul className="nj-flags">{lines.map((l) => <li key={l.text} className="nj-mono" translate="no">{l.href ? <a className="nj-link" href={l.href} target="_blank" rel="noopener noreferrer">{l.text}<span className="nj-sr">, opens in a new tab</span></a> : l.text}</li>)}</ul>;
 }
 
 /** The table: every workload with what it runs and where it is declared, the ones that are not ready first. */
