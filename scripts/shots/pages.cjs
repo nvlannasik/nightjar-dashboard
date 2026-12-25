@@ -29,6 +29,7 @@ const ALL = [
   ["skill-long", `/context/${"playbook-" + "x".repeat(110)}`, "twelve"], ["skill-missing", "/context/nope"],
   ["harness", "/harness"], ["harness-quiet", "/harness", "real"], ["harness-none", "/harness", "empty"], ["harness-odd", "/harness", "twelve"],
   ["check", "/harness/iteration-ceiling"], ["check-nudge", "/harness/log-gap"], ["check-none", "/harness/deadline", "empty"], ["check-missing", "/harness/nope-nope"],
+  ["bench", "/bench"], ["bench-odd", "/bench", "real"], ["bench-none", "/bench", "empty"], ["bench-long", "/bench", "twelve"],
   ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
 ];
 

@@ -28,3 +28,12 @@ code.nj-clip { font-size: 14px; }
 /* a decision of one check: the incident it was in, what it came to, the conversation */
 .nj-row > .nj-row__says { flex: 1 0 200px; min-width: 0; overflow-wrap: anywhere; }
 .nj-row > .nj-row__go { flex: none; }
+/* the benchmark: a finding with its icon on top of the line, a reason as the agent wrote it, a model with its bar */
+.nj-line--top { align-items: flex-start; flex-wrap: nowrap; }
+.nj-line__icon { display: flex; padding-top: 1px; }
+.nj-block-line { display: block; }
+.nj-why { overflow-wrap: anywhere; }
+.nj-model { display: grid; gap: 6px; }
+.nj-model__head { justify-content: space-between; flex-wrap: nowrap; }
+.nj-model__name { min-width: 0; overflow-wrap: anywhere; }
+.nj-table thead th small { display: block; font-weight: 400; overflow-wrap: anywhere; }

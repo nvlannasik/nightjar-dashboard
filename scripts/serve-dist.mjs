@@ -26,6 +26,7 @@ import * as cx from "../src/test/cluster.ts";
 import * as mm from "../src/test/memory.ts";
 import * as ag from "../src/test/agent.ts";
 import * as gt from "../src/test/gates.ts";
+import * as bn from "../src/test/bench.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -149,6 +150,9 @@ function harnessApi(path) {
   return [200, night === "empty" ? { ...gt.harnessGateNone, name } : g];
 }
 
+// The benchmark, by the same state: the drawn history, one whole run of an old date with a case nobody named, none, and 120-character names.
+const benchNow = () => ({ real: bn.benchOdd, empty: bn.benchNone, twelve: bn.benchLong }[night] ?? bn.bench);
+
 const UNAVAILABLE = { error: { code: "unavailable", message: "store down" } };
 const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
@@ -217,6 +221,7 @@ function fixtureApi(method, url) {
     case /^\/clusters\/[^/]+\/hosts$/.test(path): return hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     case /^\/hosts\/[^/]+$/.test(path): return hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     case path.startsWith("/memory/"): return memory(path, url.searchParams);
+    case path === "/bench/history": return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : [200, benchNow()];
     case path === "/harness" || path.startsWith("/harness/"): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : harnessApi(path);
     case path.startsWith("/agent/"): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : agentApi(path);
     case path === "/clusters": return [200, clustersNow()];

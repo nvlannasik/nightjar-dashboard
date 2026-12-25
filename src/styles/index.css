@@ -3,7 +3,7 @@
    belongs to a page still to come, and is listed here, so that the next page finds its parts ready and nobody deletes them:
      memory      .nj-good (base.css)
      conversations  .nj-ask (parts.css), .nj-talk .nj-said .nj-said__who .nj-said__text .nj-trace (prose.css)
-     benchmark   .nj-dots (parts.css) */
+*/
 @import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
 @import "./tokens.css";
