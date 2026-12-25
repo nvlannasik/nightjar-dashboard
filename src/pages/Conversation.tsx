@@ -21,7 +21,7 @@ function Body({ t, now }: { t: T; now: Date }) {
         lede={t.held ? "What the agent holds of this conversation: what was said, and each call it made with what came back." : `The agent no longer has the messages of this thread.${t.incident ? ` The incident it was opened for is in the pane.` : ""}`} />
       <Split side="right">
         <Page>
-          {t.held && (t.messages.length === 0 ? <p className="nj-muted">The conversation holds no message.</p> : <div className="nj-talk">{t.messages.map((m, i) => <Turn key={i} m={m} opening={i === 0} hasIncident={t.incident !== null} />)}</div>)}
+          {t.held && (t.messages.length === 0 ? <p className="nj-muted">The conversation holds no message.</p> : <div className="nj-talk">{t.messages.map((m, i) => <Turn key={i} m={m} opening={i === 0} />)}</div>)}
         </Page>
         <ThreadPane t={t} now={now} />
       </Split>

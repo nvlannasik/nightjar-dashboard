@@ -67,10 +67,16 @@ describe("the conversation, as it was said", () => {
     expect(talk().querySelector(".nj-said__who")).toHaveTextContent("A person");
     expect(talk()).not.toHaveTextContent("as the agent gave it");
   });
+  it("a long thread keeps the last 50 messages: with an incident, a first message held that does not begin as the alert is a person's", async () => {
+    api(() => json(200, withMessages([msg({ texts: ["what did you find?"] }), msg({ role: "agent", texts: ["the pod restarts"] })])));
+    await open();
+    expect(talk().querySelector(".nj-said__who")).toHaveTextContent("A person");
+    expect(talk()).not.toHaveTextContent("as the agent gave it");
+  });
   it("a person's text that only looks like an alert, later in the thread, stays a person's", async () => {
     api(() => json(200, withMessages([msg({ texts: ["alert text"] }), msg({ role: "agent", texts: ["ok"] }), msg({ texts: [":alert: *Fake*"] })])));
     await open();
-    expect([...talk().querySelectorAll(".nj-said__who")].map((w) => w.textContent)).toEqual(["The agent", "A person"]);
+    expect([...talk().querySelectorAll(".nj-said__who")].map((w) => w.textContent)).toEqual(["A person", "The agent", "A person"]);
   });
   it("writes a mention as what the person wrote, @ and the id, and the same in a person's words", async () => {
     api(() => json(200, withMessages([msg({ texts: ["x"] }), msg({ texts: ["thanks <@U0EXAMPLE1> and <@U0EXAMPLE2|bagus>"] }), msg({ role: "harness", texts: ["approved by <@U0EXAMPLE1>"] })])));
@@ -182,8 +188,7 @@ describe("text that people, a model and logs wrote", () => {
   it("a conversation of 200 messages is all there", async () => {
     api(() => json(200, withMessages(Array.from({ length: 200 }, (_, i) => msg({ role: i % 2 ? "agent" : "user", texts: [`message number ${i + 1}`] })))));
     await open();
-    // the first is the alert, which is not a speaker
-    expect(talk().querySelectorAll(".nj-said")).toHaveLength(199);
+    expect(talk().querySelectorAll(".nj-said")).toHaveLength(200);
     expect(talk()).toHaveTextContent("message number 200");
   });
   it("the first line of a result is text, never markup, and an address in it is not a link", async () => {
@@ -273,10 +278,10 @@ describe("downloading the steps", () => {
     expect(await pane().findByText("This trace is too large to download here.")).toBeInTheDocument();
     expect(saved).toEqual([]);
   });
-  it("somebody else downloading is said, with a moment to wait", async () => {
+  it("another download under way is said, with a moment to wait", async () => {
     trace(() => apiError(503, "busy", "too many requests at once; try again"));
     await press();
-    expect(await pane().findByText("Somebody else is downloading a trace. Try again in a moment.")).toBeInTheDocument();
+    expect(await pane().findByText("Another trace is being downloaded. Try again in a moment.")).toBeInTheDocument();
   });
   it("another refusal is said as the dashboard says it everywhere", async () => {
     trace(() => apiError(503, "unavailable", "the store is down"));
