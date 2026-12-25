@@ -14,10 +14,13 @@ import { CannotOpen } from "./CannotOpen";
 import { Account } from "../pages/Account";
 import { AlertKey } from "../pages/AlertKey";
 import { AlertMemory } from "../pages/AlertMemory";
+import { Benchmark } from "../pages/Benchmark";
 import { Conversation } from "../pages/Conversation";
 import { Context } from "../pages/Context";
 import { Conversations } from "../pages/Conversations";
 import { Digests } from "../pages/Digests";
+import { Harness } from "../pages/Harness";
+import { HarnessGate } from "../pages/HarnessGate";
 import { Incident } from "../pages/Incident";
 import { Host } from "../pages/Host";
 import { HostCluster } from "../pages/HostCluster";
@@ -117,6 +120,9 @@ const routes: RouteObject[] = [
                 { path: "memory/threads/:ts", element: <RequireRole min="developer"><Conversation /></RequireRole> },
                 { path: "context", element: <RequireRole min="developer"><Context /></RequireRole> },
                 { path: "context/:skill", element: <RequireRole min="developer"><Skill /></RequireRole> },
+                { path: "harness", element: <RequireRole min="developer"><Harness /></RequireRole> },
+                { path: "harness/:gate", element: <RequireRole min="developer"><HarnessGate /></RequireRole> },
+                { path: "bench", element: <RequireRole min="developer"><Benchmark /></RequireRole> },
                 { path: "prompt", element: <RequireRole min="developer"><Prompt /></RequireRole> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },

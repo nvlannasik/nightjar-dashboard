@@ -114,6 +114,9 @@ export function fmtDay(day: string): string {
   return Number.isFinite(t) && new Date(t).toISOString().startsWith(day) ? CAL_DAY.format(t).replace(",", "") : day;
 }
 
+/** `2026-12-22` as `Dec 22` (a calendar day, the same for every reader); text that is not a date is returned as it came. */
+export const fmtDayShort = (day: string): string => (fmtDay(day) === day ? day : new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }));
+
 /** How long, in the largest unit that still says something: "12 seconds", "1 minute", "3 hours", "2 days". */
 export function fmtElapsed(ms: number): string {
   const s = Math.floor(Math.max(0, ms) / 1000);

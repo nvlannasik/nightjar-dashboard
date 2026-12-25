@@ -11,3 +11,20 @@ code.nj-clip { font-size: 14px; }
 .nj-pattern { max-height: calc(12 * 22px + 16px); overflow: auto; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* a name or a word of a file may be as long as a line: it breaks where the line ends, in the sentence under a title and in a fixed table's row head */
 .nj-scene__lede, .nj-table--fixed tbody th { overflow-wrap: anywhere; }
+/* a bar and its number in one cell of a table; the bar is as wide as its share of the room beside the number */
+.nj-cellbar { display: flex; align-items: center; gap: 8px; }
+/* how long a model takes: the name, a track on one scale with the bar from the middle to the slowest 5%, and the words */
+.nj-lat__name { flex: 0 0 120px; min-width: 0; overflow-wrap: anywhere; }
+.nj-lat__name > * { display: block; }
+.nj-lat__track { position: relative; height: 24px; }
+.nj-lat__track::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 2px; background: var(--line); }
+.nj-lat__track > i { position: absolute; top: 8px; height: 8px; border-radius: 4px; }
+.nj-lat__track > .nj-lat__mark { top: 5px; width: 4px; height: 14px; border-radius: 2px; }
+.nj-lat__says { flex: 0 1 290px; text-align: right; }
+@container app (max-width: 599px) { .nj-lat__says { flex-basis: 100%; text-align: left; } }
+/* the name of a row of a table is a link that reads as the name */
+.nj-titlelink { color: inherit; text-decoration: none; }
+.nj-titlelink:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* a decision of one check: the incident it was in, what it came to, the conversation */
+.nj-row > .nj-row__says { flex: 1 0 200px; min-width: 0; overflow-wrap: anywhere; }
+.nj-row > .nj-row__go { flex: none; }

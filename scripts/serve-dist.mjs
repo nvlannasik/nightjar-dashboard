@@ -25,6 +25,7 @@ import * as tp from "../src/test/topology.ts";
 import * as cx from "../src/test/cluster.ts";
 import * as mm from "../src/test/memory.ts";
 import * as ag from "../src/test/agent.ts";
+import * as gt from "../src/test/gates.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -138,6 +139,16 @@ function agentApi(path) {
   return skill ? [200, skill] : [404, NOT_FOUND];
 }
 
+// The checks around the model, by the same state: the drawn week, a quiet one, none, and 120-character names.
+// A check's page: the step limit has days of its own, log-gap a nudge and its fates, deadline none; another name of the closed list has the step limit's days.
+function harnessApi(path) {
+  if (path === "/harness") return [200, { drawn: gt.harness, real: gt.harnessQuiet, empty: gt.harnessNone, twelve: gt.harnessOdd }[night] ?? gt.harness];
+  const name = decodeURIComponent(path.split("/")[3] ?? "");
+  if (!gt.GATE_NAMES.includes(name)) return [404, NOT_FOUND];
+  const g = { "iteration-ceiling": gt.harnessGate, "log-gap": gt.harnessGateNudge }[name] ?? { ...gt.harnessGateNone, name };
+  return [200, night === "empty" ? { ...gt.harnessGateNone, name } : g];
+}
+
 const UNAVAILABLE = { error: { code: "unavailable", message: "store down" } };
 const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
@@ -206,6 +217,7 @@ function fixtureApi(method, url) {
     case /^\/clusters\/[^/]+\/hosts$/.test(path): return hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     case /^\/hosts\/[^/]+$/.test(path): return hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     case path.startsWith("/memory/"): return memory(path, url.searchParams);
+    case path === "/harness" || path.startsWith("/harness/"): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : harnessApi(path);
     case path.startsWith("/agent/"): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : agentApi(path);
     case path === "/clusters": return [200, clustersNow()];
     case /^\/clusters\/[^/]+\/(inventory|model)$/.test(path): {

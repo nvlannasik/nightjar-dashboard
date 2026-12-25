@@ -29,6 +29,10 @@ describe("nav", () => {
     expect(destOf("/context/high-error-rate")?.label).toBe("Context");
     expect(destOf("/prompt")?.label).toBe("Context");
     expect(destOf("/prompt/")?.label).toBe("Context");
+    expect(destOf("/harness")).toMatchObject({ label: "Harness", min: "developer" });
+    expect(destOf("/harness/repeat-call")?.label).toBe("Harness");
+    expect(destOf("/bench")).toMatchObject({ label: "Benchmark", min: "developer" });
+    expect(destOf("/benchmark")).toBeNull();
     expect(destOf("/prompts")).toBeNull();
     expect(destOf("/incidentsx")).toBeNull();
     expect(destOf("/account")).toBeNull();

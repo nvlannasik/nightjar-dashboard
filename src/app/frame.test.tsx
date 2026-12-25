@@ -56,7 +56,7 @@ describe("the sidebar", () => {
     renderApp("/memory/threads");
     const rail = await findRail();
     const agent = within(rail.getByRole("navigation", { name: "Agent" }));
-    expect(agent.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("aria-current")])).toEqual([["Alert memory", null], ["Conversations", "page"], ["Context", null]]);
+    expect(agent.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("aria-current")])).toEqual([["Alert memory", null], ["Conversations", "page"], ["Context", null], ["Harness", null], ["Benchmark", null]]);
   });
   it("has the group Infrastructure with Hosts for every role, between Monitor and Admin", async () => {
     signedIn("read_only");

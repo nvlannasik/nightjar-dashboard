@@ -1,0 +1,81 @@
+import type { components } from "../../api/schema";
+import { fmtLatency } from "../../lib/format";
+import { andList, plural } from "../../lib/words";
+import { FATES, KNOWN } from "./words";
+
+type GateRow = components["schemas"]["GateRow"];
+type Llm = components["schemas"]["LlmLatency"];
+
+/** One check: what it did over the week and the 30 days (stepping in, never its three fates), and what became of it. */
+export type Check = {
+  name: string; title: string;
+  /** null: this page does not know the check; its name and its outcomes are all it shows. */
+  does: string | null;
+  d7: number; d30: number;
+  /** What became of the times it stepped in, over 30 days, one phrase for each outcome. */
+  then: string[];
+  /** What it did this week, for the headline. */
+  said: (n: number) => string;
+};
+
+const isFate = (outcome: string): boolean => outcome in FATES;
+
+/** The checks, one for each name of the rows, busiest over 30 days first; a name or an outcome the map does not know is kept as it is. */
+export function checksOf(rows: GateRow[]): Check[] {
+  const by = new Map<string, GateRow[]>();
+  for (const r of rows) by.set(r.name, [...(by.get(r.name) ?? []), r]);
+  const checks = [...by].map(([name, rs]): Check => {
+    const known = KNOWN[name];
+    const steps = (r: GateRow) => !isFate(r.outcome) && known?.out[r.outcome]?.steps !== false;
+    const sum = (k: "d7" | "d30") => rs.filter(steps).reduce((n, r) => n + r[k], 0);
+    const mapped = Object.keys(known?.out ?? {});
+    // The map's order first, the three fates, then what the map does not know, by name.
+    const rank = (o: string) => (mapped.includes(o) ? mapped.indexOf(o) : isFate(o) ? 100 + Object.keys(FATES).indexOf(o) : 1000);
+    const then = rs.filter((r) => r.d30 > 0).sort((a, b) => rank(a.outcome) - rank(b.outcome) || (a.outcome < b.outcome ? -1 : 1))
+      .flatMap((r): string[] => {
+        const say = isFate(r.outcome) ? FATES[r.outcome] : known?.out[r.outcome] ? known.out[r.outcome]!.then : (n: number) => `${n} ${r.outcome}`;
+        return say ? [say(r.d30)] : [];
+      });
+    return { name, title: known?.title ?? name, does: known?.does ?? null, d7: sum("d7"), d30: sum("d30"), then,
+      said: known?.said ?? ((n) => `stepped in ${plural(n, "time", "times")} as ${name}`) };
+  });
+  return checks.sort((a, b) => b.d30 - a.d30 || (a.name < b.name ? -1 : 1));
+}
+
+/** What the page says first: the two checks with the most to say this week. */
+export function sentence(runs7: number, checks: Check[]): string {
+  if (runs7 === 0) return "No investigation ran this week";
+  const lead = `In ${plural(runs7, "investigation", "investigations")} this week`;
+  const top = checks.filter((c) => c.d7 > 0).sort((a, b) => b.d7 - a.d7 || (a.name < b.name ? -1 : 1)).slice(0, 2);
+  if (top.length === 0) return `${lead} no check had to step in`;
+  return `${lead} ${top.length === 1 ? "a check" : "the checks"} ${andList(top.map((c) => c.said(c.d7)))}`;
+}
+
+/** How many times the checks stepped in this week. */
+export const stepsThisWeek = (checks: Check[]): number => checks.reduce((n, c) => n + c.d7, 0);
+
+export type Lat = { backend: string; calls: number; middle: number; slow: number; says: string; left: number; width: number };
+
+/** The backends' latencies on one scale (the slowest 5% of the slowest backend is the whole track): where the middle stands, and how far the bar reaches. */
+export function latencies(llm: Llm[]): Lat[] {
+  const scale = Math.max(1, ...llm.map((l) => l.p95_ms));
+  const pct = (ms: number) => Math.min(100, Math.max(0, (ms / scale) * 100));
+  return llm.map((l) => ({
+    backend: l.backend, calls: l.calls, middle: l.p50_ms, slow: l.p95_ms,
+    says: `half under ${fmtLatency(l.p50_ms)}, the slowest 5% over ${fmtLatency(l.p95_ms)}`,
+    left: pct(l.p50_ms), width: Math.max(0, pct(l.p95_ms) - pct(l.p50_ms)),
+  }));
+}
+
+/** What a decision of a check was, in a few words, from its outcome (the phrase of the map without its count). */
+export function outcomeWords(name: string, outcome: string): string {
+  const say = isFate(outcome) ? FATES[outcome] : KNOWN[name]?.out[outcome]?.then;
+  if (say) return say(1).replace(/^1 /, "");
+  return outcome === "nudge" && KNOWN[name] ? "sent the model back for another round" : outcome;
+}
+
+/** A check's decisions where every outcome is a step (the map says so): only then are a day's blocks "times it stepped in". Else they are decisions, a nudge and what became of it being two. */
+export const allSteps = (name: string): boolean => {
+  const k = KNOWN[name];
+  return !!k && Object.values(k.out).every((o) => o.steps !== false && o.then !== null);
+};

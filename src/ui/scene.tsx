@@ -46,9 +46,10 @@ const KEY_STEP = new Map([["ArrowRight", 1], ["ArrowDown", 1], ["ArrowLeft", -1]
 /**
  * One block is one incident, a column of them one unit (a day), and the bird sits at the newest end. The
  * units that lead somewhere are ONE tab stop (the newest): the arrow keys, Home and End move between them,
- * Enter opens the one in focus. A unit that leads nowhere is only a picture and has no name of its own.
+ * Enter opens the one in focus. A unit that leads nowhere is only a picture and has no name of its own. `low`: no bird,
+ * for a picture that is about one thing and not about today (one check's days).
  */
-export function Perch({ units, label, bird = "awake" }: { units: Unit[]; label: string; bird?: "awake" | "asleep" }) {
+export function Perch({ units, label, bird = "awake", low = false }: { units: Unit[]; label: string; bird?: "awake" | "asleep"; low?: boolean }) {
   const open = units.filter((u) => u.to !== undefined);
   const [stop, setStop] = useState<string | null>(null);
   const tabStop = open.some((u) => u.key === stop) ? stop : open.at(-1)?.key;
@@ -76,11 +77,11 @@ export function Perch({ units, label, bird = "awake" }: { units: Unit[]; label: 
   });
   return (
     <>
-      <div className={cx("nj-perch", units.length === 0 && "nj-perch--lone")}>
+      <div className={cx("nj-perch", low && "nj-perch--wide", units.length === 0 && "nj-perch--lone")}>
         {units.length > 0 && (open.length > 0
           ? <div className="nj-units" role="group" aria-label={label} onKeyDown={move}>{cells}</div>
           : <div className="nj-units" role="img" aria-label={label}>{cells}</div>)}
-        <Bird width={units.length === 0 ? 180 : 150} className="nj-perch__bird" asleep={bird === "asleep"} />
+        {!low && <Bird width={units.length === 0 ? 180 : 150} className="nj-perch__bird" asleep={bird === "asleep"} />}
       </div>
       <div className="nj-branch" aria-hidden="true" />
     </>

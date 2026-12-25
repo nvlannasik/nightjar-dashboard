@@ -142,3 +142,13 @@ export const useAgentSkill = (name: string, enabled: boolean) =>
 /** `enabled` is false for a timestamp that cannot be one: the address says "not found" without asking. */
 export const useThread = (ts: string, enabled: boolean) =>
   useQuery({ queryKey: ["memory", "thread", ts], enabled, queryFn: () => call(api.GET("/memory/threads/{ts}", { params: { path: { ts } } })), ...live });
+
+/** What the checks around the model did and how long its calls took (developer and up: the pages sit under RequireRole). The name of the one in the incident's harness events is `useHarness`. */
+export const useHarnessStats = () => useQuery({ queryKey: ["harness"], queryFn: () => call(api.GET("/harness")), ...live });
+
+/** One check's days and last events. `enabled` is false for a name that cannot be one: the address says "not found" without asking. */
+export const useHarnessGate = (name: string, enabled: boolean) =>
+  useQuery({ queryKey: ["harness", "gate", name], enabled, queryFn: () => call(api.GET("/harness/gates/{name}", { params: { path: { name } } })), ...live });
+
+/** The benchmark's runs, as of the agent's image (a score recorded later is there after the next build): it does not change while the page is open, so it is not asked again by itself. */
+export const useBenchHistory = () => useQuery({ queryKey: ["bench"], queryFn: () => call(api.GET("/bench/history")) });

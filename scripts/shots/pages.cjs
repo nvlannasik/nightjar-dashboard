@@ -27,6 +27,8 @@ const ALL = [
   ["context", "/context"], ["context-real", "/context", "real"], ["context-unread", "/context", "empty"], ["context-over", "/context", "twelve"],
   ["prompt", "/prompt"], ["skill", "/context/high-error-rate"], ["skill-always", "/context/house-rules"], ["skill-big", "/context/rca-format", "real"],
   ["skill-long", `/context/${"playbook-" + "x".repeat(110)}`, "twelve"], ["skill-missing", "/context/nope"],
+  ["harness", "/harness"], ["harness-quiet", "/harness", "real"], ["harness-none", "/harness", "empty"], ["harness-odd", "/harness", "twelve"],
+  ["check", "/harness/iteration-ceiling"], ["check-nudge", "/harness/log-gap"], ["check-none", "/harness/deadline", "empty"], ["check-missing", "/harness/nope-nope"],
   ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
 ];
 

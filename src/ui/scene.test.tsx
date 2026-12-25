@@ -58,6 +58,13 @@ describe("Scene, a long name in the title", () => {
 describe("Perch", () => {
   const units = [unit("Dec 7", "/i?d=7"), unit("Dec 8", undefined, []), unit("Dec 9", "/i?d=9", ["critical", "warning", "lower", "plain"]), unit("Dec 10", "/i?d=10")];
   const perch = (props: Partial<React.ComponentProps<typeof Perch>> = {}) => wrap(<Perch units={units} label="Incidents per day" {...props} />);
+  it("low is wide and has no bird: a picture about one thing, not about today", () => {
+    const { container } = perch({ low: true });
+    expect(container.querySelector(".nj-perch")).toHaveClass("nj-perch--wide");
+    expect(container.querySelector(".nj-perch__bird")).toBeNull();
+    expect(container.querySelector(".nj-branch")).not.toBeNull();
+    expect(perch().container.querySelector(".nj-perch__bird")).not.toBeNull();
+  });
 
   it("is a group with a name, its units with their blocks, the bird, and the branch", () => {
     const { container } = perch();

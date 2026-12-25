@@ -23,6 +23,8 @@ export const NAV: Group[] = [
     { to: "/memory", label: "Alert memory", icon: "memory" },
     { to: "/memory/threads", label: "Conversations", icon: "conversations" },
     { to: "/context", label: "Context", icon: "context" },
+    { to: "/harness", label: "Harness", icon: "harness" },
+    { to: "/bench", label: "Benchmark", icon: "benchmark" },
   ] },
   { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: "users" }] },
 ];
