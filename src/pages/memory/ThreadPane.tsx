@@ -4,13 +4,11 @@ import type { components } from "../../api/schema";
 import { slackHref } from "../../lib/slack";
 import { Aside, Section } from "../../ui/page";
 import { Kv, Links } from "../../ui/rows";
+import { DownloadSteps } from "./DownloadSteps";
 import { At } from "../../ui/time";
 import { forgottenWords, startedAt } from "./threads";
 
 type T = components["schemas"]["Thread"];
-
-/** The steps of a conversation, whole: a plain link to the agent's own answer, which the session's cookie lets through. */
-const traceHref = (ts: string): string => `${window.location.origin}/api/v1/traces/${encodeURIComponent(ts)}`;
 
 /** What a conversation is: its incident, its length, how long it is kept, its playbooks, and the ways on. */
 export function ThreadPane({ t, now }: { t: T; now: Date }) {
@@ -35,10 +33,9 @@ export function ThreadPane({ t, now }: { t: T; now: Date }) {
         </Section>
       )}
       <Section title="Elsewhere">
-        <Links items={[
-          ...(slack ? [{ label: "Slack thread", href: slackHref(slack), icon: "thread" as const }] : []),
-          { label: "Download the steps", href: traceHref(t.thread_ts), icon: "download" as const },
-        ]} />
+        {slack && <Links items={[{ label: "Slack thread", href: slackHref(slack), icon: "thread" }]} />}
+        {inc.isError && <p className="nj-muted nj-small" role="status">The Slack thread's address could not be read.</p>}
+        <DownloadSteps ts={t.thread_ts} />
       </Section>
     </Aside>
   );

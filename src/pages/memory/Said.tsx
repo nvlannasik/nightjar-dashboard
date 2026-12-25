@@ -8,6 +8,9 @@ import { Long } from "./Long";
 const FENCE = /(```[^\n`]*\n[\s\S]*?```)/;
 const FENCED = /^```[^\n`]*\n([\s\S]*?)\n?```$/;
 
+/** `<@U0EXAMPLE1>` is how Slack stores a mention; the person wrote "@" and a name, and the record carries only the id (or a label after a bar). */
+export const mentions = (text: string): string => text.replace(/<@([A-Z0-9]+)(?:\|([^>]*))?>/g, (_m, id: string, label?: string) => `@${label || id}`);
+
 /** What was written, as Slack shows it (bold, italics, code), line breaks kept, and nothing that is not text. */
 export function Written({ text }: { text: string }): ReactNode {
   return text.split(FENCE).map((part, i) => {
@@ -27,7 +30,7 @@ export function Said({ who, face, texts }: { who: string; face: "person" | "agen
       </span>
       <div>
         <p className="nj-said__who">{who}</p>
-        {texts.map((t, i) => <Long key={i} text={t}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
+        {texts.map((t, i) => <Long key={i} text={mentions(t)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
       </div>
     </div>
   );
@@ -35,13 +38,13 @@ export function Said({ who, face, texts }: { who: string; face: "person" | "agen
 
 /** What the code around the model wrote, in its own words, as a line between the speakers. */
 export const Harness = ({ text }: { text: string }) => (
-  <Long text={text}>{(shown) => <p className="nj-marker"><span className="nj-pre">The harness wrote: {inlineMrkdwn(shown)}</span></p>}</Long>
+  <Long text={mentions(text)}>{(shown) => <p className="nj-marker"><span className="nj-pre">The harness wrote: {inlineMrkdwn(shown)}</span></p>}</Long>
 );
 
 /** The text the agent wrote from the alert and gave the model first: not a person's, so it carries the harness' mark. */
 export const Alert = ({ texts }: { texts: string[] }) => (
   <>
     <p className="nj-marker">The alert, as the agent gave it to the model</p>
-    {texts.map((t, i) => <Long key={i} text={t}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
+    {texts.map((t, i) => <Long key={i} text={mentions(t)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
   </>
 );

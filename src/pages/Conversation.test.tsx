@@ -278,17 +278,22 @@ describe("downloading the steps", () => {
     await press();
     expect(await pane().findByText("Somebody else is downloading a trace. Try again in a moment.")).toBeInTheDocument();
   });
-  it("another refusal is said in the API's words", async () => {
+  it("another refusal is said as the dashboard says it everywhere", async () => {
     trace(() => apiError(503, "unavailable", "the store is down"));
     await press();
-    expect(await pane().findByText(/The store is down|store is down/i)).toBeInTheDocument();
+    expect(await pane().findByText("The agent is running but could not read this. Try again in a minute.")).toBeInTheDocument();
   });
   it("a second press while it is under way sends nothing more", async () => {
     let n = 0;
-    trace(() => { n++; return json(200, { events: [] }); });
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    trace(async () => { n++; await gate; return json(200, { events: [] }); });
     await open();
     const b = pane().getByRole("button", { name: "Download the steps" });
-    await userEvent.dblClick(b);
+    await userEvent.click(b);
+    await userEvent.click(b);
+    await userEvent.keyboard("{Enter}");
+    release();
     await waitFor(() => expect(saved.length).toBeGreaterThan(0));
     expect(n).toBe(1);
   });
