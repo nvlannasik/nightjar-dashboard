@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROLE_WORD, rolesFrom } from "../auth/roles";
+import { ROLE_MAY, ROLE_WORD, rolesFrom } from "../auth/roles";
 import { destOf, groupsFor, NAV, TABS, tabOf } from "./nav";
 
 describe("nav", () => {
@@ -55,5 +55,19 @@ describe("nav", () => {
     expect(ROLE_WORD).toEqual({ read_only: "reader", developer: "developer", admin: "admin" });
     expect(rolesFrom("admin")).toBe("admins");
     expect(rolesFrom("developer")).toBe("developers and admins");
+  });
+  it("the words for what a role may see name every destination that needs it, in the card and in the lede", () => {
+    // a destination added to NAV without a phrase here fails, so that nobody is told less than they can open
+    const phrase: Record<string, string> = {
+      "Alert memory": "alert memory", Conversations: "conversations", Context: "rules and playbooks", Harness: "harness", Benchmark: "benchmark",
+      People: "who may do what", Users: "manages",
+    };
+    for (const g of NAV.filter((x) => x.min !== "read_only")) {
+      for (const d of g.items) {
+        expect(phrase[d.label], `a phrase for ${d.label}`).toBeDefined();
+        expect(ROLE_MAY[g.min].card.toLowerCase(), `${d.label} in the card of ${g.min}`).toContain(phrase[d.label]);
+        expect(ROLE_MAY[g.min].lede.toLowerCase(), `${d.label} in the lede of ${g.min}`).toContain(phrase[d.label]);
+      }
+    }
   });
 });

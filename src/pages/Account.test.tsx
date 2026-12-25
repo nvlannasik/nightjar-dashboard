@@ -71,8 +71,8 @@ describe("Account", () => {
     const at = (o: Parameters<typeof meOf>[0]) => { mockApi({ "GET /auth/me": () => json(200, meOf(o)) }); renderApp("/account"); };
     it.each([
       ["read_only", "A reader sees incidents, postmortems, digests, hosts, and what runs in the clusters."],
-      ["developer", "A developer also sees how the agent worked on an incident, the alert memory and the conversations it holds."],
-      ["admin", "An admin also approves fixes and manages accounts."],
+      ["developer", "A developer also sees how the agent worked on an incident, its alert memory and conversations, its rules and playbooks, how its harness works, and the benchmark."],
+      ["admin", "An admin also approves fixes, sees who may do what, and manages accounts."],
     ] as const)("%s: the name, and what the role may do in one sentence", async (role, may) => {
       at({ role, display_name: "Alice Example" });
       expect(await screen.findByRole("heading", { level: 1, name: "Alice Example" })).toBeInTheDocument();
