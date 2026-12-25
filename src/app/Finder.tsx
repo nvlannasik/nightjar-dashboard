@@ -7,7 +7,7 @@ import type { components } from "../api/schema";
 import { useHosts, useIncidents } from "../api/queries";
 import { fmtElapsed } from "../lib/format";
 import { progressView } from "../lib/progress";
-import { enc, fmtMi } from "../pages/hosts/facts";
+import { enc, fmtMi, missing } from "../lib/hosts";
 import { titleOf } from "../lib/titles";
 import { useNow } from "../lib/useNow";
 import { Icon, type IconName } from "../ui/icon";
@@ -74,8 +74,8 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
   const done = () => closeFinder();
   const open = useIncidents({ state: "open" }, { live: false });
   const found = useIncidents({ q: term }, { live: false, enabled: term.length >= FROM });
-  // Asked for only while the finder is open (this body is not mounted otherwise), and from the entry the Hosts page keeps.
-  const hosts = useHosts();
+  // Asked for only once something is typed, and from the entry the Hosts page keeps.
+  const hosts = useHosts(typed.trim() !== "");
   const readingHosts = typed.trim() !== "" && hosts.isPending;
   const searching = readingHosts || (typed.trim().length >= FROM && (found.isFetching || term !== typed.trim()));
 
@@ -92,7 +92,7 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
   // A host is found by what was typed; with nothing typed they would only crowd out the incidents.
   const hostEntries: Entry[] = typed.trim() ? (hosts.data ? [...hosts.data.clusters.flatMap((g) => g.cards), ...hosts.data.standalone] : []).map((c): Entry => ({
     id: `h${c.cluster}/${c.id}`, label: c.id, icon: "hosts", run: () => go(`/nodes/h/${enc(c.id)}`),
-    note: `${c.cluster ?? "standalone"}, ${c.host ? `${fmtMi(c.host.available_mi)} left${c.host.stale ? `, ${fmtElapsed(c.host.age_seconds * 1000)} ago` : ""}` : "no report"}`,
+    note: [c.cluster ?? "standalone", c.host ? `${fmtMi(c.host.available_mi)} left${c.host.stale ? `, ${fmtElapsed(c.host.age_seconds * 1000)} ago` : ""}` : "no report", ...missing(c).filter((m) => m !== "no report").map((m) => m.replace("was not read", "not read"))].join(", "),
   })).filter((e) => matches(`${e.label} ${e.note}`, typed)).slice(0, HOSTS_MAX) : [];
   const pages: Entry[] = [
     ...groupsFor(me.user.role).flatMap((g) => g.items).map((d) => ({ id: `p${d.to}`, label: d.label, icon: d.icon, run: () => go(d.to) })),

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { components } from "../api/schema";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 import { fleet } from "../test/hosts";
+import { k8sNotRead } from "../test/hostStates";
 
 type Row = components["schemas"]["IncidentRow"];
 const row = (id: number, alertname: string, namespace: string | null, stage: Row["progress"]["stage"] = "needs_you"): Row => ({
@@ -21,12 +22,12 @@ const OPEN = [
 type Ask = (q: URLSearchParams) => Response | Promise<Response>;
 const found = (...r: Row[]) => json(200, page(r));
 /** A signed-in admin at the account page (which reads nothing but the count), and an API that answers the finder's two questions. */
-function setup(ask: Ask = (q) => (q.get("q") ? found(row(9, "OrdersApiLatency", "shop", "cleared")) : found()), role: "admin" | "read_only" = "admin") {
+function setup(ask: Ask = (q) => (q.get("q") ? found(row(9, "OrdersApiLatency", "shop", "cleared")) : found()), role: "admin" | "read_only" = "admin", hosts: unknown = fleet) {
   const asked: URLSearchParams[] = [];
   const seen = mockApi({
     "GET /auth/me": () => json(200, meOf({ role })),
     "GET /incidents/open-count": () => json(200, { count: 7, capped: false }),
-    "GET /hosts": () => json(200, fleet),
+    "GET /hosts": () => json(200, hosts),
     "GET /incidents": (req) => {
       const q = new URL(req.url).searchParams;
       asked.push(q);
@@ -300,6 +301,13 @@ describe("the finder finds hosts", () => {
     await userEvent.click(screen.getByRole("option", { name: /vm-build/ }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(router.state.location.pathname).toBe("/nodes/h/vm-build");
+  });
+  it("asks for nothing until something is typed, and says what of a host was not read", async () => {
+    const { seen } = setup(undefined, "admin", k8sNotRead());
+    await opened();
+    expect(seen.some((s) => s.path === "/hosts")).toBe(false);
+    await userEvent.type(input(), "node-b");
+    await waitFor(() => expect(options()).toContain("node-bdev, 5.3 Gi left, Kubernetes not read"));
   });
   it("a host with no report says so, and a typed word that names no host adds nothing", async () => {
     setup();

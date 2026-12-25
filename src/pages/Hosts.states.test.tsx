@@ -1,0 +1,38 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { json, meOf, mockApi, renderApp } from "../test/harness";
+import { allRead, k8sNotRead, noHostRows, notInRegistry, oldSnapshot } from "../test/hostStates";
+
+const api = (f: unknown) => mockApi({ "GET /auth/me": () => json(200, meOf()), "GET /hosts": () => json(200, f), "GET /incidents/open-count": () => json(200, { count: 0, capped: false }) });
+const open = async () => {
+  renderApp("/nodes");
+  await screen.findByRole("heading", { level: 1 });
+  await waitFor(() => expect(document.querySelector(".nj-fleet, .nj-scene--flat")).not.toBeNull());
+};
+const h1 = () => screen.getByRole("heading", { level: 1 });
+const h2s = () => screen.getAllByRole("heading", { level: 2 }).map((x) => x.textContent);
+
+describe("the fleet says fine only for what was read", () => {
+  it.each([
+    ["all read", allRead, "All three hosts are fine", ["Fine"]],
+    ["no host rows", noHostRows, "No host is known to need a look, three were not fully read", ["Not fully read", "Not everything could be read"]],
+    ["Kubernetes not read", k8sNotRead, "No host is known to need a look: dev did not answer", ["Not fully read"]],
+    ["a snapshot 6 hours old", oldSnapshot, "One host needs a look", ["Needs a look", "Fine"]],
+    ["a cluster not in the registry", notInRegistry, "No host is known to need a look: stg did not answer", ["Not fully read"]],
+  ] as const)("%s", async (_n, make, head, h2) => {
+    api(make());
+    await open();
+    expect(h1()).toHaveTextContent(head);
+    expect(h2s().filter((t) => ["Needs a look", "Not fully read", "Fine"].includes(t!))).toEqual(h2.filter((t) => ["Needs a look", "Not fully read", "Fine"].includes(t)));
+  });
+  it("says what is missing in What to know", async () => {
+    api(noHostRows());
+    await open();
+    expect(within(screen.getByRole("table", { name: "Hosts that were not fully read" })).getAllByRole("row")[1]).toHaveTextContent("No report.");
+  });
+  it("Kubernetes not read is said beside the report that was read", async () => {
+    api(k8sNotRead());
+    await open();
+    expect(within(screen.getByRole("table", { name: "Hosts that were not fully read" })).getAllByRole("row")[1]).toHaveTextContent("Kubernetes was not read.");
+  });
+});

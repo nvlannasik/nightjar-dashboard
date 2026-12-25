@@ -1,28 +1,19 @@
 import type { components } from "../../api/schema";
-import { fmtElapsed, fmtInt } from "../../lib/format";
-import { count } from "../../lib/words";
+import { fmtElapsed } from "../../lib/format";
+import { enc, fmtMi, missing, needsLook, standing } from "../../lib/hosts";
+import { andList, cap, count } from "../../lib/words";
+
+export { enc, fmtMi, missing, needsLook, standing };
 
 type S = components["schemas"];
 export type Card = S["HostCard"];
 export type Group = S["HostGroup"];
 export type Fleet = S["Fleet"];
 
-export const enc = encodeURIComponent;
 export const hostTo = (c: Card): string => `/nodes/h/${enc(c.id)}`;
 export const clusterTo = (name: string): string => `/nodes/c/${enc(name)}`;
 
-/** Memory as a person says it: Mi under a gibibyte, else Gi with one decimal ("154 Mi", "1.8 Gi"). */
-export const fmtMi = (mi: number): string => {
-  const r = Math.round(mi); // rounded first: 1023.6 is 1.0 Gi, never "1,024 Mi"
-  return Math.abs(r) < 1024 ? `${fmtInt(r)} Mi` : `${(r / 1024).toFixed(1)} Gi`;
-};
-
 const lower = (n: number): string => count(n).toLowerCase();
-
-/** What deserves a look is what the card flags at warning or critical: the flags are the agent's own judgement, listed worst first. */
-// A tone this page does not know (a newer agent) is never "fine": only the two known quiet ones are.
-const QUIET = new Set(["", "ok"]);
-export const needsLook = (c: Card): boolean => c.flags.some((f) => !QUIET.has(f.tone));
 
 /** Critical about memory, by the fields the flags are made from (never by their text): the kubelet says so, the pods' room or the host's own is under 100 Mi. */
 export const memoryHot = (c: Card): boolean =>
@@ -35,7 +26,7 @@ export const roleOf = (c: Card): string => (c.control_plane ? "control plane" : 
 export const whereOf = (c: Card): string => (c.cluster ? `${c.cluster}, ${roleOf(c)}` : "standalone");
 
 export const MACHINES = "standalone";
-export type Scope = { group: string | null; groups: Group[]; cards: Card[]; machines: Card[] };
+export type Scope = { group: string | null; groups: Group[]; cards: Card[] };
 
 /** What `?group=` selects: a cluster by its name, the machines outside any cluster, or everything (also for a name nobody has any more). */
 export function scopeOf(fleet: Fleet, group: string | null): Scope {
@@ -43,29 +34,33 @@ export function scopeOf(fleet: Fleet, group: string | null): Scope {
   const machines = !cluster && group === MACHINES;
   const groups = cluster ? [cluster] : machines ? [] : fleet.clusters;
   const standalone = cluster ? [] : fleet.standalone;
-  return { group: cluster ? cluster.name : machines ? MACHINES : null, groups, machines: standalone, cards: [...groups.flatMap((g) => g.cards), ...standalone] };
+  return { group: cluster ? cluster.name : machines ? MACHINES : null, groups, cards: [...groups.flatMap((g) => g.cards), ...standalone] };
 }
 
-/** The ones that need a look first, the critical before the warning; the order the API gave stays within each. */
+/** The ones that need a look first, the critical before the warning, then those not fully read; the order the API gave stays within each. */
 export function byAttention(cards: Card[]): Card[] {
-  const rank = (c: Card) => (c.flags.some((f) => f.tone === "critical") ? 0 : needsLook(c) ? 1 : 2);
+  const rank = (c: Card) => (c.flags.some((f) => f.tone === "critical") ? 0 : ({ look: 1, unread: 2, fine: 3 })[standing(c)]);
   return cards.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
 }
 
-const didNotAnswer = (names: string[]): string => `${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`} did not answer`;
+const didNotAnswer = (names: string[]): string => `${andList(names)} did not answer`;
 
-/** The headline of the fleet: how many need a look, and which cluster was not read. Only what the cards and the groups say. */
+/** The headline of the fleet: how many need a look, how many were not fully read, and which cluster did not answer. Only what the cards and the groups say. */
 export function fleetHeadline(cards: Card[], groups: Group[]): string {
   const n = cards.length;
-  const look = cards.filter(needsLook).length;
+  const look = cards.filter((c) => standing(c) === "look").length;
+  const unread = cards.filter((c) => standing(c) === "unread").length;
   const silent = groups.filter((g) => !g.reachable).map((g) => g.name);
-  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  const main = n === 0 ? "No host is known yet"
-    : look === 0 ? (n === 1 ? "The one host is fine" : n === 2 ? "Both hosts are fine" : `All ${lower(n)} hosts are fine`)
-    : look === 1 ? "One host needs a look"
-    : look === n ? `All ${lower(n)} hosts need a look`
-    : `${cap(lower(look))} of ${lower(n)} hosts need a look`;
-  return silent.length ? `${main}, ${look === 0 && n > 0 ? "but" : "and"} ${didNotAnswer(silent)}` : main;
+  if (n === 0) return silent.length ? `No host is known yet, and ${didNotAnswer(silent)}` : "No host is known yet";
+  const read = unread > 0 ? `${lower(unread)} ${unread === 1 ? "was" : "were"} not fully read` : "";
+  if (look === 0 && unread === 0) {
+    const fine = n === 1 ? "The one host is fine" : n === 2 ? "Both hosts are fine" : `All ${lower(n)} hosts are fine`;
+    return silent.length ? `${fine}, but ${didNotAnswer(silent)}` : fine;
+  }
+  if (look === 0) return `No host is known to need a look${silent.length ? `: ${didNotAnswer(silent)}` : `, ${read}`}`;
+  const main = unread > 0 ? `${cap(lower(look))} of ${lower(n)} hosts ${look === 1 ? "needs" : "need"} a look, ${read}`
+    : look === 1 ? "One host needs a look" : look === n ? `All ${lower(n)} hosts need a look` : `${cap(lower(look))} of ${lower(n)} hosts need a look`;
+  return silent.length ? `${main}, and ${didNotAnswer(silent)}` : main;
 }
 
 /** How big one block of the fleet's picture is: 256 Mi, doubled until the largest host has at most 40 blocks. */

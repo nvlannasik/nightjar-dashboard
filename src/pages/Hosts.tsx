@@ -6,13 +6,13 @@ import { Live, Page, PageHead, Section } from "../ui/page";
 import { Read, SceneBones } from "../ui/read";
 import { Scene } from "../ui/scene";
 import { Seg } from "../ui/seg";
-import { blockMi, byAttention, fleetHeadline, fmtMi, hostTo, memoryHot, MACHINES, needsLook, otherUnread, scopeOf, type Card, type Fleet as FleetData } from "./hosts/facts";
+import { blockMi, byAttention, fleetHeadline, fmtMi, hostTo, memoryHot, MACHINES, otherUnread, standing as standingOf, scopeOf, type Card, type Fleet as FleetData } from "./hosts/facts";
 import { HostTable } from "./hosts/HostTable";
 import { withNames } from "./hosts/Names";
 import { NotRead, UnreadLines } from "./hosts/Panels";
 
 /** Every host as blocks of memory: used and free, all hot when the host is critical about memory, hatched when it sent nothing. */
-function standing(cards: Card[], block: number): Standing[] {
+function blocksOf(cards: Card[], block: number): Standing[] {
   return byAttention(cards).map((c) => {
     const h = c.host;
     const total = h ? Math.max(1, Math.round(h.total_mi / block)) : 0;
@@ -37,9 +37,10 @@ function Switch({ fleet, group }: { fleet: FleetData; group: string | null }) {
 function Body({ fleet, group, busy, retry }: { fleet: FleetData; group: string | null; busy: boolean; retry: () => void }) {
   const scope = scopeOf(fleet, group);
   const block = blockMi(scope.cards.map((c) => c.host?.total_mi ?? 0));
-  const [need, fine] = [scope.cards.filter(needsLook), scope.cards.filter((c) => !needsLook(c))];
+  const of = (s: ReturnType<typeof standingOf>) => scope.cards.filter((c) => standingOf(c) === s);
+  const [need, unread, fine] = [of("look"), of("unread"), of("fine")];
   const silent = scope.groups.filter((g) => !g.reachable);
-  const hosts = standing(scope.cards, block);
+  const hosts = blocksOf(scope.cards, block);
   return (
     <>
       <Scene title={withNames(fleetHeadline(scope.cards, scope.groups), scope.groups.map((g) => g.name))} foot={hosts.length > 0 ? <FleetLegend block={`${block} Mi`} /> : undefined}>
@@ -47,6 +48,7 @@ function Body({ fleet, group, busy, retry }: { fleet: FleetData; group: string |
       </Scene>
       <Page>
         {need.length > 0 && <Section title="Needs a look"><HostTable label="Hosts that need a look" cards={byAttention(need)} /></Section>}
+        {unread.length > 0 && <Section title="Not fully read"><HostTable label="Hosts that were not fully read" cards={unread} /></Section>}
         {fine.length > 0 && <Section title="Fine"><HostTable label="Hosts that are fine" cards={fine} /></Section>}
         {silent.map((g) => <NotRead key={g.name} g={g} busy={busy} onRetry={retry} />)}
         <UnreadLines lines={otherUnread(fleet.unread, scope.groups)} />

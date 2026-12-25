@@ -15,3 +15,12 @@ export function openSentence(open: number, waiting: number, ageMs = 0): string {
   if (waiting >= open) return `${are} and waiting for you.`;
   return `${are}. ${count(waiting)} ${waiting === 1 ? "is" : "are"} waiting for you.`;
 }
+
+/** The first letter in capitals. */
+export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "1 tool", "2 tools". */
+export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** "a", "a and b", "a, b and c". */
+export const andList = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
