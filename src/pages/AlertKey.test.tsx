@@ -64,6 +64,39 @@ describe("what a person confirmed, what was tried, what it concluded", () => {
     expect(l.getByRole("link", { name: /lowered to 50 ms/ })).toHaveTextContent(/^The gateway's timeout was lowered to 50 ms by a config changeIncident #377/);
     expect(l.getByRole("link", { name: /lowered to 50 ms/ })).not.toHaveTextContent("confirmed by");
   });
+  const answers = [
+    { ...memoryKey.learned[0]! },
+    { ...memoryKey.learned[0]!, incident_id: 390, confirmed_root_cause: "a cause nobody could fix", outcome: "unresolved", by: { id: "U0EXAMPLE1", name: "Rina Example" } },
+    { ...memoryKey.learned[0]!, incident_id: 380, confirmed_root_cause: null, outcome: "resolved" },
+  ];
+  it("counts as confirmed only an answer with a cause whose outcome is not 'unresolved'; the others have no green mark and say who recorded them", async () => {
+    api(() => json(200, body({ learned: answers })));
+    await open();
+    const l = sec("What a person confirmed");
+    expect(l.getAllByRole("link")).toHaveLength(3);
+    expect(document.querySelectorAll("main .nj-line .nj-good")).toHaveLength(1);
+    const unresolved = l.getByRole("link", { name: /a cause nobody could fix/ });
+    expect(unresolved).toHaveTextContent("outcome: unresolved · recorded by Rina Example");
+    expect(unresolved.querySelector(".nj-good")).toBeNull();
+    expect(l.getByRole("link", { name: /No cause was written/ })).toHaveTextContent("outcome: resolved · recorded by Rina Example");
+    expect(l.getAllByRole("link")[0]).toHaveTextContent("confirmed by Rina Example");
+  });
+  it("the sentence counts the confirmed answers only", async () => {
+    api(() => json(200, body({ learned: answers, rcas: [memoryKey.rcas[0]!] })));
+    await open();
+    expect(h1()).toHaveTextContent("HighErrorRate in shop: investigated once, confirmed once");
+  });
+  it("and says when a person answered and confirmed nothing", async () => {
+    api(() => json(200, body({ learned: answers.slice(1), rcas: [memoryKey.rcas[0]!] })));
+    await open();
+    expect(h1()).toHaveTextContent("HighErrorRate in shop: investigated once, answered by a person, no cause confirmed");
+  });
+  it("a full tier of answers may hold more confirmed ones than it shows", async () => {
+    const full = Array.from({ length: 20 }, (_, i) => ({ ...answers[i % 3]!, incident_id: 500 - i }));
+    api(() => json(200, body({ learned: full, rcas: [memoryKey.rcas[0]!] })));
+    await open();
+    expect(h1()).toHaveTextContent("confirmed at least 7 times");
+  });
   it("a confirmation with no written cause says so", async () => {
     api(() => json(200, body({ learned: [{ ...memoryKey.learned[0]!, confirmed_root_cause: null }] })));
     await open();
@@ -108,7 +141,8 @@ describe("what a person confirmed, what was tried, what it concluded", () => {
     expect(within(r).getByText("Show the rest")).toBeInTheDocument();
     const none = within(t).getByRole("row", { name: /#398/ });
     expect(none).toHaveTextContent("none recorded");
-    expect(none).toHaveTextContent("none");
+    // a confidence the agent did not give is "not rated", as the incident's page says
+    expect(none).toHaveTextContent("not rated");
   });
   it("a cause the model wrote is text, never markup", async () => {
     api(() => json(200, body({ rcas: [{ ...memoryKey.rcas[0]!, root_cause: "<img src=x onerror=alert(1)> <b>bold</b>" }] })));

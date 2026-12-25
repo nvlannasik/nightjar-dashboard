@@ -1,7 +1,6 @@
 /* What the agent remembers: the facts of a row, and the conversations (what a message holds, a call, a result). */
 .nj-row > .nj-row__fact { flex: 1 0 150px; min-width: 0; overflow-wrap: anywhere; }
 .nj-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.nj-line--top { align-items: flex-start; }
 .nj-line > .nj-line__lead { display: flex; padding-top: 1px; }
 .nj-line__sub { display: block; }
 .nj-fold { margin-top: 4px; }

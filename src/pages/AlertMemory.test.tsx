@@ -26,27 +26,27 @@ const row = (name: string) => rows().find((a) => a.textContent!.startsWith(name)
 const page = (over: Partial<typeof memoryKeys> = {}) => json(200, { ...memoryKeys, ...over });
 
 describe("the sentence", () => {
-  it("says how many alerts the agent remembers, and how many a person confirmed only when the page holds them all", async () => {
+  it("says how many alerts the agent remembers, and how many have an answer from a person only when the page holds them all", async () => {
     api(() => page({ items: memoryKeys.items.slice(0, 3), total: 3, has_more: false }));
     await open();
-    expect(h1()).toHaveTextContent("The agent remembers 3 alerts, 3 of them confirmed by a person");
+    expect(h1()).toHaveTextContent("The agent remembers 3 alerts, 3 of them with an answer from a person");
   });
   it("does not claim the confirmed count of alerts it was not shown", async () => {
     api();
     await open();
     expect(h1()).toHaveTextContent(/^The agent remembers 23 alerts$/);
-    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent(/^3 of the 10 on this page are confirmed by a person\./);
+    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent(/^3 of the 10 on this page have an answer from a person\./);
   });
   it("none confirmed on a page is said as 'none', never '0 of the 10'", async () => {
     api(() => page({ items: memoryKeys.items.map((r) => ({ ...r, learned: 0 })) }));
     await open();
-    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent(/^None of the 10 on this page is confirmed by a person\./);
+    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent(/^None of the 10 on this page has an answer from a person\./);
     expect(document.body).not.toHaveTextContent(/\b0 of the/);
   });
   it("one alert is singular, none confirmed is said", async () => {
     api(() => page({ items: [{ ...memoryKeys.items[3]! }], total: 1, has_more: false }));
     await open();
-    expect(h1()).toHaveTextContent("The agent remembers 1 alert, none of them confirmed by a person");
+    expect(h1()).toHaveTextContent("The agent remembers 1 alert, none of them with an answer from a person");
   });
   it("a count that stopped at its ceiling says so", async () => {
     api(() => page({ total: 5000 }));
@@ -72,14 +72,14 @@ describe("the sentence", () => {
 });
 
 describe("the rows", () => {
-  it("say what each alert is, how often it was investigated, whether a person confirmed it and what the fixes came to", async () => {
+  it("say what each alert is, how often it was investigated, whether a person answered it and what the fixes came to", async () => {
     api();
     await open();
     expect(document.title).toBe("Alert memory · Nightjar");
     const r = within(row("HighErrorRate"));
     expect(r.getByText("shop")).toBeInTheDocument();
     expect(r.getByText("investigated 14 times")).toBeInTheDocument();
-    expect(r.getByText("2 confirmed")).toBeInTheDocument();
+    expect(r.getByText("2 answers from a person")).toBeInTheDocument();
     expect(row("HighErrorRate")).toHaveTextContent("3 fixes held, 1 made it worse, 1 did not hold or has no verdict");
     expect(r.getByText("3h ago")).toBeInTheDocument();
     expect(row("HighErrorRate")).toHaveAttribute("href", "/memory/alert?name=HighErrorRate&ns=shop");
@@ -91,7 +91,7 @@ describe("the rows", () => {
     expect(within(r).getByText("no namespace")).toBeInTheDocument();
     expect(r).toHaveAttribute("href", "/memory/alert?name=KubernetesNodeMemoryPressure");
     expect(within(r).getByText("nothing was tried")).toBeInTheDocument();
-    expect(within(row("CertificateNotReady")).getByText("not confirmed")).toBeInTheDocument();
+    expect(within(row("CertificateNotReady")).getByText("no answer from a person")).toBeInTheDocument();
   });
   it("one investigation is 'once', one held fix is singular, a fix that ran and was not judged is not 'held'", async () => {
     api(() => page({ items: [

@@ -7,10 +7,11 @@ import { Lines } from "../../ui/rows";
 import { State } from "../../ui/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
 import { At } from "../../ui/time";
+import { ratedConfidence } from "../../text/analysis";
 import { whoText } from "../../ui/who";
 import type { ProgressKind } from "../../lib/progress";
 import { Folded } from "./Folded";
-import { TIER_LIMIT } from "./keys";
+import { confirms, TIER_LIMIT } from "./keys";
 
 /** A tier of this length is the newest rows, and may be only part of what there is. */
 const newest = (n: number): string | undefined => (n >= TIER_LIMIT ? `the newest ${TIER_LIMIT}` : undefined);
@@ -44,10 +45,10 @@ export function Confirmed({ rows, now }: { rows: D["learned"]; now: Date }) {
         <Lines>
           {rows.map((l, i) => (
             <Top key={`${l.incident_id}-${i}`} id={l.incident_id}>
-              <span className="nj-good nj-line__lead"><Icon name="fixed" /></span>
+              {confirms(l) ? <span className="nj-good nj-line__lead"><Icon name="fixed" /></span> : <span className="nj-muted nj-line__lead"><Icon name="account" /></span>}
               <span className="nj-line__grow">
                 {l.confirmed_root_cause ? <span className="nj-strong nj-pre">{l.confirmed_root_cause}</span> : <span className="nj-muted">No cause was written</span>}
-                <span className="nj-dim nj-line__sub">{[`Incident #${l.incident_id}`, l.action_taken, l.outcome ? `outcome: ${l.outcome}` : null, l.by ? `confirmed by ${whoText(l.by)}` : null].filter(Boolean).join(" · ")}</span>
+                <span className="nj-dim nj-line__sub">{[`Incident #${l.incident_id}`, l.action_taken, l.outcome ? `outcome: ${l.outcome}` : null, l.by ? `${confirms(l) ? "confirmed" : "recorded"} by ${whoText(l.by)}` : null].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="nj-muted nj-small"><At at={l.created_at} now={now} /></span>
             </Top>
@@ -90,7 +91,7 @@ export function Concluded({ rows, now }: { rows: D["rcas"]; now: Date }) {
               <TableRow key={r.incident_id}>
                 <TableRowHead><Link className="nj-link" to={incident(r.incident_id)}>#{fmtInt(r.incident_id)}</Link></TableRowHead>
                 <TableCell label="Root cause">{r.root_cause?.trim() ? <Folded text={r.root_cause} /> : <span className="nj-muted">none recorded</span>}</TableCell>
-                <TableCell label="Confidence">{r.confidence ?? <span className="nj-muted">none</span>}</TableCell>
+                <TableCell label="Confidence">{ratedConfidence(r.confidence) ?? <span className="nj-muted">not rated</span>}</TableCell>
                 <TableCell label="When" num className="nj-nowrap"><At at={r.created_at} now={now} /></TableCell>
               </TableRow>
             ))}

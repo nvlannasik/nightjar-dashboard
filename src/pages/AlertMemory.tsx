@@ -9,7 +9,6 @@ import { Pager } from "../ui/pager";
 import { Bone, Empty, Read, RowBones } from "../ui/read";
 import { Row, Rows } from "../ui/rows";
 import { Scene } from "../ui/scene";
-import { State } from "../ui/status";
 import { When } from "../ui/time";
 import { fixesOf, hasLongName, keyHref, memoryHref, parseMemory, times, toQuery } from "./memory/keys";
 import { MemoryFilter } from "./memory/MemoryFilter";
@@ -29,10 +28,10 @@ function said(p: Page, filtered: boolean): { title: string; lede?: string } {
   const title = `The agent remembers ${n} ${alerts(p.total)}`;
   const lede = "Before it investigates an alert it reads what happened the last times. What a person confirmed counts most.";
   if (p.has_more || p.items.length < p.total) {
-    const of = confirmed === 0 ? `None of the ${p.items.length} on this page is` : `${confirmed} of the ${p.items.length} on this page ${confirmed === 1 ? "is" : "are"}`;
-    return { title, lede: p.items.length ? `${of} confirmed by a person. ${lede}` : lede };
+    const of = confirmed === 0 ? `None of the ${p.items.length} on this page has` : `${confirmed} of the ${p.items.length} on this page ${confirmed === 1 ? "has" : "have"}`;
+    return { title, lede: p.items.length ? `${of} an answer from a person. ${lede}` : lede };
   }
-  return { title: `${title}, ${confirmed === 0 ? "none" : `${fmtInt(confirmed)}`} of them confirmed by a person`, lede };
+  return { title: `${title}, ${confirmed === 0 ? "none" : `${fmtInt(confirmed)}`} of them with an answer from a person`, lede };
 }
 
 const Fixes = ({ r }: { r: components["schemas"]["MemoryKey"] }) => {
@@ -77,7 +76,7 @@ export function AlertMemory() {
                   <Row key={keyHref(r.alertname, r.namespace)} to={keyHref(r.alertname, r.namespace)} title={<span translate="no">{r.alertname}</span>}
                     sub={r.namespace === null ? <span className="nj-muted">no namespace</span> : <span translate="no">{r.namespace}</span>} end={<When at={r.last_seen} now={now} />}>
                     <span className="nj-row__fact nj-dim">investigated {times(r.rcas, Infinity)}</span>
-                    <span className="nj-row__fact">{r.learned > 0 ? <State kind="held">{fmtInt(r.learned)} confirmed</State> : <span className="nj-muted">not confirmed</span>}</span>
+                    <span className="nj-row__fact">{r.learned > 0 ? `${fmtInt(r.learned)} ${r.learned === 1 ? "answer" : "answers"} from a person` : <span className="nj-muted">no answer from a person</span>}</span>
                     <Fixes r={r} />
                   </Row>
                 ))}

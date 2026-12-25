@@ -9,7 +9,7 @@ import { Kv } from "../ui/rows";
 import { Scene } from "../ui/scene";
 import { At } from "../ui/time";
 import { Concluded, Confirmed, Tried } from "./memory/KeySections";
-import { TIER_LIMIT, times, tooLong } from "./memory/keys";
+import { confirms, TIER_LIMIT, times, tooLong } from "./memory/keys";
 import { NotHere } from "../ui/nothere";
 import { RecallPane } from "./memory/Recall";
 
@@ -21,7 +21,11 @@ export function headline(d: D): string {
   const where = d.namespace === null ? "with no namespace" : `in ${d.namespace}`;
   if (d.rcas.length === 0 && d.learned.length === 0 && d.remediations.length === 0) return `${d.alertname} ${where}: the agent holds nothing for it`;
   const seen = d.rcas.length === 0 ? "no investigation is stored" : `investigated ${times(d.rcas.length)}`;
-  const confirmed = d.learned.length === 0 ? "not confirmed by a person" : `confirmed ${times(d.learned.length)}`;
+  const c = d.learned.filter(confirms).length;
+  // A tier as long as the agent's bound may hold more confirmed answers than it shows.
+  const confirmed = d.learned.length === 0 ? "not confirmed by a person"
+    : c === 0 ? (d.learned.length >= TIER_LIMIT ? `none of the newest ${TIER_LIMIT} answers from a person confirms a cause` : "answered by a person, no cause confirmed")
+    : d.learned.length >= TIER_LIMIT && c < TIER_LIMIT ? `confirmed at least ${times(c)}` : `confirmed ${times(c)}`;
   return `${d.alertname} ${where}: ${seen}, ${confirmed}`;
 }
 

@@ -63,3 +63,9 @@ export function fixesOf(r: Pick<Key, "remediations" | "recovered" | "worse">): {
 /** How many times, for a count that stops at the tier's limit. */
 export const times = (n: number, limit = TIER_LIMIT): string =>
   n >= limit ? `at least ${fmtInt(limit)} times` : n === 1 ? "once" : n === 2 ? "twice" : `${fmtInt(n)} times`;
+
+/**
+ * An answer a person recorded that confirms a cause: it holds one, and its outcome is not "unresolved". The agent's list counts
+ * every answer (`learned`); only the rows tell these apart.
+ */
+export const confirms = (l: Pick<components["schemas"]["LearnedRow"], "confirmed_root_cause" | "outcome">): boolean => !!l.confirmed_root_cause?.trim() && l.outcome !== "unresolved";
