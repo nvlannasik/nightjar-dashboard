@@ -97,9 +97,9 @@ describe("how long a model takes", () => {
     expect(first).toHaveTextContent("half under 3.9s, the slowest 5% over 9.0s");
   });
   it("a backend of the agent that has no timed call this week is said under the list, by name", async () => {
-    api(() => json(200, harness), "developer", () => json(200, { ...agentContext, backends: [...agentContext.backends, { ...agentContext.backends[0]!, name: "private-llm-agus" }] }));
+    api(() => json(200, harness), "developer", () => json(200, { ...agentContext, backends: [...agentContext.backends, { ...agentContext.backends[0]!, name: "private-llm-b" }] }));
     await open();
-    expect(await screen.findByText("private-llm-agus: no answer was timed this week")).toBeInTheDocument();
+    expect(await screen.findByText("private-llm-b: no answer was timed this week")).toBeInTheDocument();
     expect(screen.queryByText(/heavy-a: no answer/)).toBeNull();
   });
   it("when the backends cannot be read the list says nothing of them", async () => {

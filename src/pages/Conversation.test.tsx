@@ -79,9 +79,9 @@ describe("the conversation, as it was said", () => {
     expect([...talk().querySelectorAll(".nj-said__who")].map((w) => w.textContent)).toEqual(["A person", "The agent", "A person"]);
   });
   it("writes a mention as what the person wrote, @ and the id, and the same in a person's words", async () => {
-    api(() => json(200, withMessages([msg({ texts: ["x"] }), msg({ texts: ["thanks <@U0EXAMPLE1> and <@U0EXAMPLE2|bagus>"] }), msg({ role: "harness", texts: ["approved by <@U0EXAMPLE1>"] })])));
+    api(() => json(200, withMessages([msg({ texts: ["x"] }), msg({ texts: ["thanks <@U0EXAMPLE1> and <@U0EXAMPLE2|alice>"] }), msg({ role: "harness", texts: ["approved by <@U0EXAMPLE1>"] })])));
     await open();
-    expect(talk()).toHaveTextContent("thanks @U0EXAMPLE1 and @bagus");
+    expect(talk()).toHaveTextContent("thanks @U0EXAMPLE1 and @alice");
     expect(talk()).toHaveTextContent("approved by @U0EXAMPLE1");
     expect(talk()).not.toHaveTextContent("<@");
   });

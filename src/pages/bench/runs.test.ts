@@ -117,7 +117,7 @@ describe("the rest", () => {
   });
   it("a configuration's backends as names", () => {
     expect(shortBackends("light (model-a), heavy (model-b)")).toBe("light, heavy");
-    expect(shortBackends("private-llm-agus (agus)")).toBe("private-llm-agus");
+    expect(shortBackends("private-llm-b (node-b)")).toBe("private-llm-b");
     expect(shortBackends("plain")).toBe("plain");
   });
 });
