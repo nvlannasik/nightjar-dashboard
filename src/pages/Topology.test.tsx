@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { json, meOf, mockApi, renderApp } from "../test/harness";
 import { topology, topologyLong, topologyNoTools, topologyReal } from "../test/topology";
 
@@ -30,7 +30,7 @@ describe("the page", () => {
 
   it("an agent whose tool list could not be read says so in its headline, and the section says why", async () => {
     await open("/topology", topologyNoTools);
-    expect(h1()).toHaveTextContent(/Four are not set up\. The tool list could not be read\.$/);
+    expect(h1()).toHaveTextContent("The agent depends on six things, and its tool list could not be read. Four are not set up.");
     const sec = part("What it can read and change");
     expect(sec.getByRole("heading", { name: "There is no list of tools" })).toBeInTheDocument();
     expect(sec.getByText(/the tool list could not be read: MCP is not connected/)).toBeInTheDocument();
@@ -40,6 +40,8 @@ describe("the page", () => {
   it("an agent whose backends could not be read says why under the headline", async () => {
     await open("/topology", topologyLong);
     expect(screen.getByText(/The list of LLM backends could not be read: LLM_ROUTES/)).toBeInTheDocument();
+    expect(h1()).toHaveTextContent("The agent depends on eight things, and its models could not be read.");
+    expect(h1()).not.toHaveTextContent("All are set up");
   });
 });
 
@@ -120,18 +122,37 @@ describe("what it can read and change", () => {
   it("a search filters by name and sentence while typing, opens what matches, and is in the address", async () => {
     const router = await open();
     await userEvent.type(screen.getByRole("textbox", { name: "Find a tool" }), "rollout");
-    expect(router.state.location.search).toBe("?tool=rollout");
+    // the list follows the letters at once; the address 250 ms after the last one
+    expect(router.state.location.search).toBe("");
+    await waitFor(() => expect(router.state.location.search).toBe("?tool=rollout"));
     const sec = part("What it can read and change");
     expect(sec.getAllByRole("button")).toHaveLength(1);
     expect(sec.getByRole("button", { name: /Kubernetes/ })).toHaveAttribute("aria-expanded", "true");
     expect(sec.getByText("k8s_rollout_undo")).toBeVisible();
     expect(sec.queryByText("k8s_scale")).toBeNull();
-    expect(screen.getByText("1 tool, 1 can change something match")).toBeInTheDocument();
+    expect(screen.getByText("1 tool matches, 1 can change something.")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "Find a tool" }), "zzz");
     expect(sec.getByRole("heading", { name: "No tool matches" })).toBeInTheDocument();
     await userEvent.clear(screen.getByRole("textbox", { name: "Find a tool" }));
-    expect(router.state.location.search).toBe("");
+    await waitFor(() => expect(router.state.location.search).toBe(""));
     expect(sec.getAllByRole("button")).toHaveLength(5);
+  });
+
+  it("Enter writes the address at once, and so does leaving the field", async () => {
+    const router = await open();
+    const box = screen.getByRole("textbox", { name: "Find a tool" });
+    await userEvent.type(box, "loki{Enter}");
+    expect(router.state.location.search).toBe("?tool=loki");
+    await userEvent.clear(box);
+    await userEvent.type(box, "prom");
+    await userEvent.tab();
+    expect(router.state.location.search).toBe("?tool=prom");
+  });
+
+  it("Back puts the earlier search into the field", async () => {
+    const router = await open("/topology?tool=loki");
+    await router.navigate("/topology?tool=prom");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Find a tool" })).toHaveValue("prom"));
   });
 
   it("a search in the address is in the field on arrival, and the old ?family= opens that family", async () => {
@@ -150,5 +171,44 @@ describe("what it can read and change", () => {
     await open("/topology", topologyReal);
     expect(screen.getByText("70 tools, 12 can change something")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /tools$/ })).toHaveLength(3);
+  });
+});
+
+describe("the list under the map", () => {
+  const wide = () => vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("960"), media: q, addEventListener() {}, removeEventListener() {} }));
+
+  it("from 960px it is closed behind a button of its own name, and the map's nodes stay reachable", async () => {
+    wide();
+    await open();
+    const b = screen.getByRole("button", { name: "Everything on the map, as a list" });
+    expect(b).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("map-list")).not.toBeVisible();
+    expect(document.querySelectorAll(".nj-map .nj-node").length).toBeGreaterThan(0);
+    await userEvent.click(b);
+    expect(b).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById("map-list")).toBeVisible();
+  });
+
+  it("narrow it stays open", async () => {
+    await open();
+    expect(screen.queryByRole("button", { name: /as a list/ })).toBeNull();
+    expect(document.getElementById("map-list")).toBeVisible();
+  });
+
+  it("choosing a row on a phone brings the pane's head into view and says so", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    await open();
+    await userEvent.click(list().getByRole("link", { name: /heavy-a/ }));
+    expect(screen.getByText("Showing heavy-a")).toHaveAttribute("role", "status");
+    await waitFor(() => expect(scroll.mock.contexts.some((c) => (c as Element).id === "node-title")).toBe(true));
+  });
+
+  it("wide, choosing a row moves nothing", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    wide();
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: /as a list/ }));
+    await userEvent.click(within(document.getElementById("map-list")!).getByRole("link", { name: /light-a/ }));
+    expect(scroll.mock.contexts.some((c) => (c as Element).id === "node-title")).toBe(false);
   });
 });

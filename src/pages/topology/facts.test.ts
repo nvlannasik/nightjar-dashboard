@@ -22,7 +22,17 @@ describe("headline", () => {
     const off = { ...topology, outbound: [{ ...topology.outbound[3]! }], backends: [] };
     expect(headline(buildGraph(off), null)).toBe("The agent depends on one thing. It is not set up.");
     expect(headline(buildGraph({ ...topology, outbound: [], backends: [] }), null)).toBe("The agent has no dependencies listed.");
-    expect(headline(buildGraph(topologyNoTools), "x")).toBe("The agent depends on six things. Four are not set up. The tool list could not be read.");
+    expect(headline(buildGraph(topologyNoTools), "x")).toBe("The agent depends on six things, and its tool list could not be read. Four are not set up.");
+  });
+
+  it("with the models or the tool list unread, the count of what is set up is not claimed", () => {
+    const g = buildGraph(topology);
+    expect(headline(g, null, "boom")).toBe("The agent depends on seven things, and its models could not be read. One is not set up.");
+    expect(headline(g, "x", "boom")).toBe("The agent depends on seven things, and its models and its tool list could not be read. One is not set up.");
+    const set = buildGraph({ ...topology, outbound: topology.outbound.map((n) => ({ ...n, configured: true })) });
+    expect(headline(set, null, "boom")).toBe("The agent depends on seven things, and its models could not be read.");
+    expect(headline(set, "x")).toBe("The agent depends on seven things, and its tool list could not be read.");
+    expect(headline(set, null, "boom")).not.toMatch(/All are set up/);
   });
 
   it("past ten the count is in digits, as everywhere", () => {
@@ -75,6 +85,30 @@ describe("paneOf", () => {
     const p = paneFor(topologyReal, "client");
     expect(p.what).toBe("The one model the agent calls: this agent has no registry of backends.");
     expect(p.stops).toEqual(["There is no other backend for the agent to go on to."]);
+  });
+
+  it("a row that repeats another is left out", () => {
+    const t = { ...topology, outbound: topology.outbound.map((n) => (n.id === "devops-mcp-server" ? { ...n, detail: "stdio", meta: "stdio" } : n)) };
+    expect(paneFor(t, "mcp").rows.map((r) => r.k)).toEqual(["Address", "Tools", "Tool list"]);
+  });
+
+  it("Slack's health fact is of the start, a row of its own, and nothing is said about stopping", () => {
+    const p = paneFor(topology, "in-0");
+    expect(p.rows.find((r) => r.k === "At start")!.v).toMatch(/^Not counted ready until the socket has connected once/);
+    expect(p.stops).toEqual([]);
+  });
+
+  it("the worker's pane speaks of private backends only when one is routed through it", () => {
+    expect(paneFor(topology, "worker").what).toMatch(/private backends/);
+    expect(paneFor(topology, "worker").stops[0]).toMatch(/private backend/);
+    const onlyGitops = { ...topology, backends: topology.backends.filter((b) => !b.via_worker) };
+    const p = paneFor(onlyGitops, "worker");
+    expect(p.what).toBe("The llm-worker's queues: requests go out on a request queue, and answers come back on the response queue.");
+    expect(`${p.what} ${p.stops.join(" ")}`).not.toMatch(/private backend/);
+  });
+
+  it("the failover says large work MAY go down, and only on credit or a key", () => {
+    expect(paneFor(topology, "backend:heavy-a").stops.join(" ")).toContain("Large work may go down to a small-work one, only when every large-work backend failed on credit or a refused key.");
   });
 
   it("a node of a kind this page does not know gets the agent's own words and no sentence of ours", () => {

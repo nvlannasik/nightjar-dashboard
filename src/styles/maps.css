@@ -33,3 +33,6 @@
 .nj-node--off { border-style: dashed; color: var(--ink-3); }
 .nj-node--on { outline: 2px solid var(--twilight); outline-offset: 2px; }
 .nj-legend .nj-swatch { display: block; flex: none; width: 22px; height: 14px; padding: 0; border-radius: var(--radius-mark); }
+.nj-legend__narrow { display: none; }
+.nj-scene:has(.nj-map[data-compact]) .nj-legend__wide { display: none; }
+.nj-scene:has(.nj-map[data-compact]) .nj-legend__narrow { display: flex; }

@@ -5,7 +5,8 @@ import { safeHref } from "../lib/safeHref";
 import { Icon, type IconName } from "./icon";
 
 /** A list of links, each a row from edge to edge. */
-export const Rows = ({ children }: { children: ReactNode }) => <ul className="nj-rows">{children}</ul>;
+/** `ends`: the word at the end of each row stands in its own column at every width, and the text gives way to it. */
+export const Rows = ({ children, ends = false }: { children: ReactNode; ends?: boolean }) => <ul className={cx("nj-rows", ends && "nj-rows--ends")}>{children}</ul>;
 
 /**
  * `children` (the track, the state) stand between the text and `end`, which is the time. `changed` lights the row once.

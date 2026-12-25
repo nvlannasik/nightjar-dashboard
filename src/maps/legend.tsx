@@ -14,7 +14,9 @@ export function MapLegend({ graph }: { graph: TopoGraph }) {
     <ul className="nj-legend">
       {key("agent", false, "this agent")}
       {graph.nodes.some((n) => !n.configured) && key("outbound", true, "not set up")}
-      <li>Drag to move, Ctrl or Cmd and the wheel to zoom</li>
+      {/* which of the two is said follows how the map is held (its frame says), in the stylesheet */}
+      <li className="nj-legend__wide">Drag to move, Ctrl and the wheel to zoom</li>
+      <li className="nj-legend__narrow">Scroll sideways to see all of it</li>
     </ul>
   );
 }

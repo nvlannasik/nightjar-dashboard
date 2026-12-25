@@ -4,11 +4,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "../ui/button";
 import { markDragEnd } from "./drag";
 
-// Below this share of its natural size the map would be set in type too small to read, so it stays at its size and scrolls.
-const READABLE = 0.8;
+// The smallest type on a card is 12.5px; below this share of its size it would be under 11px, so a map that would need less than
+// this stays at its size and the frame scrolls, and one that is too tall is shown at this size and panned, not squeezed.
+const READABLE = 0.88;
 const MAX_HEIGHT = 640;
 const MIN_HEIGHT = 280;
-const FIT = { padding: 0.06, maxZoom: 1, duration: 0 };
+const FIT = { padding: 0.06, minZoom: READABLE, maxZoom: 1, duration: 0 };
 
 const boundsOf = (nodes: Node[]) => ({
   width: Math.max(0, ...nodes.map((n) => n.position.x + (n.width ?? 0))) + 16,
@@ -30,9 +31,15 @@ function useWidth(ref: React.RefObject<HTMLElement | null>): number | null {
   return w;
 }
 
-function Flow({ nodes, edges, nodeTypes, compact, label }: { nodes: Node[]; edges: Edge[]; nodeTypes: NodeTypes; compact: boolean; label: string }) {
+function Flow({ nodes, edges, nodeTypes, compact, label, width }: { nodes: Node[]; edges: Edge[]; nodeTypes: NodeTypes; compact: boolean; label: string; width: number }) {
   const [shown, , onNodesChange] = useNodesState(nodes);
   const rf = useReactFlow();
+  // The map fits the frame again when the window's width changes (the first fit is the library's own, on mount).
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (!compact) void rf.fitView(FIT);
+  }, [width, compact, rf]);
   return (
     <ReactFlow
       nodes={shown} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onNodeDragStop={markDragEnd}
@@ -40,9 +47,10 @@ function Flow({ nodes, edges, nodeTypes, compact, label }: { nodes: Node[]; edge
       // Nothing here connects, deletes or selects: the map shows, and a node is a link.
       nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} deleteKeyCode={null} disableKeyboardA11y
       nodesDraggable={!compact} panOnDrag={!compact} zoomOnPinch={!compact} zoomOnDoubleClick={false}
-      // The wheel is never the map's: a map that takes the scroll traps a reader who is on the way to what is below it. Zoom is
-      // Ctrl or Cmd with the wheel (React Flow's own default is Meta alone, which is nothing on Linux or Windows).
-      zoomOnScroll={false} panOnScroll={false} preventScrolling={false} zoomActivationKeyCode={["Control", "Meta"]}
+      // The wheel is never the map's: a map that takes the scroll traps a reader who is on the way to what is below it. With
+      // preventScrolling off the library lets through only a wheel event that carries ctrlKey, so Ctrl is the key (Cmd and a mouse wheel
+      // carry none): that is what the legend says.
+      zoomOnScroll={false} panOnScroll={false} preventScrolling={false} zoomActivationKeyCode={["Control"]}
       minZoom={0.2} maxZoom={2.5}
       {...(compact ? { defaultViewport: { x: 0, y: 0, zoom: 1 } } : { fitView: true, fitViewOptions: FIT })}
     >
@@ -82,7 +90,7 @@ export function MapFrame({ nodes, edges, nodeTypes, label, anchor }: { nodes: No
         <div className="nj-map__canvas" style={{ height, width: compact ? size.width : undefined }}>
           {width !== null && (
             <ReactFlowProvider key={`${compact}-${seen.n}`}>
-              <Flow nodes={nodes} edges={edges} nodeTypes={nodeTypes} compact={compact} label={label} />
+              <Flow nodes={nodes} edges={edges} nodeTypes={nodeTypes} compact={compact} label={label} width={width} />
             </ReactFlowProvider>
           )}
         </div>

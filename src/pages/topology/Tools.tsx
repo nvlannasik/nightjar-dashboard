@@ -1,7 +1,7 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../../ui/icon";
 import { Empty } from "../../ui/read";
-import { find, size, split, toolsNote, type Family } from "./tools";
+import { find, matchNote, size, split, type Family } from "./tools";
 
 function FamilyRow({ family, open: first }: { family: Family; open: boolean }) {
   const id = useId();
@@ -38,8 +38,20 @@ function FamilyRow({ family, open: first }: { family: Family; open: boolean }) {
 export function Tools({ families, error, query, open, onQuery }: {
   families: Family[]; error: string | null; query: string; open: string | null; onQuery: (q: string) => void;
 }) {
-  const found = find(families, query);
-  const searching = query.trim() !== "";
+  // The field has its own state, so a letter never waits for the router; the address follows 250 ms after the last one, at once on
+  // Enter and on leaving the field, and an address that changes from outside (Back) is taken in.
+  const [text, setText] = useState(query);
+  const [seen, setSeen] = useState(query);
+  const [written, setWritten] = useState(query);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  if (query !== seen) {
+    setSeen(query);
+    if (query !== written) { setText(query); setWritten(query); }
+  }
+  const push = (v: string) => { clearTimeout(timer.current); setWritten(v); onQuery(v); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const found = find(families, text);
+  const searching = text.trim() !== "";
   if (error !== null) {
     return <Empty title="There is no list of tools">{error}. This page asks again every minute.</Empty>;
   }
@@ -49,11 +61,12 @@ export function Tools({ families, error, query, open, onQuery }: {
       <div className="nj-filter" role="search" aria-label="Tools">
         <Icon name="search" />
         <label className="nj-sr" htmlFor="tool-find">Find a tool</label>
-        <input id="tool-find" type="text" value={query} placeholder="Find a tool: logs, rollout, node" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={120} onChange={(e) => onQuery(e.target.value)} />
+        <input id="tool-find" type="text" value={text} placeholder="Find a tool: logs, rollout, node" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={120} onChange={(e) => { setText(e.target.value); clearTimeout(timer.current); const v = e.target.value; timer.current = setTimeout(() => push(v), 250); }}
+          onKeyDown={(e) => { if (e.key === "Enter") push(text); }} onBlur={() => push(text)} />
       </div>
-      <p className="nj-sr" role="status">{searching ? (found.length === 0 ? "No tool matches" : `${toolsNote(found)} match`) : ""}</p>
-      {found.length === 0 ? <Empty title="No tool matches">Nothing the tool server offers has “{query.trim()}” in its name or its sentence.</Empty> : (
-        <div className="nj-lines" key={query}>
+      <p className="nj-sr" role="status">{searching ? (found.length === 0 ? "No tool matches" : matchNote(found)) : ""}</p>
+      {found.length === 0 ? <Empty title="No tool matches">Nothing the tool server offers has “{text.trim()}” in its name or its sentence.</Empty> : (
+        <div className="nj-lines" key={text}>
           {found.map((f) => <FamilyRow key={f.name} family={f} open={searching || f.name === open} />)}
         </div>
       )}

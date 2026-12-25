@@ -10,7 +10,7 @@ export function NodePane({ pane }: { pane: Pane }) {
     <Aside label={pane.title}>
       <div className="nj-top">
         <span className="nj-lead"><Icon name={glyph(pane.icon)} size={22} /></span>
-        <h2 translate="no">{pane.title}</h2>
+        <h2 id="node-title" tabIndex={-1} translate="no">{pane.title}</h2>
         {pane.what && <p className="nj-dim">{pane.what}</p>}
       </div>
       {pane.rows.length > 0 && <Kv rows={pane.rows.map((r) => [r.k, r.mono ? <span className="nj-mono" key={r.k}>{r.v}</span> : r.v])} />}

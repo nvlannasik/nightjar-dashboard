@@ -35,6 +35,13 @@ const withTools = (f: Family, tools: Tool[]): Family => {
   return { ...f, tools, writes, reads: tools.length - writes };
 };
 
+/** What a search says aloud: "3 tools match, 1 can change something." */
+export function matchNote(fs: Family[]): string {
+  const all = fs.reduce((n, f) => n + f.tools.length, 0);
+  const writes = fs.reduce((n, f) => n + f.writes, 0);
+  return `${plural(all, "tool", "tools")} ${all === 1 ? "matches" : "match"}, ${writes === 0 ? "all read only" : `${writes} can change something`}.`;
+}
+
 /** What matches a search, as the families it leaves: one whose name matches keeps all its tools, any other only the tools whose name or sentence does. */
 export function find(fs: Family[], query: string): Family[] {
   const q = query.trim().toLowerCase();

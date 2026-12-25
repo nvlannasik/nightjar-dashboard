@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, createMemoryRouter, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router";
 import type { RouteObject } from "react-router";
 import { setUnauthorizedHandler } from "../api/client";
@@ -7,6 +8,7 @@ import { SignIn } from "../auth/SignIn";
 import { useMe } from "../auth/useMe";
 import { Button } from "../ui/button";
 import { PageHead } from "../ui/page";
+import { SceneBones } from "../ui/read";
 import { Scene } from "../ui/scene";
 import { CannotOpen } from "./CannotOpen";
 import { Account } from "../pages/Account";
@@ -66,11 +68,14 @@ function Root() {
   return <><Outlet /><ScrollRestoration /></>;
 }
 
+// The wiring page is a chunk of its own, and its map another (E7): neither is in what every page loads. While the page comes, its head
+// and its placeholders stand in its place. A chunk that does not come is a render error, and lands in PageError with the sidebar kept.
+const Topology = lazy(() => import("../pages/Topology").then((m) => ({ default: m.Topology })));
+const TopologyLoading = () => <><PageHead crumbs={["Topology"]} /><SceneBones label="Loading the topology" /></>;
+
 const routes: RouteObject[] = [
   {
     element: <Root />,
-    // A route that loads its page late (the maps) makes the first render wait for it: nothing to show meanwhile.
-    HydrateFallback: () => null,
     errorElement: <ShellError />,
     children: [
       { path: "/sign-in", element: <SignIn /> },
@@ -94,8 +99,7 @@ const routes: RouteObject[] = [
                 { path: "nodes", element: <Hosts /> },
                 { path: "nodes/c/:cluster", element: <HostCluster /> },
                 { path: "nodes/h/:host", element: <Host /> },
-                // The wiring page is a chunk of its own, and its map another (E7): neither is in what every page loads.
-                { path: "topology", lazy: async () => ({ Component: (await import("../pages/Topology")).Topology }) },
+                { path: "topology", element: <Suspense fallback={<TopologyLoading />}><Topology /></Suspense> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },

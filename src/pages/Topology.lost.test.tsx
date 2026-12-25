@@ -7,7 +7,8 @@ import { topology } from "../test/topology";
 vi.mock("../maps/TopologyMap", () => { throw new Error("Failed to fetch dynamically imported module"); });
 
 describe("the page without its map", () => {
-  it("is whole: the headline, every table and one sentence where the map would be", async () => {
+  it("is whole, and from 960px the list is open when the map did not come: the headline, every table and one sentence where the map would be", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("960"), media: q, addEventListener() {}, removeEventListener() {} }));
     mockApi({ "GET /auth/me": () => json(200, meOf()), "GET /topology": () => json(200, topology), "GET /incidents/open-count": () => json(200, { count: 0, capped: false }) });
     renderApp("/topology");
     const alert = await screen.findByRole("alert");
@@ -18,6 +19,8 @@ describe("the page without its map", () => {
     const list = screen.getByRole("heading", { level: 2, name: "Everything on the map" }).closest("section")!;
     expect(within(list).getAllByRole("link")).toHaveLength(13);
     expect(screen.getByRole("button", { name: /Kubernetes/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /as a list/ })).toBeNull();
+    expect(document.getElementById("map-list")).toBeVisible();
     await waitFor(() => expect(screen.getByRole("complementary")).toHaveTextContent("devops-mcp-server"));
   });
 });

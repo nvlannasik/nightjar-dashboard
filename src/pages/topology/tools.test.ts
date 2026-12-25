@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { topology, topologyReal } from "../../test/topology";
-import { familiesOf, find, labelOf, size, split, toolsNote } from "./tools";
+import { familiesOf, find, labelOf, matchNote, size, split, toolsNote } from "./tools";
 
 const fams = familiesOf(topology.capabilities);
 
@@ -45,6 +45,12 @@ describe("find", () => {
     const one = find(fams, "rollout_undo");
     expect([split(one[0]!), size(one[0]!), toolsNote(one)]).toEqual(["1 changes", "1 tool", "1 tool, 1 can change something"]);
     expect(toolsNote(find(fams, "list_"))).toBe("4 tools, all read only");
+  });
+
+  it("what a search says aloud is the match and what can change", () => {
+    expect(matchNote(find(fams, "list_"))).toBe("4 tools match, all read only.");
+    expect(matchNote(find(fams, "rollout"))).toBe("1 tool matches, 1 can change something.");
+    expect(matchNote(find(fams, "k8s_"))).toBe("18 tools match, 8 can change something.");
   });
 
   it("nothing matches nothing", () => {

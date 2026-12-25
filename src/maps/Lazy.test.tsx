@@ -27,6 +27,14 @@ describe("LazyMap", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("a map that fails again offers the page to be reloaded instead of the same press", async () => {
+    const load = vi.fn<() => Promise<{ default: typeof View }>>().mockRejectedValue(new Error("x"));
+    render(<LazyMap load={load} props={{ word: "w" }} what="." />);
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Reload the page" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("a second press while it is loading again asks nothing more (the button is gone)", async () => {
     let release: (v: { default: typeof View }) => void = () => {};
     const load = vi.fn<() => Promise<{ default: typeof View }>>()

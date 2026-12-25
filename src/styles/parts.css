@@ -361,3 +361,8 @@
 .nj-tools[hidden] { display: none; }
 .nj-tools > li { display: grid; gap: 2px; padding: 8px 0 8px 16px; border-top: 1px solid var(--line); }
 .nj-tool-list { display: grid; gap: 4px; }
+.nj-rows--ends .nj-row { flex-wrap: nowrap; }
+.nj-rows--ends .nj-row__text { flex: 1 1 0; }
+/* a title that is a button: it opens what stands under it */
+.nj-disclose { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nj-disclose[aria-expanded=true] .nj-icon { rotate: 180deg; }
