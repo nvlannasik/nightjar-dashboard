@@ -20,6 +20,8 @@ export function RecallPane({ recall, anyNamespace }: { recall: Recall; anyNamesp
       {recall === null ? <p>The agent's memory could not be read.</p>
         : none ? <p>Nothing: the model starts without a memory of this alert.</p>
         : parts.map(([label, text, empty]) => text.trim() === "" ? <p key={label} className="nj-muted">{empty}</p> : <Code key={label} label={label} text={text} />)}
+      {/* The agent's recall for a live alert also looks for wording; this read is made without the alert's text. */}
+      {recall !== null && <p className="nj-muted nj-small">A live alert can also bring earlier incidents of other alerts whose recorded cause shares wording with it. This page is asked without the alert's text, so it does not show them.</p>}
     </Section>
   );
 }

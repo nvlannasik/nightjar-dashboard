@@ -149,11 +149,20 @@ describe("what the model reads first", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Copy" })[0]!);
     expect(written).toEqual([memoryKey.recall!.incidents]);
   });
+  it("says that a live alert is also given earlier incidents of similar wording, which this page does not show; not when the recall was not read", async () => {
+    api();
+    await open();
+    expect(screen.getByText("A live alert can also bring earlier incidents of other alerts whose recorded cause shares wording with it. This page is asked without the alert's text, so it does not show them.")).toBeInTheDocument();
+    api(() => json(200, body({ recall: { incidents: "", remediations: "" } })));
+    await open();
+    expect(screen.getByText(/shares wording with it/)).toBeInTheDocument();
+  });
   it("a recall that could not be read says so; it is not 'nothing'", async () => {
     api(() => json(200, body({ recall: null })));
     await open();
     expect(screen.getByText("The agent's memory could not be read.")).toBeInTheDocument();
     expect(screen.queryByText(/starts without a memory/)).toBeNull();
+    expect(screen.queryByText(/shares wording with it/)).toBeNull();
   });
   it("a recall of empty texts says the model starts without a memory of the alert", async () => {
     api(() => json(200, body({ recall: { incidents: "  \n", remediations: "" } })));
