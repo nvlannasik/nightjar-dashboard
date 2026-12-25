@@ -77,6 +77,26 @@ async function maps(b, base) {
     }, { context: { hasTouch: true, isMobile: true } });
   }
 
+  // the Cluster page's map: a card leads to its row of the table, an address opens elsewhere and only as http(s), and a map of 30 rows starts at its top
+  for (const scheme of ["light", "dark"]) {
+    await check("cluster map: a card leads to its row, a tall map starts at its top", scheme, 1440, 900, async (page, bad) => {
+      const cx = await import("../../src/test/cluster.ts");
+      await page.route("**/api/v1/clusters/dev/inventory", (r) => r.fulfill({ json: cx.inventoryBig }));
+      await page.goto(`${base}/cluster?ns=batch`);
+      await ready(page);
+      const t = await transform(page);
+      if (!/translate\(-?[\d.]+px, 0px\)/.test(t)) bad.push(`a tall map does not start at its top (${t})`);
+      if (!(scale(t) >= 0.87)) bad.push(`the map is at ${scale(t)}: its smallest type is under 11px`);
+      await page.locator(".nj-map a.nj-node", { hasText: "job-runner-02" }).first().click();
+      await page.waitForTimeout(400);
+      const at = await page.evaluate(() => [location.hash, document.getElementById("w-Deployment-job-runner-02")?.getBoundingClientRect().top ?? null]);
+      if (at[0] !== "#w-Deployment-job-runner-02") bad.push(`the card led to ${at[0]}`);
+      if (!(at[1] !== null && at[1] >= 0 && at[1] < 900)) bad.push(`the row is not in view (${at[1]})`);
+      const hosts = await page.evaluate(() => [...document.querySelectorAll(".nj-map a.nj-node[target]")].map((a) => [a.href, a.rel]));
+      if (hosts.length !== 1 || hosts[0][0] !== "https://jobs.example/" || !/noopener/.test(hosts[0][1])) bad.push(`the address cards are ${JSON.stringify(hosts)}`);
+    });
+  }
+
   // a chunk that does not come: the page stays whole, and asking again is shown to end in the map or in a reload
   await check("map: the chunk fails once, then comes", "light", 1440, 900, async (page, bad) => {
     let n = 0;

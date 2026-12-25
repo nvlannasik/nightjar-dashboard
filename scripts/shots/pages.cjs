@@ -17,9 +17,14 @@ const ALL = [
   ["host-long", `/nodes/h/a-host-named-by-someone-who-likes-long-names-${"x".repeat(75)}`, "twelve"],
   ["host-missing", "/nodes/h/nope"], ["cluster-missing", "/nodes/c/nope"],
   ["topology", "/topology"], ["topology-chosen", "/topology?node=backend%3Aheavy-a&family=k8s"], ["topology-real", "/topology", "real"], ["topology-unread", "/topology", "empty"], ["topology-long", "/topology?node=out-2", "twelve"],
+  ["kube", "/cluster"], ["kube-monitoring", "/cluster?ns=monitoring"], ["kube-sandbox", "/cluster?ns=sandbox"], ["kube-down", "/cluster?cluster=stg"], ["kube-missing", "/cluster?cluster=nope"],
+  ["kube-real", "/cluster?ns=batch", "real"], ["kube-empty", "/cluster", "empty"],
+  ["kube-long", "/cluster?ns=a-namespace-of-exactly-sixty-three-characters-0123456789-abcdefghij", "twelve"],
   ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
 ];
 
+// the Cluster pages that draw a map (a namespace with nothing in it, a cluster that did not answer and one that is not there draw none)
+const MAPPED = new Set(["kube", "kube-monitoring", "kube-real", "kube-long"]);
 const PAGES = ALL.filter(([name]) => !ONLY || ONLY.test(name));
 
 // In the page: the incident's way lies across on a wide page and hangs down on a phone, and a block of the page never touches the next.
@@ -59,13 +64,17 @@ async function pages(b, servers) {
     const ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, colorScheme: scheme });
     for (const [name, path, state = "drawn"] of PAGES) {
       // The fixtures have no harness for incident 303: the page asks, is told 404 and leaves the section out; the browser logs it.
-      const page = await watch(await ctx.newPage(), `${name} ${width} ${scheme}`, (t) => (name === "incident-long" || name.endsWith("-missing")) && /status of 404/.test(t));
+      const page = await watch(await ctx.newPage(), `${name} ${width} ${scheme}`, (t) => ((name === "incident-long" || name.endsWith("-missing")) && /status of 404/.test(t)) || (name === "kube-down" && /status of 503/.test(t)));
       await page.goto(`${servers[state] || servers.drawn}${path}`);
       await page.waitForSelector("main h1");
       await page.waitForLoadState("networkidle");
       // the map comes in a chunk of its own, and its nodes show once React Flow has measured them
-      if (name.startsWith("topology")) await page.waitForSelector(".nj-map .react-flow__node[style*=\"visibility: visible\"], .nj-map-lost[role=alert]");
-      if (name.startsWith("topology")) await page.waitForTimeout(600); // the fit to the frame is a frame or two after the nodes show
+      const map = name.startsWith("topology") || MAPPED.has(name);
+      if (map) await page.waitForSelector(".nj-map .react-flow__node[style*=\"visibility: visible\"], .nj-map-lost[role=alert]");
+      if (map) await page.waitForTimeout(600); // the fit to the frame is a frame or two after the nodes show
+      // A whole-page picture is taken with the window made as tall as the page, which the map's frame answers by laying itself out again, and
+      // the picture shows the frame empty. The map is shown by its own picture, taken at the window's size.
+      if (MAPPED.has(name)) await page.locator(".nj-map").screenshot({ path: `${run.out}/${name}-${width}-${scheme}-map.png` });
       await page.screenshot({ path: `${run.out}/${name}-${width}-${scheme}.png`, fullPage: true });
       const problems = [...await page.evaluate(wider), ...await page.evaluate(frames), ...await page.evaluate(gaps), ...await page.evaluate(controls)];
       if (name === "incident") problems.push(...await page.evaluate(incidentChecks, [width < 600, width]));

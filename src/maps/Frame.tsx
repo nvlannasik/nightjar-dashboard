@@ -1,4 +1,4 @@
-import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, type Edge, type Node, type NodeTypes } from "@xyflow/react";
+import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useNodesInitialized, useNodesState, useReactFlow, type Edge, type Node, type NodeTypes, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "../ui/button";
@@ -10,6 +10,19 @@ const READABLE = 0.88;
 const MAX_HEIGHT = 640;
 const MIN_HEIGHT = 280;
 const FIT = { padding: 0.06, minZoom: READABLE, maxZoom: 1, duration: 0 };
+
+type Size = { width: number; height: number };
+
+/**
+ * Fits the map to the frame. A map too tall for the frame at the smallest readable size is not squeezed: it is shown at that size
+ * from its top, and panned (the library would centre it, and its first rows would be above the frame).
+ */
+function fit(rf: ReactFlowInstance, map: Size, frame: Size): void {
+  if (map.height * READABLE > frame.height) {
+    const zoom = Math.min(1, Math.max(READABLE, frame.width / map.width));
+    void rf.setViewport({ x: (frame.width - map.width * zoom) / 2, y: 0, zoom });
+  } else void rf.fitView(FIT);
+}
 
 const boundsOf = (nodes: Node[]) => ({
   width: Math.max(0, ...nodes.map((n) => n.position.x + (n.width ?? 0))) + 16,
@@ -31,15 +44,12 @@ function useWidth(ref: React.RefObject<HTMLElement | null>): number | null {
   return w;
 }
 
-function Flow({ nodes, edges, nodeTypes, compact, label, width }: { nodes: Node[]; edges: Edge[]; nodeTypes: NodeTypes; compact: boolean; label: string; width: number }) {
+function Flow({ nodes, edges, nodeTypes, compact, label, width, height, map }: { nodes: Node[]; edges: Edge[]; nodeTypes: NodeTypes; compact: boolean; label: string; width: number; height: number; map: Size }) {
   const [shown, , onNodesChange] = useNodesState(nodes);
   const rf = useReactFlow();
-  // The map fits the frame again when the window's width changes (the first fit is the library's own, on mount).
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    if (!compact) void rf.fitView(FIT);
-  }, [width, compact, rf]);
+  // The map is fitted once its cards are measured (they are not drawn before), and again when the frame's width changes.
+  const measured = useNodesInitialized();
+  useEffect(() => { if (measured && !compact) fit(rf, map, { width, height }); }, [measured, compact, rf, height, width, map]);
   return (
     <ReactFlow
       nodes={shown} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onNodeDragStop={markDragEnd}
@@ -52,14 +62,14 @@ function Flow({ nodes, edges, nodeTypes, compact, label, width }: { nodes: Node[
       // carry none): that is what the legend says.
       zoomOnScroll={false} panOnScroll={false} preventScrolling={false} zoomActivationKeyCode={["Control"]}
       minZoom={0.2} maxZoom={2.5}
-      {...(compact ? { defaultViewport: { x: 0, y: 0, zoom: 1 } } : { fitView: true, fitViewOptions: FIT })}
+      defaultViewport={{ x: 0, y: 0, zoom: 1 }}
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
       {!compact && (
         <div className="nj-map__tools" role="group" aria-label="Map controls">
           <IconButton icon="minus" label="Zoom out" onClick={() => void rf.zoomOut({ duration: 0 })} />
           <IconButton icon="plus" label="Zoom in" onClick={() => void rf.zoomIn({ duration: 0 })} />
-          <IconButton icon="maximize" label="Fit the map" onClick={() => void rf.fitView(FIT)} />
+          <IconButton icon="maximize" label="Fit the map" onClick={() => fit(rf, map, { width, height })} />
         </div>
       )}
     </ReactFlow>
@@ -90,7 +100,7 @@ export function MapFrame({ nodes, edges, nodeTypes, label, anchor }: { nodes: No
         <div className="nj-map__canvas" style={{ height, width: compact ? size.width : undefined }}>
           {width !== null && (
             <ReactFlowProvider key={`${compact}-${seen.n}`}>
-              <Flow nodes={nodes} edges={edges} nodeTypes={nodeTypes} compact={compact} label={label} width={width} />
+              <Flow nodes={nodes} edges={edges} nodeTypes={nodeTypes} compact={compact} label={label} width={width} height={height} map={size} />
             </ReactFlowProvider>
           )}
         </div>

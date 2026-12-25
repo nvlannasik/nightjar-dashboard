@@ -22,6 +22,7 @@ import * as ov from "../src/test/overviews.ts";
 import * as ic from "../src/test/incidents.ts";
 import * as hx from "../src/test/hosts.ts";
 import * as tp from "../src/test/topology.ts";
+import * as cx from "../src/test/cluster.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -102,6 +103,11 @@ const fleetNow = () => ({ real: hx.fleetReal, empty: hx.fleetEmpty, twelve: hx.f
 // The wiring, by the same state: the drawn router, one provider with 70 tools, a tool list that could not be read, long names.
 const wiringNow = () => ({ real: tp.topologyReal, empty: tp.topologyNoTools, twelve: tp.topologyLong }[night] ?? tp.topology);
 
+// The clusters, by the same state: the drawn two (stg does not answer), one with 24 namespaces and a model that never comes, none in it, long names.
+const clustersNow = () => ({ real: cx.oneCluster, empty: cx.oneCluster, twelve: cx.oneCluster }[night] ?? cx.clusters);
+const inventoryNow = () => ({ real: cx.inventoryBig, empty: cx.inventoryEmpty, twelve: cx.inventoryLong }[night] ?? cx.inventory);
+const modelNow = () => ({ real: cx.noModelYet, empty: cx.noModelYet }[night] ?? cx.modelAnswer);
+
 const UNAVAILABLE = { error: { code: "unavailable", message: "store down" } };
 const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
@@ -166,6 +172,13 @@ function fixtureApi(method, url) {
     case path === "/hosts": return [200, fleetNow()];
     case /^\/clusters\/[^/]+\/hosts$/.test(path): return hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     case /^\/hosts\/[^/]+$/.test(path): return hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
+    case path === "/clusters": return [200, clustersNow()];
+    case /^\/clusters\/[^/]+\/(inventory|model)$/.test(path): {
+      const [, , name, what] = path.split("/");
+      if (!clustersNow().items.some((c) => c.name === decodeURIComponent(name))) return [404, NOT_FOUND];
+      if (decodeURIComponent(name) === "stg") return [503, { error: { code: "cluster_unreachable", message: "stg did not answer within 10s" } }];
+      return [200, what === "inventory" ? inventoryNow() : modelNow()];
+    }
     default: return [404, NOT_FOUND];
   }
 }
