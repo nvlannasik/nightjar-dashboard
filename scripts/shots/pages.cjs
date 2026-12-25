@@ -1,7 +1,7 @@
 // Every page, in both schemes at 390, 820, 1440 and 1920, held to the checks of lib.cjs and to its own.
 const { run, fail, watch, wider, controls, frames } = require("./lib.cjs");
 
-const WIDTHS = [390, 820, 1440, 1920];
+const WIDTHS = (process.env.PAGES_WIDTHS || "390,820,1440,1920").split(",").map(Number);
 // PAGES_ONLY=<regex> runs the pages whose name matches (a small machine, one part of the app).
 const ONLY = process.env.PAGES_ONLY ? new RegExp(process.env.PAGES_ONLY) : null;
 // [name, path, the Overview's state or "", extra check]
@@ -54,7 +54,7 @@ function gaps() {
 }
 
 async function pages(b, servers) {
-  for (const scheme of ["light", "dark"]) for (const width of WIDTHS) {
+  for (const scheme of ["light", "dark"].filter((x) => !process.env.PAGES_SCHEME || x === process.env.PAGES_SCHEME)) for (const width of WIDTHS) {
     const ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, colorScheme: scheme });
     for (const [name, path, state = "drawn"] of PAGES) {
       // The fixtures have no harness for incident 303: the page asks, is told 404 and leaves the section out; the browser logs it.

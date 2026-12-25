@@ -42,6 +42,9 @@ describe("what is hot", () => {
     expect(memoryHot(by("vm-backup"))).toBe(false);
     expect(memoryHot({ ...by("node-a"), host: { ...by("node-a").host!, available_mi: 99 } })).toBe(true);
     expect(memoryHot(by("node-e"))).toBe(false);
+    // the kubelet's word alone, with room in the pods and on the host
+    expect(memoryHot({ ...by("node-a"), k8s: { ...by("node-a").k8s!, pressure: ["MemoryPressure"] } })).toBe(true);
+    expect(memoryHot({ ...by("node-a"), k8s: { ...by("node-a").k8s!, pressure: ["DiskPressure"] } })).toBe(false);
   });
 });
 

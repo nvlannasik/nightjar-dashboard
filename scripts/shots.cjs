@@ -21,7 +21,7 @@ run.out = process.argv[2];
 if (!run.out) throw new Error("usage: node scripts/shots.cjs <outdir>");
 
 (async () => {
-  const states_ = ["drawn", "real", "empty"];
+  const states_ = ["drawn", "real", "empty", "twelve"];
   const servers = {};
   const stops = [];
   if (run.base) states_.forEach((s) => { servers[s] = run.base; });
@@ -29,7 +29,7 @@ if (!run.out) throw new Error("usage: node scripts/shots.cjs <outdir>");
   const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   try {
     const only = process.env.ONLY;
-    if (!only || only === "pages") { await pages(b, servers); await signIn(b, servers.drawn); await states(b, servers); }
+    if (!only || only === "pages") { await pages(b, servers); if (!process.env.PAGES_ONLY) { await signIn(b, servers.drawn); await states(b, servers); } }
     if (!only || only === "axe") await axeRun(b, servers);
     if (!only || only === "behaviour") { await keyboard(b, servers.drawn); await behaviour(b, servers.drawn); }
   } finally {

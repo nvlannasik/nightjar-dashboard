@@ -14,7 +14,7 @@ describe("More", () => {
   it("lists what has no tab, by group, for an admin, then the account and the way out", async () => {
     await at("admin");
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Monitor", "Admin", "You"]);
-    expect(links("Monitor")).toEqual([["Postmortems", "/postmortems"]]);
+    expect(links("Monitor")).toEqual([["Postmortems", "/postmortems"], ["Digests", "/digests"]]);
     expect(links("Admin")).toEqual([["Users", "/users"]]);
     expect(links("You")).toEqual([["Aliceadmin", "/account"]]);
     expect(section("You").getByRole("button", { name: "Sign out" })).toBeInTheDocument();
