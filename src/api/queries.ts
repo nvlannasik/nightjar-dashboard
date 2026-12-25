@@ -122,9 +122,9 @@ export function useClusterModel(name: string, enabled = true) {
 // replace the whole page with Forbidden). The list keeps its previous page while the next one loads, like the incident list.
 export type MemoryQuery = NonNullable<operations["listMemoryKeys"]["parameters"]["query"]>;
 
-export function useMemoryKeys(query: MemoryQuery) {
+export function useMemoryKeys(query: MemoryQuery, enabled = true) {
   const params = { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)), page: query.page ?? 1 } as MemoryQuery;
-  return useQuery({ queryKey: ["memory", "keys", params], queryFn: () => call(api.GET("/memory/alerts", { params: { query: params } })), placeholderData: keepPreviousData, ...live });
+  return useQuery({ queryKey: ["memory", "keys", params], enabled, queryFn: () => call(api.GET("/memory/alerts", { params: { query: params } })), placeholderData: keepPreviousData, ...live });
 }
 
 /** One alert key's sources and the text the model reads first. `ns` null is the key with no namespace, which is not "any namespace". */

@@ -118,6 +118,24 @@ describe("what a person confirmed, what was tried, what it concluded", () => {
   });
 });
 
+describe("a section that holds the newest rows says so", () => {
+  const rows = <T,>(r: T, n: number, f: (r: T, i: number) => T) => Array.from({ length: n }, (_, i) => f(r, i));
+  it("under its head, when it holds 20 rows, in each of the three", async () => {
+    api(() => json(200, body({
+      learned: rows(memoryKey.learned[0]!, 20, (r, i) => ({ ...r, incident_id: 400 - i })),
+      remediations: rows(memoryKey.remediations[0]!, 20, (r, i) => ({ ...r, incident_id: 300 - i })),
+      rcas: rows(memoryKey.rcas[0]!, 20, (r, i) => ({ ...r, incident_id: 500 - i })),
+    })));
+    await open();
+    for (const h of ["What a person confirmed", "What was tried", "What it concluded by itself"]) expect(sec(h).getByText(/the newest 20/)).toBeInTheDocument();
+  });
+  it("not when it holds fewer", async () => {
+    api();
+    await open();
+    expect(screen.queryByText(/the newest 20/)).toBeNull();
+  });
+});
+
 describe("what the model reads first", () => {
   it("shows the recall verbatim, in a preformatted block, with a copy button that copies it as it is", async () => {
     const written: string[] = [];
@@ -183,6 +201,12 @@ describe("the address and the read", () => {
     api((q) => { seen.push(q.toString()); return json(200, memoryKey); });
     await open("/memory/alert?name=Foo%20Bar&ns=a%2Fb");
     expect(seen).toEqual(["name=Foo+Bar&ns=a%2Fb"]);
+  });
+  it("a name over 200 bytes is not a key", async () => {
+    const seen = api();
+    renderApp(`/memory/alert?name=${"é".repeat(101)}`);
+    expect(await screen.findByText("There is no alert to show at this address.")).toBeInTheDocument();
+    expect(seen.filter((x) => x.path.startsWith("/memory"))).toEqual([]);
   });
   it("an address with no name, or an empty namespace, is not a key and asks nothing", async () => {
     const seen = api();

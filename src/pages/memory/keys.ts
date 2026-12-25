@@ -7,8 +7,10 @@ type Key = components["schemas"]["MemoryKey"];
 
 /** The agent's own bound on the rows of each tier of a key's page: a list this long may hold more. */
 export const TIER_LIMIT = 20;
-/** The most the filter fields hold; the agent refuses a longer name (200 bytes). */
-export const NAME_MAX = 200;
+/** The agent refuses a name longer than this many BYTES (not characters). */
+export const NAME_BYTES = 200;
+const enc = new TextEncoder();
+export const tooLong = (s: string | null | undefined): boolean => !!s && enc.encode(s).length > NAME_BYTES;
 
 /** The link to one key's page. No `ns` is the key with no namespace, never "any namespace". */
 export function keyHref(alertname: string, namespace: string | null): string {
@@ -20,12 +22,15 @@ export function keyHref(alertname: string, namespace: string | null): string {
 export type MemoryFilters = { alertname: string | null; namespace: string | null; page: number };
 
 // eslint-disable-next-line no-control-regex -- control bytes in a name make the agent refuse the read
-const text = (p: URLSearchParams, k: string) => p.get(k)?.trim().replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").slice(0, NAME_MAX) || null;
+const text = (p: URLSearchParams, k: string) => p.get(k)?.trim().replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")|| null;
 
 export function parseMemory(p: URLSearchParams): MemoryFilters {
   const page = parseInt(p.get("page") ?? "", 10);
   return { alertname: text(p, "alertname"), namespace: text(p, "namespace"), page: Number.isFinite(page) ? Math.max(1, Math.min(PAGE_MAX, page)) : 1 };
 }
+
+/** A name in the address that the agent would refuse: the page says so and asks nothing. */
+export const hasLongName = (f: MemoryFilters): boolean => tooLong(f.alertname) || tooLong(f.namespace);
 
 export function memoryHref(f: MemoryFilters): string {
   const q = new URLSearchParams();

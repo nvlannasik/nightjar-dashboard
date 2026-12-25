@@ -11,7 +11,7 @@ import { Row, Rows } from "../ui/rows";
 import { Scene } from "../ui/scene";
 import { State } from "../ui/status";
 import { When } from "../ui/time";
-import { fixesOf, keyHref, memoryHref, parseMemory, times, toQuery } from "./memory/keys";
+import { fixesOf, hasLongName, keyHref, memoryHref, parseMemory, times, toQuery } from "./memory/keys";
 import { MemoryFilter } from "./memory/MemoryFilter";
 
 type Page = { items: components["schemas"]["MemoryKey"][]; total: number; has_more: boolean };
@@ -28,7 +28,10 @@ function said(p: Page, filtered: boolean): { title: string; lede?: string } {
   if (p.total === 0) return { title: "The agent remembers no alerts" };
   const title = `The agent remembers ${n} ${alerts(p.total)}`;
   const lede = "Before it investigates an alert it reads what happened the last times. What a person confirmed counts most.";
-  if (p.has_more || p.items.length < p.total) return { title, lede: p.items.length ? `${confirmed} of the ${p.items.length} on this page ${confirmed === 1 ? "is" : "are"} confirmed by a person. ${lede}` : lede };
+  if (p.has_more || p.items.length < p.total) {
+    const of = confirmed === 0 ? `None of the ${p.items.length} on this page is` : `${confirmed} of the ${p.items.length} on this page ${confirmed === 1 ? "is" : "are"}`;
+    return { title, lede: p.items.length ? `${of} confirmed by a person. ${lede}` : lede };
+  }
   return { title: `${title}, ${confirmed === 0 ? "none" : `${fmtInt(confirmed)}`} of them confirmed by a person`, lede };
 }
 
@@ -47,19 +50,20 @@ const Fixes = ({ r }: { r: components["schemas"]["MemoryKey"] }) => {
 /** What the agent remembers of each alert: how often it investigated, what a person confirmed, what the fixes came to. */
 export function AlertMemory() {
   const f = parseMemory(useSearchParams()[0]);
-  const q = useMemoryKeys(toQuery(f));
+  const long = hasLongName(f);
+  const q = useMemoryKeys(toQuery(f), !long);
   const now = useNow();
   const p = q.data;
   // The rows on screen answer the previous request while this one loads: what is said about them is withheld.
   const pending = q.isPlaceholderData;
   const filtered = !!(f.alertname || f.namespace);
-  const s = p && !pending ? said(p, filtered) : null;
+  const s = !long && p && !pending ? said(p, filtered) : null;
   return (
     <>
       <PageHead crumbs={["Alert memory"]} live={p && <Live at={q.dataUpdatedAt} failed={q.isError} />}>
         <MemoryFilter f={f} />
       </PageHead>
-      <Scene title={p ? <span role="status">{s ? s.title : <Bone w="min(420px, 80%)" h={34} />}</span> : "Alert memory"} lede={s?.lede} />
+      <Scene title={long ? "A name is too long to be an alert's or a namespace's" : p ? <span role="status">{s ? s.title : <Bone w="min(420px, 80%)" h={34} />}</span> : "Alert memory"} lede={s?.lede} />
       <Page busy={pending}>
         <Read query={q} what="The remembered alerts" place="section">
           {(page) => pending && page.items.length === 0 ? <RowBones label="Loading the remembered alerts" /> : page.items.length === 0 ? (

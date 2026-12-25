@@ -37,6 +37,12 @@ describe("the sentence", () => {
     expect(h1()).toHaveTextContent(/^The agent remembers 23 alerts$/);
     expect(document.querySelector(".nj-scene__lede")).toHaveTextContent(/^3 of the 10 on this page are confirmed by a person\./);
   });
+  it("none confirmed on a page is said as 'none', never '0 of the 10'", async () => {
+    api(() => page({ items: memoryKeys.items.map((r) => ({ ...r, learned: 0 })) }));
+    await open();
+    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent(/^None of the 10 on this page is confirmed by a person\./);
+    expect(document.body).not.toHaveTextContent(/\b0 of the/);
+  });
   it("one alert is singular, none confirmed is said", async () => {
     api(() => page({ items: [{ ...memoryKeys.items[3]! }], total: 1, has_more: false }));
     await open();
@@ -142,6 +148,35 @@ describe("the pages and the filter", () => {
     await open("/memory?alertname=HighErrorRate");
     expect(screen.getByRole("textbox", { name: "Alert" })).toHaveValue("HighErrorRate");
     expect(screen.getByRole("link", { name: "Clear" })).toHaveAttribute("href", "/memory");
+  });
+});
+
+describe("the limit of a name is the agent's 200 bytes", () => {
+  const two = "é".repeat(101); // 101 characters, 202 bytes
+  it("says 'too long' at the field and goes nowhere", async () => {
+    const seen = api();
+    const router = await open();
+    const before = seen.length;
+    await userEvent.type(screen.getByRole("textbox", { name: "Alert" }), two);
+    expect(screen.getByRole("alert")).toHaveTextContent("Too long: a name is at most 200 bytes.");
+    await userEvent.keyboard("{Enter}");
+    expect(router.state.location.search).toBe("");
+    expect(seen.length).toBe(before);
+  });
+  it("a name of 100 characters of two bytes is allowed", async () => {
+    api();
+    const router = await open();
+    await userEvent.type(screen.getByRole("textbox", { name: "Alert" }), "é".repeat(100));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.keyboard("{Enter}");
+    expect(router.state.location.search).toContain("alertname=");
+  });
+  it("an address with a name that long asks nothing and says so, instead of a failed read", async () => {
+    const seen = api();
+    renderApp(`/memory?namespace=${two}`);
+    expect(await screen.findByText("A name is too long to be an alert's or a namespace's")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Too long");
+    expect(seen.filter((x) => x.path === "/memory/alerts")).toEqual([]);
   });
 });
 

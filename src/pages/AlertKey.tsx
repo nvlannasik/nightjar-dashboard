@@ -9,7 +9,7 @@ import { Kv } from "../ui/rows";
 import { Scene } from "../ui/scene";
 import { At } from "../ui/time";
 import { Concluded, Confirmed, Tried } from "./memory/KeySections";
-import { NAME_MAX, TIER_LIMIT, times } from "./memory/keys";
+import { TIER_LIMIT, times, tooLong } from "./memory/keys";
 import { NotHere } from "./memory/NotHere";
 import { RecallPane } from "./memory/Recall";
 
@@ -52,7 +52,7 @@ export function AlertKey() {
   const name = p.get("name");
   const ns = p.get("ns");
   // A key has a name; a namespace, when there is one, is not empty (an absent `ns` is the key with none).
-  const valid = !!name && name.length <= NAME_MAX && (ns === null || (ns !== "" && ns.length <= NAME_MAX));
+  const valid = !!name && !tooLong(name) && (ns === null || (ns !== "" && !tooLong(ns)));
   return <One key={`${name}\u0000${ns}`} name={name ?? ""} ns={ns} valid={valid} />;
 }
 

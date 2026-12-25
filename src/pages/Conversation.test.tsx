@@ -72,6 +72,13 @@ describe("the conversation, as it was said", () => {
     await open();
     expect([...talk().querySelectorAll(".nj-said__who")].map((w) => w.textContent)).toEqual(["The agent", "A person"]);
   });
+  it("writes a mention as what the person wrote, @ and the id, and the same in a person's words", async () => {
+    api(() => json(200, withMessages([msg({ texts: ["x"] }), msg({ texts: ["thanks <@U0EXAMPLE1> and <@U0EXAMPLE2|bagus>"] }), msg({ role: "harness", texts: ["approved by <@U0EXAMPLE1>"] })])));
+    await open();
+    expect(talk()).toHaveTextContent("thanks @U0EXAMPLE1 and @bagus");
+    expect(talk()).toHaveTextContent("approved by @U0EXAMPLE1");
+    expect(talk()).not.toHaveTextContent("<@");
+  });
   it("renders Slack marks as marks and keeps the line breaks; a fence is code, verbatim", async () => {
     api();
     await open();
@@ -204,22 +211,21 @@ describe("the pane", () => {
     expect(p.getByText("Forgotten").nextSibling).toHaveTextContent("in 21h 42m");
     expect(p.getByRole("link", { name: "high-error-rate" })).toHaveAttribute("href", "/context/high-error-rate");
     expect(p.getAllByRole("link", { name: /^(high-error-rate|rca-format|service-unavailable|rollout-stuck|healthy-but-failing)$/ })).toHaveLength(5);
-    const trace = p.getByRole("link", { name: /Download the steps/ });
-    expect(trace).toHaveAttribute("href", expect.stringMatching(/\/api\/v1\/traces\/1797920640\.104529$/));
-    expect(trace).toHaveAttribute("target", "_blank");
-    expect(trace).toHaveAttribute("rel", "noreferrer noopener");
+    expect(p.getByRole("button", { name: "Download the steps" })).toBeInTheDocument();
+    expect(p.queryByRole("link", { name: /Download the steps/ })).toBeNull();
   });
   it("links the Slack thread of the incident once it is read, and says nothing when it is not", async () => {
     api();
     await open();
     expect(await pane().findByRole("link", { name: /Slack thread/ })).toHaveAttribute("href", "https://slack.com/app_redirect?channel=C0EXAMPLE1&message_ts=1797900000.000100");
   });
-  it("an incident that cannot be read leaves out the Slack link and nothing else", async () => {
+  it("an incident that cannot be read says the Slack address could not be read, and leaves the rest", async () => {
     api(() => json(200, thread), "developer", () => apiError(503, "unavailable", "down"));
     await open();
     await waitFor(() => expect(pane().getByRole("link", { name: "#431, open" })).toBeInTheDocument());
+    expect(await pane().findByText("The Slack thread's address could not be read.")).toBeInTheDocument();
     expect(pane().queryByRole("link", { name: /Slack thread/ })).toBeNull();
-    expect(pane().getByRole("link", { name: /Download the steps/ })).toBeInTheDocument();
+    expect(pane().getByRole("button", { name: "Download the steps" })).toBeInTheDocument();
   });
   it("a thread with no incident says so, and a time that is not known says so", async () => {
     api(() => json(200, { ...thread, incident: null, ttl_seconds: null }));
@@ -240,6 +246,54 @@ describe("the pane", () => {
   });
 });
 
+describe("downloading the steps", () => {
+  const trace = (answer: () => Response) => mockApi({
+    "GET /auth/me": () => json(200, meOf({ role: "developer" })), "GET /incidents/open-count": () => json(200, openCount), "GET /incidents/431": () => json(200, incidentFixture),
+    "GET /memory/threads": () => json(200, threads), "GET /memory/threads/1797920640.104529": () => json(200, thread), "GET /traces/1797920640.104529": answer,
+  });
+  const saved: { name: string; text: string }[] = [];
+  beforeEach(() => {
+    saved.length = 0;
+    URL.createObjectURL = (b: Blob) => { void b.text().then((text) => { saved[saved.length - 1]!.text = text; }); return "blob:x"; };
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push({ name: this.download, text: "" }); });
+  });
+  const press = async () => { await open(); await userEvent.click(pane().getByRole("button", { name: "Download the steps" })); };
+  it("is fetched by the page and saved as trace-<ts>.json, whole", async () => {
+    const body = JSON.stringify({ thread_ts: TS, events: [{ seq: 1 }] });
+    trace(() => new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
+    await press();
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.name).toBe(`trace-${TS}.json`);
+    await waitFor(() => expect(saved[0]!.text).toBe(body));
+  });
+  it("a trace that is too large says so beside the button, and saves nothing", async () => {
+    trace(() => apiError(413, "trace_too_large", "over 16 MB"));
+    await press();
+    expect(await pane().findByText("This trace is too large to download here.")).toBeInTheDocument();
+    expect(saved).toEqual([]);
+  });
+  it("somebody else downloading is said, with a moment to wait", async () => {
+    trace(() => apiError(503, "busy", "too many requests at once; try again"));
+    await press();
+    expect(await pane().findByText("Somebody else is downloading a trace. Try again in a moment.")).toBeInTheDocument();
+  });
+  it("another refusal is said in the API's words", async () => {
+    trace(() => apiError(503, "unavailable", "the store is down"));
+    await press();
+    expect(await pane().findByText(/The store is down|store is down/i)).toBeInTheDocument();
+  });
+  it("a second press while it is under way sends nothing more", async () => {
+    let n = 0;
+    trace(() => { n++; return json(200, { events: [] }); });
+    await open();
+    const b = pane().getByRole("button", { name: "Download the steps" });
+    await userEvent.dblClick(b);
+    await waitFor(() => expect(saved.length).toBeGreaterThan(0));
+    expect(n).toBe(1);
+  });
+});
+
 describe("a conversation nothing is held of", () => {
   it("says so, names its incident and still offers the trace", async () => {
     api(() => json(200, threadGone));
@@ -247,7 +301,7 @@ describe("a conversation nothing is held of", () => {
     expect(await screen.findByText("Nothing is held of this conversation any more")).toBeInTheDocument();
     expect(talk()).toBeNull();
     expect(pane().getByRole("link", { name: /#401, resolved/ })).toHaveAttribute("href", "/incidents/401");
-    expect(pane().getByRole("link", { name: /Download the steps/ })).toBeInTheDocument();
+    expect(pane().getByRole("button", { name: "Download the steps" })).toBeInTheDocument();
   });
 });
 

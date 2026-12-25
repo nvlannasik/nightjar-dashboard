@@ -10,6 +10,10 @@ import { At } from "../../ui/time";
 import { whoText } from "../../ui/who";
 import type { ProgressKind } from "../../lib/progress";
 import { Folded } from "./Folded";
+import { TIER_LIMIT } from "./keys";
+
+/** A tier of this length is the newest rows, and may be only part of what there is. */
+const newest = (n: number): string | undefined => (n >= TIER_LIMIT ? `the newest ${TIER_LIMIT}` : undefined);
 
 type D = components["schemas"]["MemoryKeyDetail"];
 type Fix = D["remediations"][number];
@@ -35,7 +39,7 @@ const Top = ({ id, children }: { id: number; children: React.ReactNode }) => <Li
 
 export function Confirmed({ rows, now }: { rows: D["learned"]; now: Date }) {
   return (
-    <Section title="What a person confirmed">
+    <Section title="What a person confirmed" note={newest(rows.length)}>
       {rows.length === 0 ? <p className="nj-muted">Nobody has confirmed a cause for this alert.</p> : (
         <Lines>
           {rows.map((l, i) => (
@@ -56,7 +60,7 @@ export function Confirmed({ rows, now }: { rows: D["learned"]; now: Date }) {
 
 export function Tried({ rows, now }: { rows: D["remediations"]; now: Date }) {
   return (
-    <Section title="What was tried">
+    <Section title="What was tried" note={newest(rows.length)}>
       {rows.length === 0 ? <p className="nj-muted">Nothing was tried for this alert.</p> : (
         <Lines>
           {rows.map((r, i) => {
@@ -77,7 +81,7 @@ export function Tried({ rows, now }: { rows: D["remediations"]; now: Date }) {
 
 export function Concluded({ rows, now }: { rows: D["rcas"]; now: Date }) {
   return (
-    <Section title="What it concluded by itself" note="hypotheses, not facts">
+    <Section title="What it concluded by itself" note={["hypotheses, not facts", newest(rows.length)].filter(Boolean).join(" · ")}>
       {rows.length === 0 ? <p className="nj-muted">No investigation of this alert is stored.</p> : (
         <Table label="What the agent concluded">
           <TableHeader><TableRow><TableHead>Incident</TableHead><TableHead>Root cause</TableHead><TableHead>Confidence</TableHead><TableHead num>When</TableHead></TableRow></TableHeader>
