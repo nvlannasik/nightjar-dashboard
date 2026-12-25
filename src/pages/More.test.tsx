@@ -17,7 +17,7 @@ describe("More", () => {
     expect(links("Monitor")).toEqual([["Postmortems", "/postmortems"], ["Digests", "/digests"]]);
     expect(links("Infrastructure")).toEqual([["Topology", "/topology"], ["Cluster", "/cluster"]]);
     expect(links("Agent")).toEqual([["Alert memory", "/memory"], ["Conversations", "/memory/threads"], ["Context", "/context"], ["Harness", "/harness"], ["Benchmark", "/bench"]]);
-    expect(links("Admin")).toEqual([["Users", "/users"]]);
+    expect(links("Admin")).toEqual([["People", "/people"], ["Users", "/users"]]);
     expect(links("You")).toEqual([["Aliceadmin", "/account"]]);
     expect(section("You").getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });

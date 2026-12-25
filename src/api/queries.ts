@@ -152,3 +152,6 @@ export const useHarnessGate = (name: string, enabled: boolean) =>
 
 /** The benchmark's runs, as of the agent's image (a score recorded later is there after the next build): it does not change while the page is open, so it is not asked again by itself. */
 export const useBenchHistory = () => useQuery({ queryKey: ["bench"], queryFn: () => call(api.GET("/bench/history")) });
+
+/** Who may approve, ask and be paged, and what each did (admin only: the page asks only when the role may open it). */
+export const usePeople = () => useQuery({ queryKey: ["people"], queryFn: () => call(api.GET("/people")), ...live });

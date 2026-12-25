@@ -51,7 +51,7 @@ describe("the finder", () => {
     setup();
     const d = await opened();
     expect(within(d).getByText("Pages")).toBeInTheDocument();
-    expect(options()).toEqual(expect.arrayContaining(["Overview", "Incidents", "Postmortems", "Digests", "Users", "Account", "Dark theme", "Light theme", "Follow the device", "Sign out"]));
+    expect(options()).toEqual(expect.arrayContaining(["Overview", "Incidents", "Postmortems", "Digests", "People", "Users", "Account", "Dark theme", "Light theme", "Follow the device", "Sign out"]));
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await userEvent.keyboard("{Meta>}k{/Meta}");
@@ -63,6 +63,7 @@ describe("the finder", () => {
     await ctrlK();
     await screen.findByRole("dialog");
     expect(options()).not.toContain("Users");
+    expect(options()).not.toContain("People");
     expect(options()).toContain("Account");
   });
   it("gives the focus back to what had it when it closes without going anywhere", async () => {

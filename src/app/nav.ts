@@ -26,7 +26,7 @@ export const NAV: Group[] = [
     { to: "/harness", label: "Harness", icon: "harness" },
     { to: "/bench", label: "Benchmark", icon: "benchmark" },
   ] },
-  { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: "users" }] },
+  { label: "Admin", min: "admin", items: [{ to: "/people", label: "People", icon: "people" }, { to: "/users", label: "Users", icon: "users" }] },
 ];
 
 /** What the phone's bottom bar shows, in order (More comes after them). */

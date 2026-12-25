@@ -27,6 +27,7 @@ import { HostCluster } from "../pages/HostCluster";
 import { Hosts } from "../pages/Hosts";
 import { Incidents } from "../pages/Incidents";
 import { Overview } from "../pages/Overview";
+import { People } from "../pages/People";
 import { More } from "../pages/More";
 import { NotFound } from "../pages/NotFound";
 import { Postmortem, DraftFile } from "../pages/Postmortem";
@@ -124,6 +125,7 @@ const routes: RouteObject[] = [
                 { path: "harness/:gate", element: <RequireRole min="developer"><HarnessGate /></RequireRole> },
                 { path: "bench", element: <RequireRole min="developer"><Benchmark /></RequireRole> },
                 { path: "prompt", element: <RequireRole min="developer"><Prompt /></RequireRole> },
+                { path: "people", element: <RequireRole min="admin"><People /></RequireRole> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },

@@ -19,6 +19,7 @@ describe("nav", () => {
     expect(destOf("/nodes/c/dev")?.label).toBe("Hosts");
     expect(destOf("/nodes/h/node-b")?.label).toBe("Hosts");
     expect(destOf("/users")).toMatchObject({ label: "Users", min: "admin" });
+    expect(destOf("/people")).toMatchObject({ label: "People", min: "admin" });
     // the longest address wins: the conversations are not a page of the alert memory
     expect(destOf("/memory")).toMatchObject({ label: "Alert memory", min: "developer" });
     expect(destOf("/memory/alert")?.label).toBe("Alert memory");
