@@ -1,10 +1,10 @@
 import { rowId } from "../../maps/cluster-graph";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
-import { byHand, declared, isShort, readyWords, shortImage, type Declared, type Git, type Ns, type Wl } from "./facts";
+import { byHand, declared, readyWords, stateOf, shortImage, type Declared, type Git, type Ns, type Wl } from "./facts";
 
 /** What someone acts on first: short of the pods it wants, then what was made by hand, then the rest as the namespace lists them. */
 export const byAttention = (ws: Wl[]): Wl[] => {
-  const rank = (w: Wl) => (isShort(w) ? 0 : byHand(w) ? 1 : 2);
+  const rank = (w: Wl) => (["short", "uncounted"].includes(stateOf(w)) ? 0 : byHand(w) ? 1 : 2);
   return ws.map((w, i) => ({ w, i })).sort((a, b) => rank(a.w) - rank(b.w) || a.i - b.i).map((x) => x.w);
 };
 

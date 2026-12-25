@@ -9,33 +9,52 @@ export type Model = NonNullable<S["ClusterModelAnswer"]["model"]>;
 /** What the page knows of Git: the model is still being built, it never came, or it is here. */
 export type Git = { state: "reading" | "unread"; model: null } | { state: "read"; model: Model };
 
-/** Short of the pods it wants: the one state in the table that someone acts on. A schedule or a count that was not read is not short. */
-export const isShort = (w: Wl): boolean => w.ready !== null && w.desired !== null && w.ready < w.desired;
+export type State = "ready" | "short" | "uncounted" | "idle";
+
+/**
+ * What a workload is, said once for the headline, the list, the picture and the map. `idle`: it wants no pod now (none wanted, or it runs on
+ * a schedule). `uncounted`: it wants pods and nobody counted the ready ones. `short`: fewer ready than wanted.
+ */
+export function stateOf(w: Wl): State {
+  if (w.desired === null || w.desired === 0) return "idle";
+  if (w.ready === null) return "uncounted";
+  return w.ready < w.desired ? "short" : "ready";
+}
+/** Short of the pods it wants: the one state in the table that someone acts on. */
+export const isShort = (w: Wl): boolean => stateOf(w) === "short";
 export const byHand = (w: Wl): boolean => w.managed_by.type === "unmanaged";
 
 const num = (n: number, words: boolean) => (words ? count(n).toLowerCase() : String(n));
 
-/** "shop: five of six workloads are ready". Words up to ten workloads, digits past it (and then for both numbers). */
+const count1 = (ws: Wl[]) => {
+  const st = ws.map(stateOf);
+  const n = (x: State) => st.filter((y) => y === x).length;
+  const [ready, uncounted, idle] = [n("ready"), n("uncounted"), n("idle")];
+  return { wanting: ws.length - idle, ready, uncounted, idle };
+};
+
+/** "shop: four of five workloads are ready". Only what wants pods is counted; one nobody counted is said. Words up to ten workloads, digits past it. */
 export function headline(ns: Ns): string {
-  const n = ns.workloads.length;
-  if (n === 0) return `${ns.name}: nothing runs here`;
-  const ready = n - ns.workloads.filter(isShort).length;
-  const words = n <= 10;
-  if (ready === n) {
-    if (n === 1) return `${ns.name}: its one workload is ready`;
-    return `${ns.name}: ${n === 2 ? "both" : `all ${num(n, words)}`} workloads are ready`;
-  }
-  if (ready === 0) return `${ns.name}: ${n === 1 ? "its one workload is not ready" : `none of its ${num(n, words)} workloads is ready`}`;
-  return `${ns.name}: ${num(ready, words)} of ${num(n, words)} workloads ${ready === 1 ? "is" : "are"} ready`;
+  const { wanting, ready, uncounted } = count1(ns.workloads);
+  if (ns.workloads.length === 0) return `${ns.name}: nothing runs here`;
+  if (wanting === 0) return `${ns.name}: nothing runs now`;
+  const words = wanting <= 10;
+  const tail = uncounted === 0 ? "" : `, ${num(uncounted, uncounted <= 10)} ${uncounted === 1 ? "was" : "were"} not counted`;
+  if (ready === wanting) return `${ns.name}: ${wanting === 1 ? "its one workload is" : wanting === 2 ? "both workloads are" : `all ${num(wanting, words)} workloads are`} ready`;
+  if (wanting === 1) return `${ns.name}: its one workload ${uncounted === 1 ? "was not counted" : "is not ready"}`;
+  if (ready === 0) return `${ns.name}: none of its ${num(wanting, words)} workloads is ready${tail}`;
+  return `${ns.name}: ${num(ready, words)} of ${num(wanting, words)} workloads ${ready === 1 ? "is" : "are"} ready${tail}`;
 }
 
 /** The note under a namespace in the list: red only when something is short. */
 export function nsNote(ns: Ns): { text: string; bad: boolean } {
-  const n = ns.workloads.length;
+  const { wanting, ready, uncounted } = count1(ns.workloads);
   const short = ns.workloads.filter(isShort).length;
   const sys = ns.system ? "system, " : "";
-  if (n === 0) return { text: `${sys}nothing runs`, bad: false };
-  return short > 0 ? { text: `${sys}${n - short} of ${n} ready`, bad: true } : { text: `${sys}${n} of ${n}`, bad: false };
+  if (ns.workloads.length === 0) return { text: `${sys}nothing runs`, bad: false };
+  if (wanting === 0) return { text: `${sys}nothing runs now`, bad: false };
+  const not = uncounted === 0 ? "" : `, ${uncounted === 1 ? "one" : uncounted} not counted`;
+  return { text: `${sys}${ready} of ${wanting}${short > 0 ? " ready" : ""}${not}`, bad: short > 0 };
 }
 
 const shortDigest = (d: string) => (d.startsWith("sha256:") ? `sha256:${d.slice(7, 19)}` : d.slice(0, 19));
@@ -106,6 +125,8 @@ export function lede(ns: Ns, git: Git): string | null {
   } else if (drifted.length > 1) out.push(`${drifted.length} workloads differ from Git: ${names(drifted)}.`);
   if (hand.length === 1) out.push(`${hand[0]!.name} was made by hand and is not in Git.`);
   else if (hand.length > 1) out.push(`${hand.length} workloads were made by hand and are not in Git: ${names(hand)}.`);
+  const timed = ns.workloads.filter((w) => w.desired === null && w.schedule).length;
+  if (timed > 0) out.push(`${timed === 1 ? "One runs" : `${timed} run`} on a schedule.`);
   return out.length ? out.join(" ") : null;
 }
 
@@ -113,7 +134,7 @@ const pad = (n: string) => n.padStart(2, "0");
 /** "at 02:15" for one time a day; any other schedule is shown as it is (its zone is the cluster's, and is not claimed). */
 export function whenWords(schedule: string): string {
   const m = /^(\d{1,2}) (\d{1,2}) \* \* \*$/.exec(schedule.trim());
-  return m && Number(m[1]) < 60 && Number(m[2]) < 24 ? `at ${pad(m[2]!)}:${pad(m[1]!)}` : `by schedule ${schedule}`;
+  return m && Number(m[1]) < 60 && Number(m[2]) < 24 ? `at ${pad(m[2]!)}:${pad(m[1]!)}, cluster time` : `by schedule ${schedule}`;
 }
 
 /** The Ready column: what the record says, in red only what is short, and quiet where there is no count to read. */
@@ -124,7 +145,7 @@ export function readyWords(w: Wl): { text: string; bad: boolean; quiet: boolean 
   return { text: `${w.ready} of ${w.desired}`, bad: isShort(w), quiet: false };
 }
 
-export type PodUnit = "used" | "hot" | "free";
+export type PodUnit = "used" | "hot" | "free" | "unread";
 export const MAX_BLOCKS = 12;
 
 /** How many pods one block stands for: one up to 12 pods in the largest workload, above that as many as keep it at 12. */
@@ -134,7 +155,7 @@ export const podsPerBlock = (ws: Wl[]): number => Math.max(1, Math.ceil(Math.max
 export function podUnits(w: Wl, per: number): PodUnit[] {
   if (w.desired === null || w.desired === 0) return ["free"];
   const total = Math.ceil(w.desired / per);
-  if (w.ready === null) return Array.from({ length: total }, (): PodUnit => "free");
+  if (w.ready === null) return Array.from({ length: total }, (): PodUnit => "unread");
   if (w.ready >= w.desired) return Array.from({ length: total }, (): PodUnit => "used");
   const used = Math.min(total - 1, Math.round(w.ready / per));
   return Array.from({ length: total }, (_, i): PodUnit => (i < used ? "used" : "hot"));

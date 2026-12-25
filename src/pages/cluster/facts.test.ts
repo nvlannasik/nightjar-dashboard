@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inventory, inventoryBig, model, modelNoRepo, ns, shop, wl } from "../../test/cluster";
-import { declared, headline, lede, nsNote, podUnits, readyWords, runs, shortImage, whenWords, type Git } from "./facts";
+import { declared, headline, lede, nsNote, podUnits, readyWords, runs, shortImage, stateOf, whenWords, type Git } from "./facts";
 import { pickNamespace } from "./pick";
 
 const read: Git = { state: "read", model };
@@ -8,7 +8,7 @@ const w = (name: string) => shop.workloads.find((x) => x.name === name)!;
 
 describe("headline", () => {
   it("says how many of the workloads are ready, in words up to ten", () => {
-    expect(headline(shop)).toBe("shop: five of six workloads are ready");
+    expect(headline(shop)).toBe("shop: four of five workloads are ready");
     expect(headline(ns("a", [wl("x", 1, 1, "i:1"), wl("y", 1, 1, "i:1"), wl("z", 1, 1, "i:1")]))).toBe("a: all three workloads are ready");
     expect(headline(ns("a", [wl("x", 1, 1, "i:1"), wl("y", 1, 1, "i:1")]))).toBe("a: both workloads are ready");
     expect(headline(ns("a", [wl("x", 1, 1, "i:1")]))).toBe("a: its one workload is ready");
@@ -17,16 +17,32 @@ describe("headline", () => {
     expect(headline(ns("a", [wl("x", 1, 1, "i:1"), wl("y", 0, 1, "i:1"), wl("z", 0, 1, "i:1")]))).toBe("a: one of three workloads is ready");
     expect(headline(ns("sandbox", []))).toBe("sandbox: nothing runs here");
   });
+  it("counts only what wants pods: an uncounted one is said, one that is idle is not counted", () => {
+    const sched = wl("c", null, null, "i:1", undefined, { kind: "CronJob", schedule: "0 1 * * *" });
+    const four = [wl("a", 1, 1, "i:1"), wl("b", 1, 1, "i:1"), wl("c2", 1, 1, "i:1"), wl("d", 1, 1, "i:1")];
+    expect(headline(ns("s", [...four, sched]))).toBe("s: all four workloads are ready");
+    expect(headline(ns("s", [...four, wl("u", null, 2, "i:1")]))).toBe("s: four of five workloads are ready, one was not counted");
+    expect(headline(ns("s", [wl("u", null, 2, "i:1"), wl("v", null, 1, "i:1")]))).toBe("s: none of its two workloads is ready, two were not counted");
+    expect(headline(ns("s", [sched, wl("z", 0, 0, "i:1")]))).toBe("s: nothing runs now");
+    expect(headline(ns("s", [wl("u", null, 2, "i:1")]))).toBe("s: its one workload was not counted");
+    expect(headline(ns("s", [wl("a", 1, 1, "i:1"), wl("u", null, 2, "i:1")]))).toBe("s: one of two workloads is ready, one was not counted");
+  });
+  it("one function says which of four a workload is", () => {
+    expect(["orders-api", "storefront", "nightly-report"].map((n) => stateOf(w(n)))).toEqual(["short", "ready", "idle"]);
+    expect([wl("x", null, 2, "i:1"), wl("x", 0, 0, "i:1"), wl("x", null, null, "i:1")].map(stateOf)).toEqual(["uncounted", "idle", "idle"]);
+  });
   it("past ten it is digits", () => {
     const big = inventoryBig.namespaces.find((n) => n.name === "batch")!;
-    expect(headline(big)).toBe("batch: 26 of 30 workloads are ready");
+    expect(headline(big)).toBe("batch: 25 of 29 workloads are ready");
   });
 });
 
 describe("the namespace's note in the list", () => {
   it("is red only when something is short, and says system and nothing runs", () => {
-    expect(nsNote(shop)).toEqual({ text: "5 of 6 ready", bad: true });
+    expect(nsNote(shop)).toEqual({ text: "4 of 5 ready", bad: true });
     expect(nsNote(ns("m", [wl("x", 3, 3, "i:1")]))).toEqual({ text: "1 of 1", bad: false });
+    expect(nsNote(ns("m", [wl("x", 3, 3, "i:1"), wl("y", null, 2, "i:1")]))).toEqual({ text: "1 of 2, one not counted", bad: false });
+    expect(nsNote(ns("m", [wl("x", 0, 0, "i:1")]))).toEqual({ text: "nothing runs now", bad: false });
     expect(nsNote(ns("e", []))).toEqual({ text: "nothing runs", bad: false });
     expect(nsNote(ns("k", [wl("x", 3, 3, "i:1")], [], [], true))).toEqual({ text: "system, 1 of 1", bad: false });
     expect(nsNote(ns("k", [wl("x", 0, 3, "i:1")], [], [], true))).toEqual({ text: "system, 0 of 1 ready", bad: true });
@@ -36,11 +52,11 @@ describe("the namespace's note in the list", () => {
 
 describe("the lede", () => {
   it("names a drift in words, and what was made by hand", () => {
-    expect(lede(shop, read)).toBe("orders-api runs 1.9.0, and Git says 1.8.0. debug-shell was made by hand and is not in Git.");
+    expect(lede(shop, read)).toBe("orders-api runs 1.9.0, and Git says 1.8.0. debug-shell was made by hand and is not in Git. One runs on a schedule.");
   });
   it("says no drift while Git is not read, and still says what was made by hand", () => {
-    expect(lede(shop, { state: "reading", model: null })).toBe("debug-shell was made by hand and is not in Git.");
-    expect(lede(shop, { state: "unread", model: null })).toBe("debug-shell was made by hand and is not in Git.");
+    expect(lede(shop, { state: "reading", model: null })).toBe("debug-shell was made by hand and is not in Git. One runs on a schedule.");
+    expect(lede(shop, { state: "unread", model: null })).toBe("debug-shell was made by hand and is not in Git. One runs on a schedule.");
   });
   it("is empty when there is nothing to say", () => {
     expect(lede(ns("a", [wl("x", 1, 1, "i:1")]), read)).toBeNull();
@@ -97,7 +113,7 @@ describe("the Ready column", () => {
   it("says what the record says: counts, a schedule, nothing wanted, not counted", () => {
     expect(readyWords(w("orders-api"))).toEqual({ text: "1 of 2", bad: true, quiet: false });
     expect(readyWords(w("storefront"))).toEqual({ text: "2 of 2", bad: false, quiet: false });
-    expect(readyWords(w("nightly-report"))).toEqual({ text: "runs at 02:15", bad: false, quiet: true });
+    expect(readyWords(w("nightly-report"))).toEqual({ text: "runs at 02:15, cluster time", bad: false, quiet: true });
     expect(readyWords({ ...w("nightly-report"), schedule: "0 0 * * 1" })).toEqual({ text: "runs by schedule 0 0 * * 1", bad: false, quiet: true });
     expect(readyWords(wl("x", 0, 0, "i:1"))).toEqual({ text: "none wanted", bad: false, quiet: true });
     expect(readyWords(wl("x", null, 3, "i:1"))).toEqual({ text: "3 wanted, not counted", bad: false, quiet: true });
@@ -106,7 +122,7 @@ describe("the Ready column", () => {
   it("a schedule that is not one time a day is shown as it is", () => {
     expect(whenWords("*/5 * * * *")).toBe("by schedule */5 * * * *");
     expect(whenWords("0 0 * * 1")).toBe("by schedule 0 0 * * 1");
-    expect(whenWords("5 14 * * *")).toBe("at 14:05");
+    expect(whenWords("5 14 * * *")).toBe("at 14:05, cluster time");
   });
 });
 
@@ -124,7 +140,7 @@ describe("the pods of a workload, as blocks", () => {
     expect(podUnits(w("storefront"), 1)).toEqual(["used", "used"]);
     expect(podUnits(w("nightly-report"), 1)).toEqual(["free"]);
     expect(podUnits(wl("x", 0, 0, "i:1"), 1)).toEqual(["free"]);
-    expect(podUnits(wl("x", null, 3, "i:1"), 1)).toEqual(["free", "free", "free"]);
+    expect(podUnits(wl("x", null, 3, "i:1"), 1)).toEqual(["unread", "unread", "unread"]);
   });
   it("past twelve, one block is several pods, and a short workload still shows one that is not ready", () => {
     expect(podUnits(wl("x", 20, 20, "i:1"), 2)).toHaveLength(10);

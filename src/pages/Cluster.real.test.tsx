@@ -44,7 +44,7 @@ describe("a namespace of 30 workloads", () => {
     await open("/cluster?ns=batch");
     expect(rows()).toHaveLength(30);
     expect(rows().slice(0, 4).map((r) => r.querySelector("th")!.textContent)).toEqual(["job-runner-12Deployment", "job-runner-20Deployment", "job-runner-26Deployment", "job-runner-29Deployment"]);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("batch: 26 of 30 workloads are ready");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("batch: 25 of 29 workloads are ready");
   });
 
   it("a block is one pod, and says so; a workload that wants none is an outline, not an empty column", async () => {

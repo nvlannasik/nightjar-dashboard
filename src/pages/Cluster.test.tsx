@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { inventoryEmpty, inventoryPartial, oneCluster } from "../test/cluster";
+import { inventory, inventoryEmpty, inventoryPartial, ns, oneCluster, wl } from "../test/cluster";
+
+const svc1 = (serves: string) => ({ name: "s", type: "ClusterIP", ports: ["80/TCP"], serves: [serves] });
 import { clusterApi } from "../test/clusterApi";
 import { json, renderApp } from "../test/harness";
 
@@ -17,9 +19,9 @@ const picks = () => within(screen.getByRole("navigation", { name: "Namespaces" }
 describe("the night", () => {
   it("says how many workloads of the namespace are ready, and the two things worth knowing", async () => {
     await open();
-    await waitFor(() => expect(h1()).toHaveTextContent("shop: five of six workloads are ready"));
+    await waitFor(() => expect(h1()).toHaveTextContent("shop: four of five workloads are ready"));
     expect(document.title).toBe("Cluster · Nightjar");
-    await waitFor(() => expect(screen.getByText("orders-api runs 1.9.0, and Git says 1.8.0. debug-shell was made by hand and is not in Git.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("orders-api runs 1.9.0, and Git says 1.8.0. debug-shell was made by hand and is not in Git. One runs on a schedule.")).toBeInTheDocument());
   });
 
   it("opens on the namespace that is short of pods, and a namespace of its own on ?ns=, and the choice survives a reload", async () => {
@@ -28,7 +30,7 @@ describe("the night", () => {
     expect(picks().getByRole("link", { name: /^monitoring/ })).toHaveAttribute("aria-current", "true");
     await userEvent.click(picks().getByRole("link", { name: /^shop/ }));
     expect(router.state.location.search).toBe("?ns=shop");
-    expect(h1()).toHaveTextContent("shop: five of six");
+    expect(h1()).toHaveTextContent("shop: four of five");
   });
 
   it("an empty namespace says nothing runs, and why that is true", async () => {
@@ -50,18 +52,35 @@ describe("the night", () => {
   });
 });
 
+describe("what nobody counted", () => {
+  const unc = { ...inventory, namespaces: [ns("shop", [wl("a", 1, 1, "r/a:1"), wl("b", 1, 1, "r/b:1"), wl("u", null, 2, "r/u:1")], [svc1("u")]), inventory.namespaces[3]!] };
+  it("is said in the night, the list, the legend and the map, and only when there is one", async () => {
+    await open("/cluster", { inventory: () => json(200, unc) });
+    expect(h1()).toHaveTextContent("shop: two of three workloads are ready, one was not counted");
+    expect(picks().getByRole("link", { name: /^shop/ })).toHaveTextContent("2 of 3, one not counted");
+    expect(document.querySelector(".nj-legend i[data-unit=unread]")).not.toBeNull();
+    expect([...document.querySelectorAll(".nj-stand > span")[2]!.children].map((i) => i.getAttribute("data-unit"))).toEqual(["unread", "unread"]);
+    await waitFor(() => expect(document.querySelector(".nj-map .nj-node--hatch")).not.toBeNull());
+    expect(screen.getByText("hatched: wants pods, and nobody counted them")).toBeInTheDocument();
+  });
+  it("is not in the legend when every count is there", async () => {
+    await open();
+    expect(document.querySelector(".nj-legend i[data-unit=unread]")).toBeNull();
+  });
+});
+
 describe("the namespaces", () => {
   it("each with how many are ready, red only when one is not, system ones last and marked, empty ones saying nothing runs", async () => {
     await open();
     const links = picks().getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["shop5 of 6 ready", "monitoring3 of 3", "devops-tools1 of 1", "sandboxnothing runs", "kube-systemsystem, 2 of 2", "flux-systemsystem, 1 of 1"]);
+    expect(links.map((l) => l.textContent)).toEqual(["shop4 of 5 ready", "monitoring3 of 3", "devops-tools1 of 1", "sandboxnothing runs", "kube-systemsystem, 2 of 2", "flux-systemsystem, 1 of 1"]);
     expect(links.map((l) => !!l.querySelector(".nj-bad"))).toEqual([true, false, false, false, false, false]);
-    expect(links[0]).toHaveAccessibleName("shop, 5 of 6 ready");
+    expect(links[0]).toHaveAccessibleName("shop, 4 of 5 ready");
   });
 
   it("an unknown namespace falls back to the one the page picks, and says so", async () => {
     await open("/cluster?ns=nope");
-    expect(h1()).toHaveTextContent("shop: five of six");
+    expect(h1()).toHaveTextContent("shop: four of five");
     expect(screen.getByText(/There is no namespace called nope in dev, so this is shop\./)).toBeInTheDocument();
   });
 });
@@ -101,6 +120,6 @@ describe("the clusters", () => {
     expect(sw.getByRole("link", { name: "stg" })).toHaveAttribute("aria-current", "true");
     await userEvent.click(sw.getByRole("link", { name: "dev" }));
     expect(router.state.location.search).toBe("?cluster=dev");
-    await waitFor(() => expect(h1()).toHaveTextContent("shop: five of six"));
+    await waitFor(() => expect(h1()).toHaveTextContent("shop: four of five"));
   });
 });

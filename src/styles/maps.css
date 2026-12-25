@@ -35,6 +35,8 @@
 /* the Cluster page's marks: a thick border for what is not ready or not what Git says (kept inside the same box), and a card that is no link */
 .nj-node--warn { border-width: 2px; border-color: var(--ember); padding: 0 9px; }
 .nj-node--still, .nj-node--still:hover { cursor: default; background: var(--surface); }
+/* hatched, as the picture hatches a pod nobody counted */
+.nj-node--hatch, .nj-node--hatch:hover { background: repeating-linear-gradient(135deg, var(--line-control) 0 1px, transparent 1px 5px), var(--surface); }
 .nj-colname { display: block; padding-left: 2px; color: var(--ink-3); font-size: 14px; line-height: 20px; white-space: nowrap; }
 .nj-legend .nj-swatch { display: block; flex: none; width: 22px; height: 14px; padding: 0; border-radius: var(--radius-mark); }
 .nj-legend .nj-legend__narrow { display: none; }

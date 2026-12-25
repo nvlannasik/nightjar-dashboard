@@ -49,7 +49,7 @@ describe("where each workload is declared", () => {
   it("a model that failed to come is Git not read, and the inventory is still there", async () => {
     await open({ model: () => apiError(503, "unavailable", "x") });
     await waitFor(() => expect(declared("settlement-worker")).toHaveTextContent("Git was not read"));
-    expect(h1()).toHaveTextContent("shop: five of six");
+    expect(h1()).toHaveTextContent("shop: four of five");
     expect(screen.queryByText("Not known:")).toBeNull();
   });
 });
@@ -62,9 +62,9 @@ describe("a model that is not there yet", () => {
   it("draws the inventory at once, says Reading Git, asks again after 5 s, and says when Git has come", async () => {
     let n = 0;
     const { seen } = await open({ model: () => json(200, ++n < 3 ? noModelYet : modelAnswer) });
-    expect(h1()).toHaveTextContent("shop: five of six");
+    expect(h1()).toHaveTextContent("shop: four of five");
     expect(declared("storefront")).toHaveTextContent("Reading Git");
-    expect(screen.getByText("debug-shell was made by hand and is not in Git.")).toBeInTheDocument();
+    expect(screen.getByText(/^debug-shell was made by hand and is not in Git\./)).toBeInTheDocument();
     await advance(4000);
     expect(asks(seen)).toBe(1);
     await advance(1500);

@@ -44,6 +44,12 @@ describe("the graph of one namespace", () => {
     expect(g.edges.find((e) => e.target === "decl/Deployment/storefront")!.off).toBe(false);
   });
 
+  it("a workload that wants pods and nobody counted is hatched, one that is idle is not marked", () => {
+    const n = ns("a", [wl("u", null, 2, "i:1"), wl("i", 0, 0, "i:1"), wl("s", 0, 2, "i:1")]);
+    const tones = Object.fromEntries(buildClusterGraph(n, read).nodes.filter((x) => x.lane === "workload").map((x) => [x.title, x.tone]));
+    expect(tones).toEqual({ u: "hatch", i: null, s: "warn" });
+  });
+
   it("says what is not known about Git in four different words", () => {
     const sub = (git: Git) => buildClusterGraph(shop, git).nodes.find((n) => n.id === "decl/Deployment/settlement-worker")!.sub;
     expect(sub(read)).toBe("not found");

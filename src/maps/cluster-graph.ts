@@ -1,11 +1,11 @@
 import type { Declared, Git, Ns, Wl } from "../pages/cluster/facts";
-import { declared, isShort, readyWords } from "../pages/cluster/facts";
+import { declared, readyWords, stateOf } from "../pages/cluster/facts";
 import { safeHref } from "../lib/safeHref";
 
 export type Lane = "host" | "service" | "workload" | "declared";
 export type Link = { anchor: string } | { href: string } | null;
-/** `warn`: short of pods, or not what Git says (the thick border); `off`: made by hand (dashed). */
-export type ClusterNode = { id: string; lane: Lane; row: number; title: string; sub: string; tone: "warn" | "off" | null; link: Link };
+/** `warn`: short of pods, or not what Git says (the thick border); `off`: made by hand (dashed); `hatch`: wants pods and nobody counted them. */
+export type ClusterNode = { id: string; lane: Lane; row: number; title: string; sub: string; tone: "warn" | "off" | "hatch" | null; link: Link };
 export type ClusterEdge = { id: string; source: string; target: string; off: boolean };
 export type ClusterGraph = { nodes: ClusterNode[]; edges: ClusterEdge[] };
 
@@ -67,7 +67,7 @@ export function buildClusterGraph(ns: Ns, git: Git): ClusterGraph {
     const fresh = serving.filter((s) => !placed.has(`svc/${s.name}`));
     fresh.forEach((s, i) => { putService(s.name, row + i); ends = Math.max(ends, putHosts(s.name, row + i), row + i + 1); });
     for (const s of serving) edge(`svc/${s.name}`, id);
-    nodes.push({ id, lane: "workload", row, title: w.name, sub: readyWords(w).text, tone: isShort(w) ? "warn" : null, link: { anchor: rowId(w) } });
+    nodes.push({ id, lane: "workload", row, title: w.name, sub: readyWords(w).text, tone: stateOf(w) === "short" ? "warn" : stateOf(w) === "uncounted" ? "hatch" : null, link: { anchor: rowId(w) } });
     const d = declared(w, ns.name, git);
     const words = DECLARED[d.kind];
     nodes.push({ id: `decl/${wlKey(w)}`, lane: "declared", row, title: words.title, sub: words.sub(d), tone: d.kind === "by-hand" ? "off" : d.kind === "git" && d.says ? "warn" : null, link: { anchor: rowId(w) } });
