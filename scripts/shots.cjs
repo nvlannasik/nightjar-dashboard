@@ -8,7 +8,7 @@
 // 1440 and 1920 px, both schemes), on a control under 24px or covered, and on a behaviour that failed. The images go to
 // <outdir> and are not committed.
 // It also runs axe-core (WCAG 2.0 A and AA, 2.1 AA) on every page and every dialog, light and dark, at 390 and 1440, and fails on a violation.
-// ONLY=behaviour runs the checks of behaviour alone; ONLY=pages the pages alone; ONLY=axe axe alone; ONLY=maps the map's own checks.
+// ONLY=states runs the sign-in page and the long-name states alone; ONLY=behaviour runs the checks of behaviour alone; ONLY=pages the pages alone; ONLY=axe axe alone; ONLY=maps the map's own checks.
 const { chromium } = require(process.env.PW || "playwright");
 const { run, serve } = require("./shots/lib.cjs");
 const { pages, signIn } = require("./shots/pages.cjs");
@@ -31,6 +31,7 @@ if (!run.out) throw new Error("usage: node scripts/shots.cjs <outdir>");
   try {
     const only = process.env.ONLY;
     if (!only || only === "pages") { await pages(b, servers); if (!process.env.PAGES_ONLY) { await signIn(b, servers.drawn); await states(b, servers); } }
+    if (only === "states") { await signIn(b, servers.drawn); await states(b, servers); }
     if (!only || only === "axe") await axeRun(b, servers);
     if (only === "maps") await maps(b, servers.drawn);
     if (!only || only === "behaviour") { await keyboard(b, servers.drawn); await behaviour(b, servers.drawn); await maps(b, servers.drawn); }
