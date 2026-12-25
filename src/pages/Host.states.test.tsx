@@ -21,6 +21,21 @@ const h1 = () => screen.getByRole("heading", { level: 1 });
 const pane = () => within(screen.getByRole("complementary", { name: "Details" }));
 
 describe("a host's own page, state by state", () => {
+  it("a host Kubernetes does not list: the pane says it is not a node of dev", async () => {
+    const f = allRead();
+    const c = f.clusters[0]!.cards[2]!;
+    c.k8s = null; c.pods = null;
+    c.flags = [{ text: "not a node of this cluster", tone: "warning" }];
+    await show(f);
+    expect(pane().getByText("Kubernetes says").nextElementSibling).toHaveTextContent("it is not a node of dev");
+    expect(document.querySelector(".nj-scene__lede")).not.toHaveTextContent("Kubernetes was not read");
+  });
+  it("nothing moved is not said of a host with no report in these 24 hours", async () => {
+    const f = noHostRows();
+    await show(f, { history: { lowest: [{ at: "2026-12-20T00:00:00Z", mi: 300 }], moved: [], root_disk: null, gaps: [] } });
+    expect(pane().getByText("No report in these 24 hours.")).toBeInTheDocument();
+    expect(pane().queryByText(/Nothing moved/)).toBeNull();
+  });
   it("all read: no reasons, Kubernetes says Ready, nothing was done is only said about what was read", async () => {
     await show(allRead());
     expect(h1()).toHaveTextContent("node-c has");

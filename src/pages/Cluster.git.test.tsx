@@ -100,6 +100,12 @@ describe("a model that is not there yet", () => {
     expect(asks(seen)).toBe(3);
   });
 
+  it("Git's age is not printed under rows that say Git was not read", async () => {
+    await open({ model: () => json(200, { model: modelNoRepo }) });
+    await waitFor(() => expect(declared("storefront")).toHaveTextContent("Git was not read"));
+    expect(screen.queryByText(/^Git as of/)).toBeNull();
+  });
+
   it("asks at most twelve times more, and then says Git was not read", async () => {
     const { seen } = await open({ model: () => json(200, noModelYet) });
     for (let i = 0; i < 14; i++) await advance(5000);

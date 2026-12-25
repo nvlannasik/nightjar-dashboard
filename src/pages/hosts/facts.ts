@@ -1,6 +1,6 @@
 import type { components } from "../../api/schema";
 import { fmtElapsed } from "../../lib/format";
-import { enc, fmtMi, missing, needsLook, standing } from "../../lib/hosts";
+import { enc, fmtMi, missing, needsLook, notANode, standing } from "../../lib/hosts";
 import { andList, cap, count } from "../../lib/words";
 
 export { enc, fmtMi, missing, needsLook, standing };

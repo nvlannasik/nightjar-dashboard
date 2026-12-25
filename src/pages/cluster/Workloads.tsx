@@ -58,7 +58,7 @@ export function Workloads({ ns, git }: { ns: Ns; git: Git }) {
 /** How old the Git half of the table is: the agent hands out a model of any age, and builds a new one behind it. */
 export function GitAge({ git }: { git: Git }) {
   const now = useNow();
-  const at = git.state === "read" ? Date.parse(git.model.snapshot.at) : NaN;
+  const at = git.state === "read" && git.model.snapshot.repo_revision !== null ? Date.parse(git.model.snapshot.at) : NaN;
   if (!Number.isFinite(at)) return null;
   return <p className="nj-muted nj-small">Git as of {fmtElapsed(Math.max(0, now.getTime() - at))} ago</p>;
 }

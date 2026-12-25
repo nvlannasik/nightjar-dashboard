@@ -32,6 +32,25 @@ describe("the fleet says fine only for what was read", () => {
     expect(screen.queryByRole("button", { name: "Try now" })).toBeNull();
     expect(screen.getByText(/The agent has no connection to stg\. The agent's reason: not in the agent's cluster registry/)).toBeInTheDocument();
   });
+  it("a node whose pods were not read (no figure, no flag) is not fine", async () => {
+    const f = allRead();
+    f.clusters[0]!.cards[1]!.pods = null;
+    api(f);
+    await open();
+    expect(h1()).toHaveTextContent("One of three hosts needs a look".replace("One of three hosts needs a look", "No host is known to need a look, one was not fully read"));
+    expect(within(screen.getByRole("table", { name: "Hosts that were not fully read" })).getAllByRole("row")[1]).toHaveTextContent("What its pods use was not read.");
+  });
+  it("a host Kubernetes does not list says that once, not 'Kubernetes was not read' too", async () => {
+    const f = allRead();
+    const c = f.clusters[0]!.cards[1]!;
+    c.k8s = null; c.pods = null;
+    c.flags = [{ text: "not a node of this cluster", tone: "warning" }];
+    api(f);
+    await open();
+    const row = within(screen.getByRole("table", { name: "Hosts that need a look" })).getAllByRole("row")[1]!;
+    expect(row).toHaveTextContent("Kubernetes does not list it as a node of this cluster.");
+    expect(row).not.toHaveTextContent("Kubernetes was not read");
+  });
   it("says what is missing in What to know", async () => {
     api(noHostRows());
     await open();

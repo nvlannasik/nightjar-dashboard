@@ -5,6 +5,7 @@ import { cap } from "../../lib/words";
 import { Aside, Section } from "../../ui/page";
 import { Kv, Line, Lines } from "../../ui/rows";
 import { leaseWord } from "./Budget";
+import { notANode } from "../../lib/hosts";
 import { clusterTo, k8sWords, noAgentFlag, roleOf, type Card } from "./facts";
 
 type History = components["schemas"]["HostHistory"] | null;
@@ -27,7 +28,7 @@ export function Pane({ c, history }: { c: Card; history: History }) {
     ["Role", cap(roleOf(c))],
     ...(c.holds.length ? [["Holds", cap(c.holds.map(leaseWord).join(", "))] as [string, React.ReactNode]] : []),
     ["Cluster", c.cluster ? <Link className="nj-link" to={clusterTo(c.cluster)} translate="no">{c.cluster}</Link> : "none, a machine on its own"],
-    ...(c.cluster ? [["Kubernetes says", k8sWords(c, c.flags.some((f) => f.text === "not a node of this cluster"))] as [string, React.ReactNode]] : []),
+    ...(c.cluster ? [["Kubernetes says", notANode(c) ? `it is not a node of ${c.cluster}` : k8sWords(c, false)] as [string, React.ReactNode]] : []),
     ...(c.k8s ? [["Pods", c.pods ? String(c.pods.count) : <span className="nj-muted">not read</span>] as [string, React.ReactNode]] : []),
     ["Load", h ? (h.load.length ? h.load.map((l) => l.toFixed(2)).join(", ") : "not reported") : NO],
     ["Up", h ? (h.uptime_hours === null ? "not reported" : fmtElapsed(h.uptime_hours * 3_600_000)) : NO],
@@ -44,6 +45,7 @@ export function Pane({ c, history }: { c: Card; history: History }) {
       <Section title="Changed in 24 hours" id="history">
         {history === null ? <p className="nj-muted">The history could not be read.</p>
           : history.lowest.length === 0 ? <p className="nj-muted">There is no history yet, so what moved is not known.</p>
+          : !c.host || c.host.age_seconds > 86_400 ? <p className="nj-muted">No report in these 24 hours.</p>
           : history.moved.length === 0 ? <p className="nj-muted">Nothing moved by 10 Mi or more.</p>
           : <Lines>{history.moved.map((m, i) => <Line key={i} title={<span translate="no">{m.name}</span>} sub={`${m.start} to ${m.end}`} end={m.change} />)}</Lines>}
       </Section>

@@ -17,7 +17,13 @@ const QUIET = new Set(["", "ok"]);
 export const needsLook = (c: Card): boolean => c.flags.some((f) => !QUIET.has(f.tone));
 
 /** What of a host was not read: the agent leaves a flag out for what it could not read, so no flag is not "fine". */
-export const missing = (c: Card): string[] => [...(c.host ? [] : ["no report"]), ...(c.cluster && !c.k8s ? ["Kubernetes was not read"] : [])];
+export const notANode = (c: Card): boolean => c.flags.some((f) => f.text === "not a node of this cluster");
+export const missing = (c: Card): string[] => [
+  ...(c.host ? [] : ["no report"]),
+  // Kubernetes answered and does not list it: that is read, and the flag says it
+  ...(c.cluster && !c.k8s && !notANode(c) ? ["Kubernetes was not read"] : []),
+  ...(c.cluster && c.k8s && !c.pods ? ["What its pods use was not read"] : []),
+];
 
 export type Standing = "look" | "fine" | "unread";
 /** One answer for every page: `fine` only when both halves were read (its report, and its Kubernetes half when it belongs to a cluster). */
