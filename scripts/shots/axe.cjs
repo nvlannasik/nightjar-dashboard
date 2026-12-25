@@ -41,7 +41,7 @@ async function axeRun(b, servers) {
   for (const scheme of ["light", "dark"].filter((s) => !process.env.AXE_ONLY || s === process.env.AXE_ONLY)) for (const width of [390, 1440]) {
     const ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, colorScheme: scheme });
     for (const [name, path, state = "drawn"] of PAGES) {
-      const page = await watch(await ctx.newPage(), `axe ${name} ${width} ${scheme}`, (t) => /status of 404/.test(t));
+      const page = await watch(await ctx.newPage(), `axe ${name} ${width} ${scheme}`, (t) => /status of 404/.test(t) || (name === "kube-down" && /status of 503/.test(t)));
       await page.goto(`${servers[state] || servers.drawn}${path}`);
       await page.waitForSelector("main h1");
       await page.waitForLoadState("networkidle");
