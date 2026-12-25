@@ -12,8 +12,8 @@ const COVERS = "The counts below also cover side investigations, conversations a
 /** What the code around the model did: how often each check stepped in, what became of it, and how long the model took. */
 export function Harness() {
   const q = useHarnessStats();
-  // The backends the agent holds, to say which of them was not timed; a read that fails says nothing of them.
-  const held = useAgentContext().data?.backends.map((b) => b.name) ?? [];
+  // The backends the agent holds, to say which of them was not timed; a read that fails says nothing of them. Read once per visit: only names are taken from it.
+  const held = useAgentContext(false).data?.backends.map((b) => b.name) ?? [];
   return (
     <>
       <PageHead crumbs={["Harness"]} live={q.data && <Live at={q.dataUpdatedAt} failed={q.isError} />} />

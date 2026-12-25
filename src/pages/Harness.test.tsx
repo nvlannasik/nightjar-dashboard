@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOW, openCount } from "../test/fixtures";
 import { agentContext } from "../test/agent";
@@ -17,6 +17,20 @@ const open = async () => {
 };
 const rows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")];
 const cells = (tr: HTMLElement) => [...tr.children].map((c) => c.textContent);
+
+describe("what is read", () => {
+  it("reads the agent's context once per visit, for the backends' names, while the harness' own numbers are read again", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(NOW));
+    const seen = api();
+    await open();
+    await waitFor(() => expect(seen.filter((r) => r.path === "/agent/context")).toHaveLength(1));
+    await act(async () => { await vi.advanceTimersByTimeAsync(190_000); });
+    expect(seen.filter((r) => r.path === "/harness").length).toBeGreaterThan(1);
+    expect(seen.filter((r) => r.path === "/agent/context")).toHaveLength(1);
+  });
+});
 
 describe("the sentence", () => {
   it("names the two checks with the most to say this week, and is titled", async () => {

@@ -134,7 +134,7 @@ export const useMemoryKey = (name: string, ns: string | null, enabled = true) =>
 export const useThreads = (enabled = true) => useQuery({ queryKey: ["memory", "threads"], enabled, queryFn: () => call(api.GET("/memory/threads")), ...live });
 
 /** What the model is given besides the conversation, the rules the running process sends, and one playbook (the name goes into the path encoded). */
-export const useAgentContext = () => useQuery({ queryKey: ["agent", "context"], queryFn: () => call(api.GET("/agent/context")), ...live });
+export const useAgentContext = (poll = true) => useQuery({ queryKey: ["agent", "context"], queryFn: () => call(api.GET("/agent/context")), ...(poll ? live : {}) });
 export const useAgentPrompt = () => useQuery({ queryKey: ["agent", "prompt"], queryFn: () => call(api.GET("/agent/prompt")) });
 export const useAgentSkill = (name: string, enabled: boolean) =>
   useQuery({ queryKey: ["agent", "skill", name], enabled, queryFn: () => call(api.GET("/agent/skills/{name}", { params: { path: { name } } })) });
