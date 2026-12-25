@@ -296,7 +296,7 @@ describe("the finder finds hosts", () => {
     expect(options()).toContain("node-bdev, 154 Mi left");
     await userEvent.clear(input());
     await userEvent.type(input(), "vm-build");
-    await waitFor(() => expect(options()).toContain("vm-buildstandalone, 2.9 Gi left"));
+    await waitFor(() => expect(options()).toContain("vm-buildstandalone, 2.9 Gi left, 1 hour ago"));
     await userEvent.click(screen.getByRole("option", { name: /vm-build/ }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(router.state.location.pathname).toBe("/nodes/h/vm-build");
