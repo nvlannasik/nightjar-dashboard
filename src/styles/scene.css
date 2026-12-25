@@ -55,6 +55,8 @@
 .nj-names [data-tone=unread] b { color: var(--ink-3); font-weight: 500; }
 
 /* the week of a host: the lowest memory of each six hours, a gap where nothing was reported */
+/* the week and its text for a screen reader: the hidden table is placed against this, not against the scene, whose children are 100% wide */
+.nj-weekly { position: relative; }
 .nj-week { position: relative; height: 150px; border-radius: 6px; }
 .nj-week svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .nj-week__ground { fill: var(--twilight); opacity: .14; }

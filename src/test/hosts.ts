@@ -150,3 +150,12 @@ export const clusterOf = (name: string, f: S["Fleet"] = fleet): { group: S["Host
   const group = f.clusters.find((g) => g.name === name);
   return group ? { group, actions: f.actions.filter((a) => group.cards.some((c) => c.id === a.host)), unread: f.unread.filter((u) => u.startsWith(`${name}:`)) } : null;
 };
+
+/** Names of 120 and 60 characters, as the real ones may be: a standalone host and a cluster that did not answer. */
+export const LONG_HOST = `a-host-named-by-someone-who-likes-long-names-${"x".repeat(75)}`;
+export const LONG_CLUSTER = `a-cluster-of-sixty-characters-${"y".repeat(30)}`;
+export const fleetLong: S["Fleet"] = (() => {
+  const standalone = [{ ...vmBackup, id: LONG_HOST, name: LONG_HOST }, vmBuild];
+  const clusters = [dev, { ...stg, name: LONG_CLUSTER }];
+  return { ...fleet, clusters, standalone, unread: [`${LONG_CLUSTER}: did not answer within 12s`], summary: summary(clusters, standalone) };
+})();

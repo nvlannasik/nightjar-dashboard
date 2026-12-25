@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import * as fx from "../src/test/fixtures.ts";
 import * as ov from "../src/test/overviews.ts";
 import * as ic from "../src/test/incidents.ts";
+import * as hx from "../src/test/hosts.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -94,6 +95,9 @@ function incidents(q) {
   return filtered ? { ...fx.incidents, items: rows, total: rows.length, has_more: false } : fx.incidents;
 }
 
+// The hosts, by the Overview's state: the drawn fleet, the real one (a k3s server and two agents, nothing else), none, and the one with 120-character names.
+const fleetNow = () => ({ real: hx.fleetReal, empty: hx.fleetEmpty, twelve: hx.fleetLong }[night] ?? hx.fleet);
+
 const UNAVAILABLE = { error: { code: "unavailable", message: "store down" } };
 const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
@@ -154,6 +158,9 @@ function fixtureApi(method, url) {
     case /^\/incidents\/\d+\/postmortem$/.test(path): return id === fx.postmortem.incident_id ? [200, fx.postmortem] : [404, NOT_FOUND];
     case path === "/postmortems": return [200, fx.postmortems];
     case path === "/digests": return [200, fx.digests];
+    case path === "/hosts": return [200, fleetNow()];
+    case /^\/clusters\/[^/]+\/hosts$/.test(path): return hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
+    case /^\/hosts\/[^/]+$/.test(path): return hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     default: return [404, NOT_FOUND];
   }
 }

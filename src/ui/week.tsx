@@ -51,7 +51,7 @@ export function Week({ points, label, mark, table }: {
   }
   const point = at === null ? null : points[at];
   return (
-    <>
+    <div className="nj-weekly">
       <div className="nj-week" tabIndex={0} role="group" aria-label={label} aria-describedby={id} onKeyDown={move} onFocus={() => setAt((a) => a ?? n - 1)} onBlur={() => setAt(null)}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {gaps.map((g) => <rect key={g.from} className="nj-week__gap" x={pct(g.a)} y="0" width={pct(g.b - g.a)} height="100" />)}
@@ -75,6 +75,6 @@ export function Week({ points, label, mark, table }: {
           <tbody>{table.rows.map(([a, b], i) => <tr key={i}><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody>
         </table>
       </div>
-    </>
+    </div>
   );
 }

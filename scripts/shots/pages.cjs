@@ -2,14 +2,24 @@
 const { run, fail, watch, wider, controls, frames } = require("./lib.cjs");
 
 const WIDTHS = [390, 820, 1440, 1920];
+// PAGES_ONLY=<regex> runs the pages whose name matches (a small machine, one part of the app).
+const ONLY = process.env.PAGES_ONLY ? new RegExp(process.env.PAGES_ONLY) : null;
 // [name, path, the Overview's state or "", extra check]
-const PAGES = [
+const ALL = [
   ["overview", "/", "drawn"], ["overview-real", "/", "real"], ["overview-empty", "/", "empty"],
   ["incidents", "/incidents"], ["incidents-filtered", "/incidents?severity=critical&verdict=worse"],
   ["incident", "/incidents/112"], ["incident-bare", "/incidents/106"], ["incident-long", "/incidents/303"],
   ["postmortems", "/postmortems"], ["postmortem", "/incidents/112/postmortem"], ["digests", "/digests"],
+  ["hosts", "/nodes"], ["hosts-real", "/nodes", "real"], ["hosts-empty", "/nodes", "empty"], ["hosts-long", "/nodes", "twelve"],
+  ["hosts-machines", "/nodes?group=standalone"], ["hosts-down", "/nodes?group=stg"],
+  ["cluster", "/nodes/c/dev"], ["cluster-real", "/nodes/c/dev", "real"], ["cluster-down", "/nodes/c/stg"], ["cluster-long", `/nodes/c/a-cluster-of-sixty-characters-${"y".repeat(30)}`, "twelve"],
+  ["host", "/nodes/h/node-b"], ["host-standalone", "/nodes/h/vm-backup"], ["host-silent", "/nodes/h/node-e"], ["host-old", "/nodes/h/vm-build"], ["host-real", "/nodes/h/node-a", "real"],
+  ["host-long", `/nodes/h/a-host-named-by-someone-who-likes-long-names-${"x".repeat(75)}`, "twelve"],
+  ["host-missing", "/nodes/h/nope"], ["cluster-missing", "/nodes/c/nope"],
   ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
 ];
+
+const PAGES = ALL.filter(([name]) => !ONLY || ONLY.test(name));
 
 // In the page: the incident's way lies across on a wide page and hangs down on a phone, and a block of the page never touches the next.
 function incidentChecks([narrow, width]) {
@@ -48,7 +58,7 @@ async function pages(b, servers) {
     const ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, colorScheme: scheme });
     for (const [name, path, state = "drawn"] of PAGES) {
       // The fixtures have no harness for incident 303: the page asks, is told 404 and leaves the section out; the browser logs it.
-      const page = await watch(await ctx.newPage(), `${name} ${width} ${scheme}`, (t) => name === "incident-long" && /status of 404/.test(t));
+      const page = await watch(await ctx.newPage(), `${name} ${width} ${scheme}`, (t) => (name === "incident-long" || name.endsWith("-missing")) && /status of 404/.test(t));
       await page.goto(`${servers[state] || servers.drawn}${path}`);
       await page.waitForSelector("main h1");
       await page.waitForLoadState("networkidle");
