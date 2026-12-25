@@ -82,6 +82,8 @@ export const useInventory = (name: string) =>
 /** How many times the model is asked for again while there is none yet (it is built in the background, and null until it is). */
 export const MODEL_ASKS = 12;
 export const MODEL_WAIT_MS = 5000;
+/** A model older than this is only the last one the agent had: it builds a new one behind it, so it is asked for again. */
+export const MODEL_STALE_MS = 5 * 60_000;
 
 /**
  * The cluster's model: where each workload is declared in Git. It is null while the agent builds it, so it is asked for again every
@@ -94,7 +96,11 @@ export function useClusterModel(name: string, enabled = true) {
   const q = useQuery({
     queryKey: ["cluster", name, "model"], enabled,
     queryFn: () => { asked.current += 1; setCount(asked.current); return call(api.GET("/clusters/{name}/model", { params: { path: { name } } })); },
-    refetchInterval: (query) => (query.state.data?.model === null && asked.current <= MODEL_ASKS ? MODEL_WAIT_MS : false),
+    refetchInterval: (query) => {
+      const m = query.state.data?.model;
+      const old = !!m && Date.now() - Date.parse(m.snapshot.at) > MODEL_STALE_MS;
+      return (m === null || old) && asked.current <= MODEL_ASKS ? MODEL_WAIT_MS : false;
+    },
   });
   return { ...q, waiting: q.data === undefined ? q.isPending : q.data.model === null && count <= MODEL_ASKS };
 }

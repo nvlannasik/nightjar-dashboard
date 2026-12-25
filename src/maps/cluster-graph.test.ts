@@ -52,7 +52,7 @@ describe("the graph of one namespace", () => {
 
   it("says what is not known about Git in four different words", () => {
     const sub = (git: Git) => buildClusterGraph(shop, git).nodes.find((n) => n.id === "decl/Deployment/settlement-worker")!.sub;
-    expect(sub(read)).toBe("not found");
+    expect(sub(read)).toBe("no line found");
     expect(sub({ state: "reading", model: null })).toBe("reading");
     expect(sub({ state: "unread", model: null })).toBe("not read");
   });

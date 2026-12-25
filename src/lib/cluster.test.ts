@@ -106,6 +106,16 @@ describe("the Declared in column", () => {
     expect(declared(w("settlement-worker"), "shop", { state: "unread", model: null }).kind).toBe("not-read");
     expect(declared(w("settlement-worker"), "shop", { state: "reading", model: null }).kind).toBe("reading");
   });
+  it("a place whose value is not what runs, with no drift said, is another release's line: no line, 'in <release>'", () => {
+    const rel = { type: "helmrelease" as const, name: "report", namespace: "shop", chart: null, path: null };
+    const x = wl("worker", 1, 1, "registry.example/worker:1.1.0", rel);
+    const key = (git_value: string, drift: boolean) => ({ path: "apps/base/shop/other.yaml", line: 9, key: "image.tag", git_value, drift });
+    const at = (k: ReturnType<typeof key>): Git => ({ state: "read", model: { ...model, change_at: { "wl/shop/worker": { image: k, replicas: null } } } });
+    expect(declared(x, "shop", at(key("0.0.1", false)))).toEqual({ kind: "release", name: "report" });
+    // the same line is its own once it says drift, or equals what runs
+    expect(declared(x, "shop", at(key("0.0.1", true))).kind).toBe("git");
+    expect(declared(x, "shop", at(key("1.1.0", false))).kind).toBe("git");
+  });
   it("a workload no release owns is that whether or not Git was read", () => {
     expect(declared(w("debug-shell"), "shop", { state: "reading", model: null }).kind).toBe("unmanaged");
   });

@@ -2,6 +2,7 @@ import type { components } from "../api/schema";
 import { count } from "./words";
 
 type S = components["schemas"];
+type GitKey = S["GitKey"];
 export type Ns = S["InventoryNamespace"];
 export type Wl = S["InventoryWorkload"];
 export type Model = NonNullable<S["ClusterModelAnswer"]["model"]>;
@@ -87,6 +88,7 @@ export function shortImage(image: string): string {
 export type Declared =
   | { kind: "git"; where: string; says: string | null }
   | { kind: "unmanaged" | "not-found" | "not-read" | "reading" | "helm" }
+  | { kind: "release"; name: string }
   | { kind: "kustomization"; where: string | null; says: null; by: string };
 
 const keysOf = (git: Git, ns: string, w: Wl) => (git.state === "read" ? git.model.change_at[`wl/${ns}/${w.name}`] : undefined);
@@ -100,7 +102,11 @@ export function declared(w: Wl, ns: string, git: Git): Declared {
   const m = w.managed_by;
   if (m.type === "unmanaged") return { kind: "unmanaged" };
   const keys = keysOf(git, ns, w);
-  const key = keys?.image ?? keys?.replicas ?? null;
+  // A place whose value is not what runs, and is not flagged as drift, cannot be this workload's (another release's line in the same file): it is not shown as its own.
+  const mine = (k: GitKey | null | undefined, running: string | null): k is GitKey => !!k && (k.drift || running === null || running === k.git_value);
+  const image = keys?.image && mine(keys.image, w.images.length === 1 ? runs(w.images[0]!, keys.image.key) : null) ? keys.image : null;
+  const key = image ?? (mine(keys?.replicas, w.desired === null ? null : String(w.desired)) ? keys!.replicas : null);
+  if (!key && (keys?.image || keys?.replicas) && m.type === "helmrelease" && m.name) return { kind: "release", name: m.name };
   if (key) {
     const drifted = keys?.image?.drift ? keys.image : keys?.replicas?.drift ? keys.replicas : null;
     const says = !drifted ? null : drifted === keys?.replicas ? `Git says ${drifted.git_value} replicas` : `Git says ${drifted.git_value}`;

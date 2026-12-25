@@ -12,7 +12,7 @@ import type { Git, Ns } from "../lib/cluster";
 import { NamespaceList } from "./cluster/NamespaceList";
 import { Night } from "./cluster/Night";
 import { pickNamespace } from "./cluster/pick";
-import { BareServices, Workloads } from "./cluster/Workloads";
+import { BareServices, GitAge, Workloads } from "./cluster/Workloads";
 import { withNames } from "./hosts/Names";
 import type { components } from "../api/schema";
 
@@ -74,6 +74,7 @@ function Detail({ ns, git, to }: { ns: Ns; git: Git; to: (anchor: string) => str
       {ns.workloads.length > 0 && (
         <Section title="Workloads" id="workloads" note="not ready first">
           <Workloads ns={ns} git={git} />
+          <GitAge git={git} />
           {unknowns.length > 0 && <div className="nj-notes"><p className="nj-medium">Not known:</p>{unknowns.map((u, i) => <p key={i}>{u}</p>)}</div>}
         </Section>
       )}

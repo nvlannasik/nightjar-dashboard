@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { modelAnswer, modelNoRepo, noModelYet } from "../test/cluster";
+import { NOW } from "../test/fixtures";
 import { clusterApi } from "../test/clusterApi";
 import { apiError, json, renderApp } from "../test/harness";
 
@@ -29,8 +30,8 @@ describe("where each workload is declared", () => {
     await open();
     await waitFor(() => expect(declared("orders-api")).toHaveTextContent("orders-api.yaml"));
     expect(declared("debug-shell")).toHaveTextContent("not managed by Flux or Helm");
-    expect(declared("settlement-worker")).toHaveTextContent("not found in Git");
-    expect(declared("nightly-report")).toHaveTextContent("not found in Git");
+    expect(declared("settlement-worker")).toHaveTextContent("no line for it found in Git");
+    expect(declared("nightly-report")).toHaveTextContent("no line for it found in Git");
   });
 
   it("a model built without the repository says Git was not read, not that nothing was found", async () => {
@@ -55,7 +56,7 @@ describe("where each workload is declared", () => {
 });
 
 describe("a model that is not there yet", () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], shouldAdvanceTime: true }); });
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], shouldAdvanceTime: true }); vi.setSystemTime(new Date(NOW)); });
   afterEach(() => { vi.useRealTimers(); });
   const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
@@ -82,6 +83,21 @@ describe("a model that is not there yet", () => {
     await advance(5500);
     await waitFor(() => expect(document.querySelector("p.nj-sr[role=status]")).toHaveTextContent("Git was not read."));
     expect(document.querySelector("p.nj-sr[role=status]")).not.toHaveTextContent("is shown now");
+  });
+
+  it("a model hours old is shown with its age and asked for again until a new one comes", async () => {
+    const old = { model: { ...modelAnswer.model!, snapshot: { ...modelAnswer.model!.snapshot, at: new Date(Date.parse(NOW) - 3 * 3_600_000).toISOString() } } };
+    let n = 0;
+    const { seen } = await open({ model: () => json(200, ++n < 3 ? old : modelAnswer) });
+    await waitFor(() => expect(declared("storefront")).toHaveTextContent("storefront.yaml:21"));
+    expect(screen.getByText("Git as of 3 hours ago")).toBeInTheDocument();
+    await advance(5500);
+    await waitFor(() => expect(asks(seen)).toBe(2));
+    await advance(5500);
+    await waitFor(() => expect(asks(seen)).toBe(3));
+    await waitFor(() => expect(screen.getByText(/^Git as of [12] minutes? ago$|^Git as of less than a minute ago$/)).toBeInTheDocument());
+    await advance(30_000);
+    expect(asks(seen)).toBe(3);
   });
 
   it("asks at most twelve times more, and then says Git was not read", async () => {

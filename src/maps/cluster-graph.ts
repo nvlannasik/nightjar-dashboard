@@ -21,7 +21,8 @@ const hrefOf = (host: string): string | null => (/^[a-z0-9]([a-z0-9.-]*[a-z0-9])
 const DECLARED: Record<Declared["kind"], { title: string; sub: (d: Declared) => string }> = {
   git: { title: "Git", sub: (d) => (d.kind === "git" && d.says ? "drifted" : "in step") },
   unmanaged: { title: "not managed", sub: () => "by Flux or Helm" },
-  "not-found": { title: "Git", sub: () => "not found" },
+  "not-found": { title: "Git", sub: () => "no line found" },
+  release: { title: "Release", sub: (d) => (d.kind === "release" ? d.name : "") },
   "not-read": { title: "Git", sub: () => "not read" },
   reading: { title: "Git", sub: () => "reading" },
   kustomization: { title: "Kustomization", sub: (d) => (d.kind === "kustomization" ? d.by : "") },

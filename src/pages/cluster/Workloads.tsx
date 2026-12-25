@@ -1,3 +1,5 @@
+import { fmtElapsed } from "../../lib/format";
+import { useNow } from "../../lib/useNow";
 import { rowId } from "../../maps/cluster-graph";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
 import { bareServices, reachedAt } from "./reach";
@@ -13,7 +15,8 @@ function Where({ d }: { d: Declared }) {
   switch (d.kind) {
     case "git": return <><span className="nj-mono">{d.where}</span>{d.says && <> <span className="nj-bad nj-small">{d.says}</span></>}</>;
     case "unmanaged": return <span>not managed by Flux or Helm</span>;
-    case "not-found": return <span className="nj-muted">not found in Git</span>;
+    case "not-found": return <span className="nj-muted">no line for it found in Git</span>;
+    case "release": return <span className="nj-muted">in <span className="nj-mono" translate="no">{d.name}</span></span>;
     case "not-read": return <span className="nj-muted">Git was not read</span>;
     case "reading": return <span className="nj-muted">Reading Git</span>;
     case "kustomization": return <>Kustomization <span className="nj-mono" translate="no">{d.by}</span>{d.where && <> <span className="nj-mono">{d.where}</span></>}</>;
@@ -50,6 +53,14 @@ export function Workloads({ ns, git }: { ns: Ns; git: Git }) {
       </TableBody>
     </Table>
   );
+}
+
+/** How old the Git half of the table is: the agent hands out a model of any age, and builds a new one behind it. */
+export function GitAge({ git }: { git: Git }) {
+  const now = useNow();
+  const at = git.state === "read" ? Date.parse(git.model.snapshot.at) : NaN;
+  if (!Number.isFinite(at)) return null;
+  return <p className="nj-muted nj-small">Git as of {fmtElapsed(Math.max(0, now.getTime() - at))} ago</p>;
 }
 
 /** The Services that no workload of the namespace stands behind: the table has no row for them, so a line under it does. */
