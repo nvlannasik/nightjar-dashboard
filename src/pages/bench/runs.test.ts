@@ -31,6 +31,9 @@ describe("the sentence", () => {
   it("with no whole run it says what there is", () => {
     expect(sentence(undefined, 1)).toBe("Only spot checks are on record");
     expect(sentence(undefined, 0)).toBe("No benchmark run is on record");
+    // the agent sends the newest 20: a list that full says no more than that about older runs
+    expect(sentence(undefined, 19)).toBe("Only spot checks are on record");
+    expect(sentence(undefined, 20)).toBe("The newest 20 runs are all spot checks");
   });
 });
 

@@ -60,7 +60,7 @@ describe("the sentence", () => {
   });
   it("a quiet week, and no investigation", () => {
     expect(sentence(31, checksOf([row("deadline", "forced", 0, 3)]))).toBe("In 31 investigations this week no check had to step in");
-    expect(sentence(0, cs)).toBe("No investigation ran this week");
+    expect(sentence(0, cs)).toBe("No investigation is on record this week");
   });
 });
 

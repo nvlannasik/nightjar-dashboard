@@ -48,7 +48,7 @@ const isRefusalCheck = (c: Check): boolean => c.name.startsWith("remediation-") 
 
 /** What the page says first: the two checks with the most to say this week, each as a clause of its own with itself as the subject. */
 export function sentence(runs7: number, checks: Check[]): string {
-  if (runs7 === 0) return "No investigation ran this week";
+  if (runs7 === 0) return "No investigation is on record this week";
   const stepped = checks.filter((c) => c.d7 > 0);
   const pool = stepped.some(isRefusalCheck) ? stepped.filter((c) => !countedElsewhere(c)) : stepped;
   const top = pool.sort((a, b) => b.d7 - a.d7 || (a.name < b.name ? -1 : 1)).slice(0, 2).map((c) => c.said(c.d7));

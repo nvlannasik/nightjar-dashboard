@@ -25,9 +25,12 @@ export const passesAlways = (marks: string): boolean => marks.length > 0 && !mar
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The agent sends the newest runs, this many at most: a list this long may have older ones behind it. */
+export const RUNS_SENT = 20;
+
 /** What the page says first, from the last whole run. */
 export function sentence(last: Run | undefined, spots: number): string {
-  if (!last) return spots > 0 ? "Only spot checks are on record" : "No benchmark run is on record";
+  if (!last) return spots >= RUNS_SENT ? `The newest ${RUNS_SENT} runs are all spot checks` : spots > 0 ? "Only spot checks are on record" : "No benchmark run is on record";
   const ids = [...new Set([...Object.keys(last.marks), ...last.failures.map((f) => f.case)])];
   const n = ids.length;
   const k = ids.filter((id) => passesAlways(last.marks[id] ?? "")).length;

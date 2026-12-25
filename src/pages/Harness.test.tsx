@@ -48,7 +48,7 @@ describe("the sentence", () => {
   it("no investigation says so, and when checks stepped in all the same it says where that was not", async () => {
     api(() => json(200, { ...harnessNone, gates: [{ name: "deadline", outcome: "forced", d7: 2, d30: 2 }] }));
     await open();
-    expect(h1()).toHaveTextContent(/^No investigation ran this week$/);
+    expect(h1()).toHaveTextContent(/^No investigation is on record this week$/);
     expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("Checks stepped in 2 times this week all the same.");
   });
   it("nothing recorded in 30 days is not a table of zeros", async () => {
