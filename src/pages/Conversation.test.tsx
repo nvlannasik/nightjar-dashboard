@@ -247,7 +247,7 @@ describe("the pane", () => {
 });
 
 describe("downloading the steps", () => {
-  const trace = (answer: () => Response) => mockApi({
+  const trace = (answer: () => Response | Promise<Response>) => mockApi({
     "GET /auth/me": () => json(200, meOf({ role: "developer" })), "GET /incidents/open-count": () => json(200, openCount), "GET /incidents/431": () => json(200, incidentFixture),
     "GET /memory/threads": () => json(200, threads), "GET /memory/threads/1797920640.104529": () => json(200, thread), "GET /traces/1797920640.104529": answer,
   });

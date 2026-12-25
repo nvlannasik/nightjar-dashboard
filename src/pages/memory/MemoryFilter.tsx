@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Button, LinkButton } from "../../ui/button";
 import { Icon } from "../../ui/icon";
-import { hasLongName, memoryHref, tooLong, type MemoryFilters } from "./keys";
+import { memoryHref, tooLong, type MemoryFilters } from "./keys";
 
 /**
  * The two fields that narrow the list: an alert and a namespace, each an exact name (the agent matches whole names, not parts).
