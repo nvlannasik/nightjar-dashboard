@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { Me } from "../api/client";
 import type { components } from "../api/schema";
-import { useIncidents } from "../api/queries";
+import { useHosts, useIncidents } from "../api/queries";
 import { progressView } from "../lib/progress";
+import { enc, fmtMi } from "../pages/hosts/facts";
 import { titleOf } from "../lib/titles";
 import { useNow } from "../lib/useNow";
 import { Icon, type IconName } from "../ui/icon";
@@ -17,6 +18,7 @@ import { useSignOut } from "./signOut";
 type Row = components["schemas"]["IncidentRow"];
 const OPEN_MAX = 5;
 const FOUND_MAX = 8;
+const HOSTS_MAX = 5;
 const FROM = 3;
 const DEBOUNCE_MS = 250;
 
@@ -71,7 +73,10 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
   const done = () => closeFinder();
   const open = useIncidents({ state: "open" }, { live: false });
   const found = useIncidents({ q: term }, { live: false, enabled: term.length >= FROM });
-  const searching = typed.trim().length >= FROM && (found.isFetching || term !== typed.trim());
+  // Asked for only while the finder is open (this body is not mounted otherwise), and from the entry the Hosts page keeps.
+  const hosts = useHosts();
+  const readingHosts = typed.trim() !== "" && hosts.isPending;
+  const searching = readingHosts || (typed.trim().length >= FROM && (found.isFetching || term !== typed.trim()));
 
   const incident = (r: Row): Entry => {
     const v = progressView(r.progress, now);
@@ -83,6 +88,11 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
   const listed = new Set(mine.map((e) => e.id));
   const byText = term.length >= FROM && found.data ? found.data.items.map(incident).filter((e) => !listed.has(e.id)).slice(0, FOUND_MAX) : [];
 
+  // A host is found by what was typed; with nothing typed they would only crowd out the incidents.
+  const hostEntries: Entry[] = typed.trim() ? (hosts.data ? [...hosts.data.clusters.flatMap((g) => g.cards), ...hosts.data.standalone] : []).map((c): Entry => ({
+    id: `h${c.cluster}/${c.id}`, label: c.id, icon: "hosts", run: () => go(`/nodes/h/${enc(c.id)}`),
+    note: `${c.cluster ?? "standalone"}, ${c.host ? `${fmtMi(c.host.available_mi)} left` : "no report"}`,
+  })).filter((e) => matches(`${e.label} ${e.note}`, typed)).slice(0, HOSTS_MAX) : [];
   const pages: Entry[] = [
     ...groupsFor(me.user.role).flatMap((g) => g.items).map((d) => ({ id: `p${d.to}`, label: d.label, icon: d.icon, run: () => go(d.to) })),
     { id: "p/account", label: "Account", icon: "account" as const, run: () => go("/account") },
@@ -96,7 +106,7 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
   // Nothing typed: what is open comes first. With text, what the reader named (a page, a command) is the
   // first answer and the incidents follow: "users" and Enter opens Users, whatever an incident's text says.
   const groups: [string, Entry[]][] = typed.trim()
-    ? [["Pages", pages], ["Do", todo], ["Open incidents", mine], ["Incidents", byText]]
+    ? [["Pages", pages], ["Do", todo], ["Open incidents", mine], ["Incidents", byText], ["Hosts", hostEntries]]
     : [["Open incidents", mine], ["Pages", pages], ["Do", todo]];
   // The choice is the first of what is listed, and goes back to the first when the list changes. A reader who
   // moved it with the keys keeps it while it is still listed: what the server found arrives below the pages,
@@ -116,12 +126,13 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
       onKeyDown={(e) => { if (["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(e.key)) setMoved(true); }}>
       <div className="nj-finder__input">
         <Icon name="search" />
-        <Command.Input value={typed} onValueChange={(v) => { setTyped(v); setMoved(false); }} aria-label="Find anything" placeholder="An incident or a page" />
+        <Command.Input value={typed} onValueChange={(v) => { setTyped(v); setMoved(false); }} aria-label="Find anything" placeholder="An incident, a host, a page" />
       </div>
       <Command.List>
         {groups.map(([name, es]) => es.length > 0 && <Command.Group heading={name} key={name}>{es.map((e) => <Item key={e.id} e={e} />)}</Command.Group>)}
         {searching && <p className="nj-finder__note" role="status">Searching</p>}
         {found.isError && term.length >= FROM && <p className="nj-finder__note" role="alert">The incidents could not be searched.</p>}
+        {hosts.isError && typed.trim() && <p className="nj-finder__note" role="alert">The hosts could not be read.</p>}
         {open.isError && !found.isError && <p className="nj-finder__note" role="alert">The open incidents could not be read.</p>}
         {none && !found.isError && !open.isError && <p className="nj-finder__note" role="status">Nothing matches &ldquo;{typed.trim()}&rdquo;.</p>}
       </Command.List>

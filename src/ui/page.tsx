@@ -43,7 +43,7 @@ export function PageHead({ crumbs, live, title, children }: { crumbs: Crumbs; li
 }
 
 /** How old what is on the page is. It ages by itself; only the change to "Could not refresh" is announced, once. */
-export function Live({ at, failed }: { at: number; failed: boolean }) {
+export function Live({ at, failed, word = "Updated" }: { at: number; failed: boolean; word?: string }) {
   const now = useNow(1000);
   // The status element is there from the first render and gets its words after it: text that is present when
   // an element appears is not announced, text that arrives in it is.
@@ -59,7 +59,7 @@ export function Live({ at, failed }: { at: number; failed: boolean }) {
   return (
     <>
       <span className="nj-live" data-state={failed ? "old" : undefined}>
-        {failed ? `Could not refresh, this is from ${age} ago` : ms < 5000 ? "Updated just now" : `Updated ${age} ago`}
+        {failed ? `Could not refresh, this is from ${age} ago` : ms < 5000 ? `${word} just now` : `${word} ${age} ago`}
       </span>
       <span className="nj-sr" role="status">{said ? "Could not refresh" : ""}</span>
     </>

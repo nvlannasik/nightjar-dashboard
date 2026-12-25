@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { components } from "../api/schema";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
+import { fleet } from "../test/hosts";
 
 type Row = components["schemas"]["IncidentRow"];
 const row = (id: number, alertname: string, namespace: string | null, stage: Row["progress"]["stage"] = "needs_you"): Row => ({
@@ -25,6 +26,7 @@ function setup(ask: Ask = (q) => (q.get("q") ? found(row(9, "OrdersApiLatency", 
   const seen = mockApi({
     "GET /auth/me": () => json(200, meOf({ role })),
     "GET /incidents/open-count": () => json(200, { count: 7, capped: false }),
+    "GET /hosts": () => json(200, fleet),
     "GET /incidents": (req) => {
       const q = new URL(req.url).searchParams;
       asked.push(q);
@@ -278,5 +280,35 @@ describe("the key's name", () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     setup();
     expect(await find()).toHaveTextContent("\u2318K");
+  });
+});
+
+describe("the finder finds hosts", () => {
+  it("by what is typed: the id, the cluster, what is left, and goes to the host; asked for only now that the finder is open", async () => {
+    const { seen, router } = setup();
+    await screen.findByRole("heading", { level: 1, name: /Alice/ });
+    expect(seen.some((s) => s.path === "/hosts")).toBe(false);
+    await ctrlK();
+    await screen.findByRole("dialog", { name: "Find anything" });
+    expect(input()).toHaveAttribute("placeholder", "An incident, a host, a page");
+    await userEvent.type(input(), "node-b");
+    await waitFor(() => expect(headings()).toContain("Hosts"));
+    expect(options()).toContain("node-bdev, 154 Mi left");
+    await userEvent.clear(input());
+    await userEvent.type(input(), "vm-build");
+    await waitFor(() => expect(options()).toContain("vm-buildstandalone, 2.9 Gi left"));
+    await userEvent.click(screen.getByRole("option", { name: /vm-build/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe("/nodes/h/vm-build");
+  });
+  it("a host with no report says so, and a typed word that names no host adds nothing", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1, name: /Alice/ });
+    await ctrlK();
+    await userEvent.type(await screen.findByRole("combobox", { name: "Find anything" }), "node-e");
+    await waitFor(() => expect(options()).toContain("node-edev, no report"));
+    await userEvent.clear(input());
+    await userEvent.type(input(), "zz");
+    await waitFor(() => expect(headings()).not.toContain("Hosts"));
   });
 });

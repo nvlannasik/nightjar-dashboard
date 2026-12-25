@@ -16,14 +16,14 @@ const tabs = async () => within(await screen.findByRole("navigation", { name: "P
 const current = (nav: Awaited<ReturnType<typeof tabs>>) => nav.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
 
 describe("the tabs", () => {
-  it("are Overview, Incidents, Digests and More", async () => {
+  it("are Overview, Incidents, Hosts and More", async () => {
     signedIn();
     renderApp("/account");
     const t = await tabs();
-    expect(t.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Overview", "/"], ["Incidents", "/incidents"], ["Digests", "/digests"], ["More", "/more"]]);
+    expect(t.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Overview", "/"], ["Incidents", "/incidents"], ["Hosts", "/nodes"], ["More", "/more"]]);
   });
-  it.each([["/", "Overview"], ["/incidents", "Incidents"], ["/incidents/42", "Incidents"], ["/digests", "Digests"],
-    ["/postmortems", "More"], ["/incidents/42/postmortem", "More"], ["/users", "More"], ["/account", "More"], ["/more", "More"], ["/nowhere", "More"]])(
+  it.each([["/", "Overview"], ["/incidents", "Incidents"], ["/incidents/42", "Incidents"], ["/nodes", "Hosts"], ["/nodes/h/node-b", "Hosts"], ["/nodes/c/dev", "Hosts"],
+    ["/digests", "More"], ["/postmortems", "More"], ["/incidents/42/postmortem", "More"], ["/users", "More"], ["/account", "More"], ["/more", "More"], ["/nowhere", "More"]])(
     "%s: the tab that is current is %s", async (path, tab) => {
       signedIn();
       renderApp(path);
@@ -51,17 +51,13 @@ describe("the sidebar", () => {
     expect(rail.getByRole("link", { name: "Digests" })).toHaveAttribute("aria-current", "page");
     expect(rail.getByRole("link", { name: /alice/i })).toHaveTextContent("Alicereader");
   });
-  it("takes a group that comes later without a change to the component", async () => {
-    NAV.splice(1, 0, { label: "Infrastructure", min: "read_only", items: [{ to: "/hosts", label: "Hosts", icon: "hosts" }] });
-    try {
-      signedIn();
-      renderApp("/");
-      const rail = await findRail();
-      expect(within(rail.getByRole("navigation", { name: "Infrastructure" })).getByRole("link", { name: "Hosts" })).toHaveAttribute("href", "/hosts");
-      expect(rail.getAllByRole("navigation").map((n) => n.getAttribute("aria-label"))).toEqual(["Monitor", "Infrastructure", "Admin", "You"]);
-    } finally {
-      NAV.splice(1, 1);
-    }
+  it("has the group Infrastructure with Hosts for every role, between Monitor and Admin", async () => {
+    signedIn("read_only");
+    renderApp("/nodes");
+    const rail = await findRail();
+    expect(within(rail.getByRole("navigation", { name: "Infrastructure" })).getByRole("link", { name: "Hosts" })).toHaveAttribute("href", "/nodes");
+    expect(rail.getAllByRole("navigation").map((n) => n.getAttribute("aria-label"))).toEqual(["Monitor", "Infrastructure", "You"]);
+    expect(within(rail.getByRole("navigation", { name: "Infrastructure" })).getByRole("link", { name: "Hosts" })).toHaveAttribute("aria-current", "page");
   });
   it("has no theme and no sign-out in it", async () => {
     signedIn();

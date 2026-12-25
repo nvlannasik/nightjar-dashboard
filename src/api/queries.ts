@@ -57,3 +57,14 @@ export const usePostmortem = (id: number) =>
   useQuery({ queryKey: ["postmortem", id], queryFn: () => call(api.GET("/incidents/{id}/postmortem", { params: { path: { id } } })) });
 
 export const useDigests = () => useQuery({ queryKey: ["digests"], queryFn: () => call(api.GET("/digests")) });
+
+// The three reads of the hosts: each asks every cluster and can take 26 s when one is down, so a read that
+// is under way never blanks a page that has its answer (the cache keeps it). The finder asks only while it is open.
+export const useHosts = (enabled = true) =>
+  useQuery({ queryKey: ["hosts"], enabled, queryFn: () => call(api.GET("/hosts")), ...live });
+
+export const useClusterHosts = (name: string) =>
+  useQuery({ queryKey: ["hosts", "cluster", name], queryFn: () => call(api.GET("/clusters/{name}/hosts", { params: { path: { name } } })), ...live });
+
+export const useHost = (id: string) =>
+  useQuery({ queryKey: ["hosts", "host", id], queryFn: () => call(api.GET("/hosts/{id}", { params: { path: { id } } })), ...live });

@@ -1,0 +1,114 @@
+import { useParams } from "react-router";
+import { useClusterHosts } from "../api/queries";
+import { Button } from "../ui/button";
+import { Live, Page, PageHead, Section } from "../ui/page";
+import { Read, SceneBones } from "../ui/read";
+import { Scene } from "../ui/scene";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../ui/table";
+import { NotFoundHere } from "./hosts/NotFoundHere";
+import { Budget, leaseWord } from "./hosts/Budget";
+import { HostName } from "./hosts/HostTable";
+import { fmtMi, k8sWords, type Card, type Group } from "./hosts/facts";
+import { UnreadLines } from "./hosts/Panels";
+import { count } from "../lib/words";
+import { withNames } from "./hosts/Names";
+
+const lower = (n: number) => count(n).toLowerCase();
+const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+/** The head: the host with the least room on the control plane, and what it carries. Only what the cards say. */
+export function headline(g: Group): string {
+  if (!g.reachable) return `${g.name} did not answer`;
+  const planes = g.cards.filter((c) => c.control_plane);
+  const known = planes.filter((c) => c.host && !c.host.stale);
+  if (g.cards.length === 0) return `No node of ${g.name} is known`;
+  if (known.length === 0) return planes.length === 0 ? `${g.name} has ${lower(g.cards.length)} ${g.cards.length === 1 ? "node" : "nodes"} and none is known as a control plane` : `No control plane node of ${g.name} reports its memory now`;
+  const least = known.reduce((a, b) => (b.host!.available_mi < a.host!.available_mi ? b : a));
+  const left = fmtMi(least.host!.available_mi);
+  const held = g.holders.filter((h) => h.node === least.name);
+  if (held.length * 2 > g.holders.length && g.holders.length > 1) return `${least.name} carries most of the control plane and has ${left} left`;
+  if (held.length > 0) return `${least.name} holds the ${list(held.map((h) => leaseWord(h.label)))} and has ${left} left`;
+  return planes.length === 1 ? `${least.name} runs the control plane and has ${left} left` : `${least.name} has the least memory left, ${left}`;
+}
+
+/** Who holds which role: "The controller manager and the API address sit on node-b, the scheduler on node-a." */
+export function holdersLede(g: Group): string | null {
+  if (g.holders.length === 0) return null;
+  const by = new Map<string, string[]>();
+  for (const h of g.holders) by.set(h.node, [...(by.get(h.node) ?? []), leaseWord(h.label)]);
+  const parts = [...by].sort((a, b) => b[1].length - a[1].length).map(([node, roles], i) => {
+    const what = list(roles.map((r) => `the ${r}`));
+    const text = i === 0 ? what.charAt(0).toUpperCase() + what.slice(1) : what;
+    return `${text} ${i === 0 ? (roles.length > 1 ? "sit on" : "sits on") : "on"} ${node}`;
+  });
+  return `${parts.join(", ")}. They move by themselves, and the memory moves with them.`;
+}
+
+function Nodes({ g }: { g: Group }) {
+  const cols = ["Node", "Pods", "Room for pods", "Memory left", "Disk", "Kubernetes says"];
+  const none = <span className="nj-muted">no report</span>;
+  const alarm = (on: boolean) => (on ? "nj-bad nj-medium" : undefined);
+  const room = (c: Card) => {
+    if (!c.pods) return <span className="nj-muted">not read</span>;
+    const cls = alarm(c.pods.tone === "critical");
+    return <span className={cls}>{fmtMi(c.pods.headroom_mi)}</span>;
+  };
+  const says = (c: Card) => {
+    const cls = alarm(!!c.k8s && (c.k8s.pressure.length > 0 || c.k8s.ready !== "True"));
+    return <span className={cls}>{k8sWords(c, g.reachable)}</span>;
+  };
+  const left = (c: Card) => {
+    if (!c.host) return none;
+    const cls = alarm(c.host.available_mi < 100);
+    return <span className={cls}>{fmtMi(c.host.available_mi)}</span>;
+  };
+  return (
+    <Table label="Nodes">
+      <TableHeader><TableRow>{cols.map((n, i) => <TableHead key={n} num={i > 0 && i < 5}>{n}</TableHead>)}</TableRow></TableHeader>
+      <TableBody>
+        {g.cards.map((c) => (
+          <TableRow key={c.id}>
+            <TableRowHead><HostName c={c} /></TableRowHead>
+            <TableCell label="Pods" num>{c.pods ? c.pods.count : <span className="nj-muted">not read</span>}</TableCell>
+            <TableCell label="Room for pods" num>{room(c)}</TableCell>
+            <TableCell label="Memory left" num>{left(c)}</TableCell>
+            <TableCell label="Disk" num>{c.host ? (c.host.disk ? `${c.host.disk.used_pct}%` : <span className="nj-muted">no figure</span>) : none}</TableCell>
+            <TableCell label="Kubernetes says">{says(c)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function Body({ g, unread, busy, retry }: { g: Group; unread: string[]; busy: boolean; retry: () => void }) {
+  const planes = g.cards.filter((c) => c.control_plane);
+  const lede = g.reachable ? holdersLede(g)
+    : `${g.note ? `The reason it gave: ${g.note}.` : "No reason was given."} ${g.cards.length > 0 ? "What the host agents report is below." : "No host agent reports from it either."}`;
+  return (
+    <>
+      <Scene title={withNames(headline(g), [g.name, ...g.cards.map((c) => c.name)])} lede={lede ? withNames(lede, [...g.cards.map((c) => c.name), ...g.holders.map((h) => h.node)]) : undefined} actions={!g.reachable ? <Button busy={busy} onClick={retry}>Try now</Button> : undefined} />
+      <Page>
+        {planes.length > 0 && <Section title="Where the control plane's memory goes" note="drawn to one scale"><Budget g={g} planes={planes} /></Section>}
+        {g.cards.length > 0 && <Section title="Nodes"><Nodes g={g} /></Section>}
+        <UnreadLines lines={unread.filter((u) => u !== `${g.name}: ${g.note}`)} />
+      </Page>
+    </>
+  );
+}
+
+/** One cluster: who carries the control plane and how its memory is spent, then every node. */
+export const HostCluster = () => <Cluster key={useParams().cluster} cluster={useParams().cluster ?? ""} />;
+
+function Cluster({ cluster }: { cluster: string }) {
+  const q = useClusterHosts(cluster);
+  const g = q.data?.group;
+  return (
+    <>
+      <PageHead crumbs={[{ label: "Hosts", to: "/nodes" }, cluster]} live={g && <Live word="Read" at={q.dataUpdatedAt} failed={q.isError} />} />
+      <Read query={q} what="The cluster" loading={<SceneBones label="Reading the cluster" />} notFound={<NotFoundHere what={`There is no cluster called ${cluster}.`} name={cluster} />}>
+        {(d) => <Body key={d.group.name} g={d.group} unread={d.unread} busy={q.isFetching} retry={() => void q.refetch()} />}
+      </Read>
+    </>
+  );
+}

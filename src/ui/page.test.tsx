@@ -68,6 +68,12 @@ describe("Live", () => {
     act(() => { vi.advanceTimersByTime(3 * 3_600_000); });
     expect(l).toHaveTextContent("Updated 3 hours ago");
   });
+  it("takes its word from the page: 'Read' for what is asked of other machines", () => {
+    render(<Live at={at(2000)} failed={false} word="Read" />);
+    expect(screen.getByText(/^Read/)).toHaveTextContent("Read just now");
+    act(() => { vi.advanceTimersByTime(24_000); });
+    expect(screen.getByText(/^Read/)).toHaveTextContent("Read 26 seconds ago");
+  });
   it("announces a failure that is there from the first render: the status element comes first, its text after", () => {
     // on the server nothing runs after the first render: the element must already be there, empty
     expect(renderToString(<Live at={at(60_000)} failed />)).toMatch(/role="status"[^>]*><\/span>/);

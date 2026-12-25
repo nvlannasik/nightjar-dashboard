@@ -12,6 +12,9 @@ import { CannotOpen } from "./CannotOpen";
 import { Account } from "../pages/Account";
 import { Digests } from "../pages/Digests";
 import { Incident } from "../pages/Incident";
+import { Host } from "../pages/Host";
+import { HostCluster } from "../pages/HostCluster";
+import { Hosts } from "../pages/Hosts";
 import { Incidents } from "../pages/Incidents";
 import { Overview } from "../pages/Overview";
 import { More } from "../pages/More";
@@ -86,6 +89,9 @@ const routes: RouteObject[] = [
                 { path: "incidents/:id/postmortem.md", element: <DraftFile /> },
                 { path: "postmortems", element: <Postmortems /> },
                 { path: "digests", element: <Digests /> },
+                { path: "nodes", element: <Hosts /> },
+                { path: "nodes/c/:cluster", element: <HostCluster /> },
+                { path: "nodes/h/:host", element: <Host /> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },

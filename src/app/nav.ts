@@ -14,11 +14,12 @@ export const NAV: Group[] = [
     { to: "/postmortems", label: "Postmortems", icon: "postmortems" },
     { to: "/digests", label: "Digests", icon: "digests" },
   ] },
+  { label: "Infrastructure", min: "read_only", items: [{ to: "/nodes", label: "Hosts", icon: "hosts" }] },
   { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: "users" }] },
 ];
 
-/** What the phone's bottom bar shows, in order (More comes after them). Hosts takes the place of Digests once it exists. */
-export const TABS: string[] = ["/", "/incidents", "/digests"];
+/** What the phone's bottom bar shows, in order (More comes after them). */
+export const TABS: string[] = ["/", "/incidents", "/nodes"];
 
 /** The groups a role may open (the API is the check; this only hides what would be refused). */
 export const groupsFor = (role: Role): Group[] => NAV.filter((g) => g.items.length > 0 && atLeast(role, g.min));

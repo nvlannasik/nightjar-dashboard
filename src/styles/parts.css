@@ -218,6 +218,7 @@
 .nj-c3 { background: var(--slate); }
 .nj-c4 { background: color-mix(in srgb, var(--slate) 50%, var(--surface)); }
 .nj-c5 { background: var(--ink-2); }
+.nj-c0 { background: color-mix(in srgb, var(--ink-3) 55%, var(--surface)); }
 .nj-hot { background: var(--ember); }
 .nj-warm { background: var(--ember-2); }
 .nj-calm { background: var(--slate); }
@@ -327,3 +328,19 @@
 /* a first line of a tool's answer is one long token: it may break anywhere. A run's name ("sub-1") never breaks. */
 .nj-first-line { overflow-wrap: anywhere; }
 .nj-run { white-space: nowrap; }
+
+/* ---- hosts: a name with its place, a figure with its week, a meter with its words ---- */
+.nj-line__fill > .nj-meter { flex: 1; }
+.nj-bare { text-decoration: none; }
+.nj-name { display: block; text-decoration: none; overflow-wrap: anywhere; }
+.nj-name > small { display: block; color: var(--ink-3); font-size: 14px; line-height: 20px; font-weight: 400; }
+.nj-figure { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: center; }
+.nj-figure .nj-spark { margin-top: 0; }
+.nj-figure > small { grid-column: 1 / -1; }
+.nj-cellmeter { display: grid; gap: 5px; min-width: 84px; }
+.nj-cellmeter[data-off] { opacity: .55; }
+.nj-flags { display: grid; gap: 4px; }
+.nj-notes { display: grid; gap: 4px; color: var(--ink-2); overflow-wrap: anywhere; }
+.nj-budget { display: grid; gap: 22px; }
+.nj-budget > div { display: grid; gap: 8px; }
+.nj-budget .nj-actions { justify-content: space-between; }

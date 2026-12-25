@@ -1,12 +1,9 @@
 /* The look's stylesheet, in cascade order: the typefaces, then tokens, base, parts, scene, layout, prose.
    A class the source prints must have a rule here (src/styles/classes.test.ts says so). A rule nothing prints yet
    belongs to a page still to come, and is listed here, so that the next page finds its parts ready and nobody deletes them:
-     hosts       .nj-fleet .nj-stand .nj-names (scene.css), .nj-hot .nj-warm .nj-calm .nj-free (parts.css)
-     maps        .nj-meter .nj-meter--xl .nj-c1 .nj-c2 .nj-c3 .nj-c4 .nj-c5 (parts.css, shared with hosts, context, harness, benchmark)
      memory      .nj-good (base.css)
      conversations  .nj-ask (parts.css), .nj-talk .nj-said .nj-said__who .nj-said__text .nj-trace (prose.css)
-     benchmark   .nj-dots (parts.css)
-     context, harness: the meter and its colours above */
+     benchmark   .nj-dots (parts.css) */
 @import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
 @import "./tokens.css";
