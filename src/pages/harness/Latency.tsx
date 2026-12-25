@@ -23,7 +23,7 @@ export function Latency({ rows, silent = [] }: { rows: Lat[]; silent?: string[] 
           ))}
         </div>
       )}
-      {rows.length > 0 && silent.map((b) => <p key={b} className="nj-muted nj-small">{`${b}: no answer was timed this week`}</p>)}
+      {rows.length > 0 && silent.map((b) => <p key={b} className="nj-muted nj-small nj-lat__silent">{`${b}: no answer was timed this week`}</p>)}
     </Section>
   );
 }

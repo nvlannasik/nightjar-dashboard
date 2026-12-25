@@ -38,3 +38,4 @@ code.nj-clip { font-size: 14px; }
 .nj-model__name { min-width: 0; overflow-wrap: anywhere; }
 .nj-table thead th small { display: block; font-weight: 400; overflow-wrap: anywhere; }
 .nj-block-line small { display: block; font-weight: 400; }
+.nj-lat__silent { overflow-wrap: anywhere; }
