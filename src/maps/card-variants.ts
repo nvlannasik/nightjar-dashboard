@@ -20,5 +20,7 @@ export const SIZE: Record<Kind, { width: number; height: number }> = {
  * it explains and a restyle cannot leave the key behind. State is never colour alone: not set up is dashed as well as quiet,
  * the agent is filled, the chosen one is outlined.
  */
-export const cardClass = ({ kind, off = false, current = false }: { kind: Kind; off?: boolean; current?: boolean }): string =>
-  cx("nj-node", kind === "agent" && "nj-node--me", off && "nj-node--off", current && "nj-node--on");
+export function cardClass({ kind, off = false, current = false }: { kind: Kind; off?: boolean; current?: boolean }): string {
+  const me = kind === "agent";
+  return cx("nj-node", me && "nj-node--me", off && "nj-node--off", current && "nj-node--on");
+}

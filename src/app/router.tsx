@@ -21,6 +21,7 @@ import { More } from "../pages/More";
 import { NotFound } from "../pages/NotFound";
 import { Postmortem, DraftFile } from "../pages/Postmortem";
 import { Postmortems } from "../pages/Postmortems";
+import { Topology } from "../pages/Topology";
 import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
 
@@ -92,6 +93,7 @@ const routes: RouteObject[] = [
                 { path: "nodes", element: <Hosts /> },
                 { path: "nodes/c/:cluster", element: <HostCluster /> },
                 { path: "nodes/h/:host", element: <Host /> },
+                { path: "topology", element: <Topology /> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },

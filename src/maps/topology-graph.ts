@@ -88,7 +88,9 @@ export function buildGraph(t: Topology): TopoGraph {
     // "private-llm" is the kind the worker serves: the agent's own name for it.
     link(t.provider === "private-llm" ? worker : agent, id, !c.configured);
   }
-  return { nodes, edges };
+  // Reading order, left to right: the same as the order a keyboard visits the map in and the list under it follows.
+  const rank = (n: TopoNode) => ["inbound", "agent", "outbound", "backend", "queue"].indexOf(n.kind);
+  return { nodes: nodes.toSorted((a, b) => rank(a) - rank(b)), edges };
 }
 
 function fromNode(kind: "inbound" | "outbound", n: ApiNode): Omit<TopoNode, "id"> {

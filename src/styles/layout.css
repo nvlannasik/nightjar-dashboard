@@ -178,3 +178,6 @@
 @container app (max-width: 959px) {
   .nj-only-phone { display: contents; }
 }
+/* the glyph that leads a pane's head, and a long name in it breaks inside itself */
+.nj-lead { display: flex; color: var(--twilight); }
+.nj-aside .nj-top > h2 { overflow-wrap: anywhere; }

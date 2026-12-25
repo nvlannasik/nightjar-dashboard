@@ -68,3 +68,6 @@ export const useClusterHosts = (name: string) =>
 
 export const useHost = (id: string) =>
   useQuery({ queryKey: ["hosts", "host", id], queryFn: () => call(api.GET("/hosts/{id}", { params: { path: { id } } })), ...live });
+
+// What the agent is wired to, from its own settings: nothing is probed, so a minute is as live as it needs to be.
+export const useTopology = () => useQuery({ queryKey: ["topology"], queryFn: () => call(api.GET("/topology")), ...live });

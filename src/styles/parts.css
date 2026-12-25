@@ -350,3 +350,14 @@
 .nj-budget { display: grid; gap: 22px; }
 .nj-budget > div { display: grid; gap: 8px; }
 .nj-budget .nj-actions { justify-content: space-between; }
+
+/* a family of tools: a button that opens its tools in place, and what it opens */
+.nj-fam > button { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nj-fam__split { flex: 0 0 150px; }
+.nj-fam__size { flex: 0 0 60px; text-align: right; }
+.nj-fam__open { display: flex; }
+.nj-fam [aria-expanded=true] .nj-fam__open { rotate: 180deg; }
+.nj-tools { display: grid; margin-top: 10px; }
+.nj-tools[hidden] { display: none; }
+.nj-tools > li { display: grid; gap: 2px; padding: 8px 0 8px 16px; border-top: 1px solid var(--line); }
+.nj-tool-list { display: grid; gap: 4px; }

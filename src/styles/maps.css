@@ -1,0 +1,35 @@
+/* The maps. React Flow's own stylesheet comes with the chunk that draws a map (it is the library's, and the rules here are
+   stronger than it by one class); these carry the map into the look, from the tokens. A map stands in the night, so the
+   tokens it reads are the night's, in both themes. */
+.nj-map { position: relative; border: 1px solid var(--line); border-radius: var(--radius-block); }
+.nj-scene .nj-map { border: 0; border-radius: 0; }
+/* wide: the frame is the map's. narrow: the map keeps its size and the frame is what scrolls, and a finger is the page's */
+.nj-map__scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.nj-map__canvas { position: relative; }
+.nj-map .react-flow { --xy-background-color: transparent; --xy-background-pattern-dots-color: var(--line); --xy-attribution-background-color: transparent; font: inherit; }
+.nj-map[data-compact] .react-flow__pane { touch-action: auto; cursor: default; }
+.nj-map .react-flow__handle { opacity: 0; pointer-events: none; min-width: 0; min-height: 0; width: 1px; height: 1px; }
+.nj-map .nj-edge .react-flow__edge-path { fill: none; stroke: var(--line-control); stroke-width: 1.5; }
+.nj-map .nj-edge--off .react-flow__edge-path { stroke-dasharray: 3 5; }
+.nj-map .react-flow__attribution { padding: 0 6px; font-size: 13px; line-height: 20px; }
+.nj-map .react-flow__attribution a { color: var(--ink-3); }
+.nj-map .react-flow__attribution a:hover { text-decoration: underline; }
+.nj-map__tools { position: absolute; left: 12px; bottom: 12px; z-index: 5; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--surface); }
+.nj-map-lost { display: grid; justify-items: start; gap: 12px; padding: 20px 0; color: var(--ink-2); }
+
+/* a node: the glyph, the name on one line, what it is under it; the name is cut with an ellipsis, and stands whole in the pane */
+.nj-node {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 10px; border: 1px solid var(--line-control); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink); text-decoration: none; cursor: pointer; transition: background-color var(--time-hover);
+}
+.nj-node:hover { background: var(--surface-hover); }
+.nj-node > .nj-icon { flex: none; }
+.nj-node > span { flex: 1; min-width: 0; }
+.nj-node :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nj-node b { font-size: 14px; line-height: 17px; font-weight: 600; }
+.nj-node small { color: var(--ink-3); font-size: 12.5px; line-height: 17px; }
+.nj-node--me, .nj-node--me:hover { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.nj-node--me small { color: inherit; opacity: .8; }
+.nj-node--off { border-style: dashed; color: var(--ink-3); }
+.nj-node--on { outline: 2px solid var(--twilight); outline-offset: 2px; }
+.nj-legend .nj-swatch { display: block; flex: none; width: 22px; height: 14px; padding: 0; border-radius: var(--radius-mark); }

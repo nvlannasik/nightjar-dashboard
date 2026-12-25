@@ -14,7 +14,10 @@ export const NAV: Group[] = [
     { to: "/postmortems", label: "Postmortems", icon: "postmortems" },
     { to: "/digests", label: "Digests", icon: "digests" },
   ] },
-  { label: "Infrastructure", min: "read_only", items: [{ to: "/nodes", label: "Hosts", icon: "hosts" }] },
+  { label: "Infrastructure", min: "read_only", items: [
+    { to: "/nodes", label: "Hosts", icon: "hosts" },
+    { to: "/topology", label: "Topology", icon: "topology" },
+  ] },
   { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: "users" }] },
 ];
 
