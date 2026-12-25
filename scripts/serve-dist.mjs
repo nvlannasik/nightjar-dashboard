@@ -27,6 +27,7 @@ import * as mm from "../src/test/memory.ts";
 import * as ag from "../src/test/agent.ts";
 import * as gt from "../src/test/gates.ts";
 import * as bn from "../src/test/bench.ts";
+import * as pp from "../src/test/people.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -207,6 +208,7 @@ function fixtureApi(method, url) {
   switch (true) {
     case path === "/auth/me": return [200, { user: me, csrf_token: "t" }];
     case path === "/users": return [200, { items: users }];
+    case path === "/people": return role !== "admin" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : [200, { real: pp.peopleReal, empty: pp.peopleOpen, twelve: pp.peopleMany }[night] ?? pp.people];
     case path === "/overview": return night === "ovfail" ? [503, UNAVAILABLE] : [200, overviewFor(url.searchParams.get("range") || "30d")];
     case path === "/incidents": return night === "openfail" && url.searchParams.get("state") === "open" ? [503, UNAVAILABLE] : [200, incidents(url.searchParams)];
     case path === "/incidents/open-count": return [200, { count: { real: 0, empty: 0, one: 1, twelve: 12 }[night] ?? 3, capped: false }];
