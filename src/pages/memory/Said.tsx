@@ -37,3 +37,11 @@ export function Said({ who, face, texts }: { who: string; face: "person" | "agen
 export const Harness = ({ text }: { text: string }) => (
   <Long text={text}>{(shown) => <p className="nj-marker"><span className="nj-pre">The harness wrote: {inlineMrkdwn(shown)}</span></p>}</Long>
 );
+
+/** The text the agent wrote from the alert and gave the model first: not a person's, so it carries the harness' mark. */
+export const Alert = ({ texts }: { texts: string[] }) => (
+  <>
+    <p className="nj-marker">The alert, as the agent gave it to the model</p>
+    {texts.map((t, i) => <Long key={i} text={t}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
+  </>
+);

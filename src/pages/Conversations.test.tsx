@@ -101,14 +101,14 @@ describe("the rows", () => {
   it("no expiry is said only for an agent that keeps them in its own memory; otherwise the time is not known", async () => {
     api(() => json(200, of({ in_memory: true, items: [{ ...threads.items[0]!, ttl_seconds: null }] })));
     await open();
-    expect(rows()[0]).toHaveTextContent("no expiry");
+    expect(rows()[0]).toHaveTextContent("when the agent restarts");
     expect(rows()[0]).not.toHaveTextContent("not known");
   });
   it("a store that gave no time says it is not known, not 'no expiry'", async () => {
     api(() => json(200, of({ items: [{ ...threads.items[0]!, ttl_seconds: null }] })));
     await open();
     expect(rows()[0]).toHaveTextContent("time left not known");
-    expect(rows()[0]).not.toHaveTextContent("no expiry");
+    expect(rows()[0]).not.toHaveTextContent("when the agent restarts");
   });
   it("a time under a minute is said so", async () => {
     api(() => json(200, of({ items: [{ ...threads.items[0]!, ttl_seconds: 20 }] })));

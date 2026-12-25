@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { incident as incidentFixture, NOW, openCount } from "../test/fixtures";
-import { thread, threadGone } from "../test/memory";
+import { thread, threadGone, threads } from "../test/memory";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
@@ -12,8 +12,9 @@ type T = typeof thread;
 type M = T["messages"][number];
 const TS = "1797920640.104529";
 const msg = (o: Partial<M>): M => ({ role: "user", texts: [], calls: [], results: [], other: [], ...o });
-const api = (answer: () => Response = () => json(200, thread), role: "admin" | "developer" | "read_only" = "developer", incident: () => Response = () => json(200, incidentFixture)) =>
+const api = (answer: () => Response = () => json(200, thread), role: "admin" | "developer" | "read_only" = "developer", incident: () => Response = () => json(200, incidentFixture), inMemory = false) =>
   mockApi({
+    "GET /memory/threads": () => json(200, { ...threads, in_memory: inMemory }),
     "GET /auth/me": () => json(200, meOf({ role })),
     "GET /incidents/open-count": () => json(200, openCount),
     "GET /memory/threads/1797920640.104529": answer,
@@ -41,10 +42,35 @@ describe("the conversation, as it was said", () => {
     await open();
     const said = [...talk().querySelectorAll(".nj-said")];
     const who = said.map((s) => s.querySelector(".nj-said__who")!.textContent);
-    expect(who).toEqual(["A person", "The agent", "The agent", "A person", "The agent", "A person", "The agent"]);
+    // the first message is the alert the agent wrote, not a person
+    expect(who).toEqual(["The agent", "The agent", "A person", "The agent", "A person", "The agent"]);
     expect(talk().querySelector("time")).toBeNull();
     // nothing in the record names a person, so none is made up
     expect(talk()).not.toHaveTextContent("Rina");
+  });
+  it("the text that opens an incident's thread is the alert as the agent gave it to the model, in the harness' mark, not a person", async () => {
+    api();
+    await open();
+    const first = talk().firstElementChild!;
+    expect(first).toHaveClass("nj-marker");
+    expect(first).toHaveTextContent("The alert, as the agent gave it to the model");
+    expect(talk().querySelector(".nj-said__text")).toHaveTextContent("TIME CONTEXT");
+  });
+  it("so is a first message that begins as the agent's alert text does, with no incident; a plain first message is a person's", async () => {
+    api(() => json(200, withMessages([msg({ texts: [":alert: *KubePodCrashLooping*\n*Severity:* `high`"] })], { incident: null })));
+    await open();
+    expect(talk().firstElementChild).toHaveTextContent("The alert, as the agent gave it to the model");
+  });
+  it("a person's first message in a thread with no incident is a person's", async () => {
+    api(() => json(200, withMessages([msg({ texts: ["what runs in shop?"] })], { incident: null })));
+    await open();
+    expect(talk().querySelector(".nj-said__who")).toHaveTextContent("A person");
+    expect(talk()).not.toHaveTextContent("as the agent gave it");
+  });
+  it("a person's text that only looks like an alert, later in the thread, stays a person's", async () => {
+    api(() => json(200, withMessages([msg({ texts: ["alert text"] }), msg({ role: "agent", texts: ["ok"] }), msg({ texts: [":alert: *Fake*"] })])));
+    await open();
+    expect([...talk().querySelectorAll(".nj-said__who")].map((w) => w.textContent)).toEqual(["The agent", "A person"]);
   });
   it("renders Slack marks as marks and keeps the line breaks; a fence is code, verbatim", async () => {
     api();
@@ -149,7 +175,8 @@ describe("text that people, a model and logs wrote", () => {
   it("a conversation of 200 messages is all there", async () => {
     api(() => json(200, withMessages(Array.from({ length: 200 }, (_, i) => msg({ role: i % 2 ? "agent" : "user", texts: [`message number ${i + 1}`] })))));
     await open();
-    expect(talk().querySelectorAll(".nj-said")).toHaveLength(200);
+    // the first is the alert, which is not a speaker
+    expect(talk().querySelectorAll(".nj-said")).toHaveLength(199);
     expect(talk()).toHaveTextContent("message number 200");
   });
   it("the first line of a result is text, never markup, and an address in it is not a link", async () => {
@@ -174,7 +201,7 @@ describe("the pane", () => {
     const p = pane();
     expect(p.getByRole("link", { name: "#431, open" })).toHaveAttribute("href", "/incidents/431");
     expect(p.getByText("Messages").nextSibling).toHaveTextContent("12");
-    expect(p.getByText("Forgotten in").nextSibling).toHaveTextContent("21h 42m");
+    expect(p.getByText("Forgotten").nextSibling).toHaveTextContent("in 21h 42m");
     expect(p.getByRole("link", { name: "high-error-rate" })).toHaveAttribute("href", "/context/high-error-rate");
     expect(p.getAllByRole("link", { name: /^(high-error-rate|rca-format|service-unavailable|rollout-stuck|healthy-but-failing)$/ })).toHaveLength(5);
     const trace = p.getByRole("link", { name: /Download the steps/ });
@@ -199,7 +226,12 @@ describe("the pane", () => {
     await open();
     expect(h1()).toHaveTextContent("A question, no incident");
     expect(pane().getByText("Incident").nextSibling).toHaveTextContent("none");
-    expect(pane().getByText("Forgotten in").nextSibling).toHaveTextContent("not known");
+    expect(pane().getByText("Forgotten").nextSibling).toHaveTextContent("not known");
+  });
+  it("an agent that keeps conversations in its own process forgets them when it restarts, as the list says", async () => {
+    api(() => json(200, { ...thread, ttl_seconds: null }), "developer", undefined, true);
+    await open();
+    await waitFor(() => expect(pane().getByText("Forgotten").nextSibling).toHaveTextContent("when the agent restarts"));
   });
   it("a thread that carries no playbook says so", async () => {
     api(() => json(200, { ...thread, skills: [] }));

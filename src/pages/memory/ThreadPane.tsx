@@ -1,12 +1,11 @@
 import { Link } from "react-router";
-import { useIncident } from "../../api/queries";
+import { useIncident, useThreads } from "../../api/queries";
 import type { components } from "../../api/schema";
-import { fmtDuration } from "../../lib/format";
 import { slackHref } from "../../lib/slack";
 import { Aside, Section } from "../../ui/page";
 import { Kv, Links } from "../../ui/rows";
 import { At } from "../../ui/time";
-import { startedAt } from "./threads";
+import { forgottenWords, startedAt } from "./threads";
 
 type T = components["schemas"]["Thread"];
 
@@ -18,6 +17,8 @@ export function ThreadPane({ t, now }: { t: T; now: Date }) {
   // The Slack channel is the incident's to say; a thread that has none, or an incident that cannot be read, has no link to it.
   const inc = useIncident(t.incident?.id ?? 0, !!t.incident, false);
   const slack = inc.data?.slack;
+  // Whether the agent keeps conversations in its own process is the list's to say; the same read as the list's (one cache entry).
+  const inMemory = useThreads().data?.in_memory ?? false;
   return (
     <Aside label="About this conversation">
       <Kv rows={[
@@ -25,7 +26,7 @@ export function ThreadPane({ t, now }: { t: T; now: Date }) {
         ["Messages", String(t.messages.length)],
         // The thread's own timestamp is the time of its first message.
         ["Started", <At key="s" at={startedAt(t.thread_ts)} now={now} />],
-        ["Forgotten in", t.held ? (t.ttl_seconds === null ? <span className="nj-muted">not known</span> : fmtDuration(t.ttl_seconds * 1000)) : <span className="nj-muted">already</span>],
+        ["Forgotten", t.held ? forgottenWords(t.ttl_seconds, inMemory) : <span className="nj-muted">already</span>],
         ...(t.held ? [["Analysis sent", t.rca_sent ? "yes" : "no"] as [string, string]] : []),
       ]} />
       {t.held && (

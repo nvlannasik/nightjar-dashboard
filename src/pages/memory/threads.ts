@@ -20,9 +20,12 @@ export const aboutThread = (i: Incident | null): string => (i ? titleOf({ alertn
 
 export const incidentLine = (i: Incident): string => `Incident #${i.id}, ${i.alertname}, ${i.resolved ? "resolved" : "open"}`;
 
-/** How long a conversation has left. `null` is "no expiry" only for an agent that keeps them in its own memory; for a store it is not known. */
+// No time is "when the agent restarts" only for an agent that keeps conversations in its own process; for a store it is not known.
+const noTime = (inMemory: boolean, unknown: string): string => (inMemory ? "when the agent restarts" : unknown);
+
+/** How long a conversation has left, for the list. */
 export function leftWords(ttl: number | null, inMemory: boolean): string {
-  if (ttl === null) return inMemory ? "no expiry" : "time left not known";
+  if (ttl === null) return noTime(inMemory, "time left not known");
   if (ttl < 60) return "under a minute left";
   if (ttl < 3600) return `${Math.floor(ttl / 60)} min left`;
   return `${fmtDuration(ttl * 1000)} left`;
@@ -40,3 +43,7 @@ export function threadsSaid(items: { ttl_seconds: number | null }[], inMemory: b
     : `The most time left is ${fmtDuration(Math.max(...ttls) * 1000)} and the least is ${fmtDuration(Math.min(...ttls) * 1000)}. When the time is out the conversation is forgotten.`;
   return { title, lede: [inMemory ? own : "", time, n >= THREAD_LIMIT ? `The newest ${THREAD_LIMIT} are listed.` : ""].filter(Boolean).join(" ") };
 }
+
+/** The same, for the pane: when the conversation is forgotten. */
+export const forgottenWords = (ttl: number | null, inMemory: boolean): string =>
+  ttl === null ? noTime(inMemory, "not known") : ttl < 60 ? "in under a minute" : `in ${fmtDuration(ttl * 1000)}`;
