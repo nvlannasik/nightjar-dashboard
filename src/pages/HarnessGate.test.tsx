@@ -25,9 +25,9 @@ describe("the sentence and the picture", () => {
   it("a check whose every outcome is a step says how often it stepped in, and is titled", async () => {
     api();
     await open();
-    expect(h1()).toHaveTextContent("Hit the step limit 19 times in 30 days");
+    expect(h1()).toHaveTextContent("The step limit ended 19 runs in 30 days");
     expect(document.title).toBe("Step limit · Nightjar");
-    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("Ends the model calls of a run at its step limit and asks it to answer with what it has.");
+    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("Ends a run at its step limit, or a side investigation at its tool budget, and asks it to answer with what it has.");
   });
   it("one block for each time, a column for each day, no bird; the picture says the most, and the foot the two ends", async () => {
     api();
@@ -70,7 +70,7 @@ describe("the last ones", () => {
     expect(a!.querySelector("time")).toHaveAttribute("datetime", "2026-12-22T07:00:00.000Z");
     // a side investigation's thread: the conversation is its parent's, and the row says where it was
     expect(c).toHaveTextContent("in a side investigation");
-    expect(c).toHaveTextContent("ended without a conclusion");
+    expect(c).toHaveTextContent("ended without a new answer");
     expect(within(c!).getByRole("link", { name: "Conversation" })).toHaveAttribute("href", "/memory/threads/1797919000.000200");
   });
   it("a detail is text as it came, and an outcome the page does not know is shown as the agent names it", async () => {

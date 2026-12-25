@@ -21,8 +21,9 @@ describe("the sentence", () => {
   it("names the two checks with the most to say this week, and is titled", async () => {
     api();
     await open();
-    expect(h1()).toHaveTextContent("In 31 investigations this week the checks answered 41 repeated calls from memory and capped 9 answers");
+    expect(h1()).toHaveTextContent("The same-call check answered 41 repeated calls from memory this week, and 9 answers were lowered from High to Medium");
     expect(document.title).toBe("Harness · Nightjar");
+    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("The agent finished 31 investigations this week. The counts below also cover side investigations, conversations and fix proposals.");
   });
   it("a quiet week says that no check had to step in", async () => {
     api(() => json(200, harnessQuiet));
@@ -33,7 +34,7 @@ describe("the sentence", () => {
     api(() => json(200, { ...harnessNone, gates: [{ name: "deadline", outcome: "forced", d7: 2, d30: 2 }] }));
     await open();
     expect(h1()).toHaveTextContent(/^No investigation ran this week$/);
-    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("They stepped in 2 times this week, in runs that were not investigations.");
+    expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("Checks stepped in 2 times this week all the same.");
   });
   it("nothing recorded in 30 days is not a table of zeros", async () => {
     api(() => json(200, harnessNone));

@@ -7,7 +7,7 @@ import { Checks } from "./harness/Checks";
 import { checksOf, latencies, sentence, stepsThisWeek } from "./harness/gates";
 import { Latency } from "./harness/Latency";
 
-const LEDE = "Each check looks at what the model does and steps in when it cuts a corner. Checks run in conversations too, so a count can be larger than the investigations.";
+const COVERS = "The counts below also cover side investigations, conversations and fix proposals.";
 
 /** What the code around the model did: how often each check stepped in, what became of it, and how long the model took. */
 export function Harness() {
@@ -22,7 +22,7 @@ export function Harness() {
           return (
             <>
               <Scene title={<span role="status">{sentence(h.runs_7d, checks)}</span>}
-                lede={h.runs_7d === 0 && week > 0 ? `${LEDE} They stepped in ${fmtInt(week)} ${week === 1 ? "time" : "times"} this week, in runs that were not investigations.` : LEDE} />
+                lede={h.runs_7d === 0 ? (week > 0 ? `Checks stepped in ${fmtInt(week)} ${week === 1 ? "time" : "times"} this week all the same. ${COVERS}` : undefined) : `The agent finished ${fmtInt(h.runs_7d)} ${h.runs_7d === 1 ? "investigation" : "investigations"} this week. ${COVERS}`} />
               <Page>
                 {checks.length === 0
                   ? <Empty title="No check has recorded a decision in 30 days">Every investigation writes its checks' decisions when it ends. This stays empty while none has run, or while the agent does not record them.</Empty>

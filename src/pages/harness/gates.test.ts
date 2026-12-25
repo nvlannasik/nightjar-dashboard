@@ -40,10 +40,23 @@ describe("what a check did", () => {
 describe("the sentence", () => {
   const cs = checksOf([row("repeat-call", "memo", 41, 173), row("confidence-cap", "capped", 9, 38), row("log-gap", "nudge", 7, 31)]);
   it("names the two checks with the most to say this week", () => {
-    expect(sentence(31, cs)).toBe("In 31 investigations this week the checks answered 41 repeated calls from memory and capped 9 answers");
+    expect(sentence(31, cs)).toBe("The same-call check answered 41 repeated calls from memory this week, and 9 answers were lowered from High to Medium");
   });
   it("one check, one investigation", () => {
-    expect(sentence(1, checksOf([row("deadline", "forced", 1, 1)]))).toBe("In 1 investigation this week a check ran out of time 1 time");
+    expect(sentence(1, checksOf([row("deadline", "forced", 1, 1)]))).toBe("The time limit ended 1 run this week");
+  });
+  it("a refusal of a fix that another check already counted is not chosen beside it", () => {
+    const c = checksOf([row("proposal", "refused-hidden", 9, 9), row("remediation-image", "refused", 7, 7), row("deadline", "forced", 2, 2)]);
+    expect(sentence(5, c)).toBe("7 proposed fixes were refused (image not seen) this week, and the time limit ended 2 runs");
+    expect(sentence(5, checksOf([row("proposal", "refused-hidden", 9, 9)]))).toBe("9 proposed fixes were refused this week");
+  });
+  it("a round of refused calls is a round", () => {
+    expect(sentence(5, checksOf([row("scope-lock", "refused", 3, 3)]))).toBe("The scope check refused calls outside the question's namespace in 3 rounds this week");
+    expect(by([row("scope-lock", "refused", 1, 4)], "scope-lock").then).toEqual(["4 rounds refused"]);
+  });
+  it("a run that ended without a new answer is not said to have ended with an apology", () => {
+    expect(by([row("iteration-ceiling", "exhausted", 1, 2), row("deadline", "apology", 1, 1)], "deadline").then).toEqual(["1 ended without a new answer"]);
+    expect(by([row("iteration-ceiling", "exhausted", 1, 2)], "iteration-ceiling").then).toEqual(["2 ended without a new answer"]);
   });
   it("a quiet week, and no investigation", () => {
     expect(sentence(31, checksOf([row("deadline", "forced", 0, 3)]))).toBe("In 31 investigations this week no check had to step in");

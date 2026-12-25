@@ -1,6 +1,6 @@
 import type { components } from "../../api/schema";
 import { fmtLatency } from "../../lib/format";
-import { andList, plural } from "../../lib/words";
+import { plural } from "../../lib/words";
 import { FATES, KNOWN } from "./words";
 
 type GateRow = components["schemas"]["GateRow"];
@@ -42,13 +42,18 @@ export function checksOf(rows: GateRow[]): Check[] {
   return checks.sort((a, b) => b.d30 - a.d30 || (a.name < b.name ? -1 : 1));
 }
 
-/** What the page says first: the two checks with the most to say this week. */
+/** A fix refused by `proposal` was also refused by the check that named the rule (or by the dry run): the second count is not told beside the first. */
+const countedElsewhere = (c: Check): boolean => c.name === "proposal";
+const isRefusalCheck = (c: Check): boolean => c.name.startsWith("remediation-") || c.name === "dry-run";
+
+/** What the page says first: the two checks with the most to say this week, each as a clause of its own with itself as the subject. */
 export function sentence(runs7: number, checks: Check[]): string {
   if (runs7 === 0) return "No investigation ran this week";
-  const lead = `In ${plural(runs7, "investigation", "investigations")} this week`;
-  const top = checks.filter((c) => c.d7 > 0).sort((a, b) => b.d7 - a.d7 || (a.name < b.name ? -1 : 1)).slice(0, 2);
-  if (top.length === 0) return `${lead} no check had to step in`;
-  return `${lead} ${top.length === 1 ? "a check" : "the checks"} ${andList(top.map((c) => c.said(c.d7)))}`;
+  const stepped = checks.filter((c) => c.d7 > 0);
+  const pool = stepped.some(isRefusalCheck) ? stepped.filter((c) => !countedElsewhere(c)) : stepped;
+  const top = pool.sort((a, b) => b.d7 - a.d7 || (a.name < b.name ? -1 : 1)).slice(0, 2).map((c) => c.said(c.d7));
+  if (top.length === 0) return `In ${plural(runs7, "investigation", "investigations")} this week no check had to step in`;
+  return `${top[0]!.charAt(0).toUpperCase()}${top[0]!.slice(1)} this week${top[1] ? `, and ${top[1]}` : ""}`;
 }
 
 /** How many times the checks stepped in this week. */
