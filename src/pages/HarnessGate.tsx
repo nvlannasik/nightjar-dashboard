@@ -28,6 +28,12 @@ const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const HarnessGate = () => <One key={useParams().gate} name={useParams().gate ?? ""} />;
 
 /** What the page says first. A check whose every outcome is a step says "stepped in"; any other counts its decisions, and says so. */
+/** "both" and "all" when every time was in a side investigation, never "2 of them" for that. */
+function inSide(n: number, side: number): string {
+  if (side < n) return `${side} of them in ${side === 1 ? "a side investigation" : "side investigations"}`;
+  return `${n === 2 ? "both" : "all"} in side investigations`;
+}
+
 function said(name: string, total: number): { title: string; lede: string } {
   const k = KNOWN[name];
   if (total === 0) return { title: `${k?.title ?? name} made no decision in 30 days`, lede: k?.does ?? "This page has no words for this check." };
@@ -50,7 +56,7 @@ function Last({ name, events }: { name: string; events: Event[] }) {
               <span className="nj-row__text">
                 <span className="nj-row__title">
                   {g.incident === null ? "A question, no incident" : <Link className="nj-link" to={`/incidents/${g.incident}`}>Incident #{g.incident}</Link>}
-                  {g.n > 1 && <>, {g.n} times{g.side > 0 && `, ${g.side} of them in side investigations`}</>}
+                  {g.n > 1 && <>, {g.n} times{g.side > 0 && `, ${inSide(g.n, g.side)}`}</>}
                 </span>
                 {g.n === 1 && g.side === 1 && <span className="nj-row__sub">in a side investigation</span>}
               </span>
@@ -86,8 +92,8 @@ function One({ name }: { name: string }) {
           return (
             <>
               <Scene title={<span role="status">{s.title}</span>} lede={s.lede}
-                foot={first && last ? <><span>{fmtDayShort(first)}</span>{top.count > 0 && <span className="nj-scene__note">{fmtDayShort(top.day)}: {top.count}</span>}<span>{fmtDayShort(last)}</span>
-                  <span className="nj-scene__note">Days are in UTC.{top.count >= MAX_BLOCKS && ` A full column is ${MAX_BLOCKS} or more.`}</span></> : undefined} footEnds>
+                foot={first && last ? <><span>{fmtDayShort(first)}</span>{top.count > 0 && <span className="nj-scene__note">{fmtDayShort(top.day)}: {top.count}</span>}
+                  <span className="nj-scene__note">Days are in UTC.{top.count >= MAX_BLOCKS && ` A full column is ${MAX_BLOCKS} or more.`}</span><span>{fmtDayShort(last)}</span></> : undefined} footEnds>
                 <Days daily={g.daily} what={allSteps(g.name) ? "Times it stepped in" : "Decisions it made"} />
               </Scene>
               <Page>

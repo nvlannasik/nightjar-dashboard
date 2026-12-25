@@ -116,7 +116,7 @@ describe("the rest", () => {
     expect(spotLine(spot!)).toEqual({ when: "Dec 17", scope: "^(B04|C08)", says: "2 cases, 5 of 6 tries passed" });
   });
   it("a configuration's backends as names", () => {
-    expect(shortBackends("haiku (claude-haiku-4-5), chatgpt (gpt-5-nano)")).toBe("haiku, chatgpt");
+    expect(shortBackends("light (model-a), heavy (model-b)")).toBe("light, heavy");
     expect(shortBackends("private-llm-agus (agus)")).toBe("private-llm-agus");
     expect(shortBackends("plain")).toBe("plain");
   });

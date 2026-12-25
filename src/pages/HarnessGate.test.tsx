@@ -39,7 +39,7 @@ describe("the sentence and the picture", () => {
     expect([...units.children].map((d) => d.querySelectorAll("i").length).reduce((a, b) => a + b, 0)).toBe(19);
     expect(document.querySelector(".nj-perch")).toHaveClass("nj-perch--wide");
     expect(document.querySelector(".nj-perch__bird")).toBeNull();
-    expect(document.querySelector(".nj-scene__foot")).toHaveTextContent("Nov 23Dec 7: 4Dec 22Days are in UTC.");
+    expect(document.querySelector(".nj-scene__foot")).toHaveTextContent("Nov 23Dec 7: 4Days are in UTC.Dec 22");
   });
   it("a day with more than 32 says so in its tip, the foot says what a full column is, and every foot says the days are UTC", async () => {
     const daily = harnessGate.daily.map((d, i) => (i === 3 ? { ...d, count: 40 } : d));
@@ -101,6 +101,15 @@ describe("the last ones", () => {
     expect(run!.querySelector("time")).toHaveAttribute("datetime", "2026-12-22T08:55:00.000Z");
     expect(lone).toHaveTextContent("Incident #47");
     expect(lone).not.toHaveTextContent("times");
+  });
+  it("a run whose every time was in a side investigation says both or all, one of several says a", async () => {
+    const e = (ts: string, inc: number): components["schemas"]["GateEvent"] => ({ thread_ts: ts, outcome: "forced", detail: "", created_at: "2026-12-22T08:00:00Z", incident_id: inc });
+    api(() => json(200, { ...harnessGate, events: [e("1.1/sub-1", 1), e("1.1/sub-2", 1), e("2.2/sub-1", 2), e("2.2/sub-2", 2), e("2.2/sub-3", 2), e("3.3", 3), e("3.3/sub-1", 3)] }));
+    await open();
+    const [two, three, mixed] = rows();
+    expect(two).toHaveTextContent("Incident #1, 2 times, both in side investigations");
+    expect(three).toHaveTextContent("Incident #2, 3 times, all in side investigations");
+    expect(mixed).toHaveTextContent("Incident #3, 2 times, 1 of them in a side investigation");
   });
   it("one outcome in a run is said once, without a count, and a detail all of them share is shown once", async () => {
     const e = (ts: string, detail: string) => ({ thread_ts: ts, outcome: "nudge", detail, created_at: "2026-12-22T08:00:00Z", incident_id: null });
