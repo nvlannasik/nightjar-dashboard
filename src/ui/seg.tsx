@@ -5,7 +5,7 @@ export function Seg({ label, items }: { label: string; items: { label: string; t
   return (
     <div className="nj-seg" role="group" aria-label={label}>
       {items.map((it) => (
-        <Link key={it.to} to={it.to} aria-current={it.current ? "true" : undefined}>
+        <Link key={it.to} to={it.to} preventScrollReset aria-current={it.current ? "true" : undefined}>
           {it.label}
           {it.count && <> <span className="nj-muted">{it.count}</span></>}
         </Link>

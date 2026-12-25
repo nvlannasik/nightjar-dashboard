@@ -24,7 +24,7 @@ export function Card({ id, data }: NodeProps<CardNode>) {
     <>
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <Link
-        to={to(id)} draggable={false} className={cardClass({ kind: data.kind, off: data.off, current: on })} aria-current={on ? "true" : undefined}
+        to={to(id)} preventScrollReset draggable={false} className={cardClass({ kind: data.kind, off: data.off, current: on })} aria-current={on ? "true" : undefined}
         onClick={(e) => { if (justDragged()) e.preventDefault(); }}
       >
         <NodeIcon name={data.icon} />

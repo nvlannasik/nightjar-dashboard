@@ -96,7 +96,7 @@ export const Picks = ({ label, children, ref }: { label: string; children: React
  * directly in `Picks` (the stylesheet lays its children out as a column, or a strip on the phone). The title is a name when `isName`.
  */
 export const Pick = ({ to, title, sub, name, current, bad = false, isName = false }: { to: string; title: string; sub?: string; name?: string; current?: boolean; bad?: boolean; isName?: boolean }) => (
-  <Link to={to} className="nj-row nj-row--stacked" aria-label={name} aria-current={current ? "true" : undefined}>
+  <Link to={to} preventScrollReset className="nj-row nj-row--stacked" aria-label={name} aria-current={current ? "true" : undefined}>
     <span className="nj-strong" translate={isName ? "no" : undefined}>{title}</span>
     {sub && <span className={cx("nj-small", bad ? "nj-bad" : "nj-muted")}>{sub}</span>}
   </Link>

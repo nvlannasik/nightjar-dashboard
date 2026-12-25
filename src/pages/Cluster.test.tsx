@@ -30,6 +30,7 @@ describe("the night", () => {
     expect(picks().getByRole("link", { name: /^monitoring/ })).toHaveAttribute("aria-current", "true");
     await userEvent.click(picks().getByRole("link", { name: /^shop/ }));
     expect(router.state.location.search).toBe("?ns=shop");
+    expect(router.state.preventScrollReset).toBe(true);
     expect(h1()).toHaveTextContent("shop: four of five");
   });
 

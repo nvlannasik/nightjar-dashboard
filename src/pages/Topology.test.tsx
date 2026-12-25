@@ -57,6 +57,7 @@ describe("choosing a node", () => {
     const router = await open();
     await userEvent.click(list().getByRole("link", { name: /heavy-a/ }));
     expect(router.state.location.search).toBe("?node=backend%3Aheavy-a");
+    expect(router.state.preventScrollReset).toBe(true);
     expect(paneTitle()).toHaveTextContent("heavy-a");
     expect(within(pane()).getByText("large work")).toBeInTheDocument();
     expect(list().getByRole("link", { name: /heavy-a/ })).toHaveAttribute("aria-current", "true");
@@ -129,6 +130,8 @@ describe("what it can read and change", () => {
     expect(sec.getAllByRole("button")).toHaveLength(1);
     expect(sec.getByRole("button", { name: /Kubernetes/ })).toHaveAttribute("aria-expanded", "true");
     expect(sec.getByText("k8s_rollout_undo")).toBeVisible();
+    // the page stays where it is while the address follows the letters
+    expect(router.state.preventScrollReset).toBe(true);
     expect(sec.queryByText("k8s_scale")).toBeNull();
     expect(screen.getByText("1 tool matches, 1 can change something.")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "Find a tool" }), "zzz");

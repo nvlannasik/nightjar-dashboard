@@ -112,6 +112,7 @@ describe("the switch", () => {
     await userEvent.click(seg.getByRole("link", { name: "Machines" }));
     await waitFor(() => expect(h1()).toHaveTextContent("All two hosts need a look"));
     expect(router.state.location.search).toBe("?group=standalone");
+    expect(router.state.preventScrollReset).toBe(true);
     expect([...document.querySelectorAll(".nj-names li b")].map((b) => b.textContent)).toEqual(["vm-backup", "vm-build"]);
     expect(panel("stg")).toBeUndefined();
     await userEvent.click(within(screen.getByRole("group", { name: "Cluster" })).getByRole("link", { name: "stg" }));

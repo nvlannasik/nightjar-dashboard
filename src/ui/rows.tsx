@@ -12,12 +12,12 @@ export const Rows = ({ children, ends = false }: { children: ReactNode; ends?: b
  * `children` (the track, the state) stand between the text and `end`, which is the time. `changed` lights the row once.
  * `onPoint` is called when the pointer comes onto the row or the focus does, `onLeave` when it goes (a pane beside the list follows it).
  */
-export function Row({ to, lead, title, sub, end, current, changed, onPoint, onLeave, children }: {
-  to: string; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; current?: boolean; changed?: boolean; onPoint?: () => void; onLeave?: () => void; children?: ReactNode;
+export function Row({ to, lead, title, sub, end, current, changed, keepScroll, onPoint, onLeave, children }: {
+  to: string; keepScroll?: boolean; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; current?: boolean; changed?: boolean; onPoint?: () => void; onLeave?: () => void; children?: ReactNode;
 }) {
   return (
     <li>
-      <Link to={to} className={cx("nj-row", changed && "nj-changed")} aria-current={current ? "true" : undefined} onMouseEnter={onPoint} onFocus={onPoint} onMouseLeave={onLeave} onBlur={onLeave}>
+      <Link to={to} preventScrollReset={keepScroll} className={cx("nj-row", changed && "nj-changed")} aria-current={current ? "true" : undefined} onMouseEnter={onPoint} onFocus={onPoint} onMouseLeave={onLeave} onBlur={onLeave}>
         {lead}
         <span className="nj-row__text">
           <span className="nj-row__title">{title}</span>

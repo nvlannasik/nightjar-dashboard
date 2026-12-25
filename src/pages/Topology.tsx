@@ -40,7 +40,7 @@ function Everything({ nodes, current, to, wide, lost, onPick }: { nodes: TopoNod
       }}>
         <Rows ends>
           {nodes.map((n) => (
-            <Row key={n.id} to={to(n.id)} lead={<Icon name={glyph(n.icon)} />} title={<span translate="no">{n.title}</span>} sub={n.sub ?? "not set up"} end={ROLE[n.kind]} current={n.id === current} />
+            <Row key={n.id} to={to(n.id)} keepScroll lead={<Icon name={glyph(n.icon)} />} title={<span translate="no">{n.title}</span>} sub={n.sub ?? "not set up"} end={ROLE[n.kind]} current={n.id === current} />
           ))}
         </Rows>
       </div>
@@ -56,7 +56,7 @@ function Body({ t }: { t: Wiring }) {
   const chosen = g.nodes.find((n) => n.id === params.get("node")) ?? g.nodes.find((n) => n.id === MCP_ID) ?? g.nodes[0]!;
   const to = useMemo(() => (id: string) => { const p = new URLSearchParams(params); p.set("node", id); return `?${p}`; }, [params]);
   const query = params.get("tool") ?? "";
-  const onQuery = (q: string) => setParams((p) => { const n = new URLSearchParams(p); if (q) n.set("tool", q); else n.delete("tool"); n.delete("family"); return n; }, { replace: true });
+  const onQuery = (q: string) => setParams((p) => { const n = new URLSearchParams(p); if (q) n.set("tool", q); else n.delete("tool"); n.delete("family"); return n; }, { replace: true, preventScrollReset: true });
   const [wide] = useState(wideNow);
   const [lost, setLost] = useState(false);
   // On a phone the pane stands far under the list: choosing a row brings its head into view and says so. Wide, nothing moves.
