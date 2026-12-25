@@ -21,7 +21,7 @@ export function Playbooks({ skills, max }: { skills: Skill[]; max: number }) {
   return (
     <Section title="Playbooks" note={`${fmtInt(skills.length)} ${skills.length === 1 ? "playbook" : "playbooks"}, ${fmtInt(max)} characters at most`}>
       {skills.length === 0 ? <p className="nj-muted">The agent has no playbook loaded.</p> : (
-        <Table label="Playbooks">
+        <Table label="Playbooks" fixed widths={["24%", "34%", "28%", "14%"]}>
           <TableHeader><TableRow><TableHead>Playbook</TableHead><TableHead>What it adds</TableHead><TableHead>Loaded for</TableHead><TableHead num>Characters</TableHead></TableRow></TableHeader>
           <TableBody>
             {skills.map((s) => (

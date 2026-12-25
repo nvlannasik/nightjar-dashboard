@@ -5,9 +5,8 @@
 .nj-window__head > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .nj-panel.nj-line { display: flex; }
 /* a trigger in one line of a table: the pattern is whole on the playbook's page */
-.nj-clip { display: block; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nj-clip { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 code.nj-clip { font-size: 14px; }
 .nj-pattern { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
-@container app (max-width: 599px) {
-  .nj-clip { max-width: none; white-space: normal; overflow-wrap: anywhere; }
-}
+/* a name or a word of a file may be as long as a line: it breaks where the line ends, in the sentence under a title and in a fixed table's row head */
+.nj-scene__lede, .nj-table--fixed tbody th { overflow-wrap: anywhere; }
