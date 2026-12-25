@@ -16,6 +16,7 @@ const ALL = [
   ["host", "/nodes/h/node-b"], ["host-standalone", "/nodes/h/vm-backup"], ["host-silent", "/nodes/h/node-e"], ["host-old", "/nodes/h/vm-build"], ["host-real", "/nodes/h/node-a", "real"],
   ["host-long", `/nodes/h/a-host-named-by-someone-who-likes-long-names-${"x".repeat(75)}`, "twelve"],
   ["host-missing", "/nodes/h/nope"], ["cluster-missing", "/nodes/c/nope"],
+  ["topology", "/topology"], ["topology-chosen", "/topology?node=backend%3Aheavy-a&family=k8s"], ["topology-real", "/topology", "real"], ["topology-unread", "/topology", "empty"], ["topology-long", "/topology?node=out-2", "twelve"],
   ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
 ];
 
@@ -62,6 +63,8 @@ async function pages(b, servers) {
       await page.goto(`${servers[state] || servers.drawn}${path}`);
       await page.waitForSelector("main h1");
       await page.waitForLoadState("networkidle");
+      // the map comes in a chunk of its own, and its nodes show once React Flow has measured them
+      if (name.startsWith("topology")) await page.waitForSelector(".nj-map .react-flow__node[style*=\"visibility: visible\"], .nj-map-lost[role=alert]");
       await page.screenshot({ path: `${run.out}/${name}-${width}-${scheme}.png`, fullPage: true });
       const problems = [...await page.evaluate(wider), ...await page.evaluate(frames), ...await page.evaluate(gaps), ...await page.evaluate(controls)];
       if (name === "incident") problems.push(...await page.evaluate(incidentChecks, [width < 600, width]));

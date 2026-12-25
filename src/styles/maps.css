@@ -1,7 +1,7 @@
 /* The maps. React Flow's own stylesheet comes with the chunk that draws a map (it is the library's, and the rules here are
    stronger than it by one class); these carry the map into the look, from the tokens. A map stands in the night, so the
    tokens it reads are the night's, in both themes. */
-.nj-map { position: relative; border: 1px solid var(--line); border-radius: var(--radius-block); }
+.nj-map { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-block); }
 .nj-scene .nj-map { border: 0; border-radius: 0; }
 /* wide: the frame is the map's. narrow: the map keeps its size and the frame is what scrolls, and a finger is the page's */
 .nj-map__scroll { overflow-x: auto; overscroll-behavior-x: contain; }

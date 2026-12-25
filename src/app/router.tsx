@@ -21,7 +21,6 @@ import { More } from "../pages/More";
 import { NotFound } from "../pages/NotFound";
 import { Postmortem, DraftFile } from "../pages/Postmortem";
 import { Postmortems } from "../pages/Postmortems";
-import { Topology } from "../pages/Topology";
 import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
 
@@ -70,6 +69,8 @@ function Root() {
 const routes: RouteObject[] = [
   {
     element: <Root />,
+    // A route that loads its page late (the maps) makes the first render wait for it: nothing to show meanwhile.
+    HydrateFallback: () => null,
     errorElement: <ShellError />,
     children: [
       { path: "/sign-in", element: <SignIn /> },
@@ -93,7 +94,8 @@ const routes: RouteObject[] = [
                 { path: "nodes", element: <Hosts /> },
                 { path: "nodes/c/:cluster", element: <HostCluster /> },
                 { path: "nodes/h/:host", element: <Host /> },
-                { path: "topology", element: <Topology /> },
+                // The wiring page is a chunk of its own, and its map another (E7): neither is in what every page loads.
+                { path: "topology", lazy: async () => ({ Component: (await import("../pages/Topology")).Topology }) },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },

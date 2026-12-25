@@ -10,9 +10,9 @@ import type { Kind } from "./topology-graph";
 export const SIZE: Record<Kind, { width: number; height: number }> = {
   inbound: { width: 190, height: 48 },
   agent: { width: 190, height: 52 },
-  outbound: { width: 240, height: 48 },
-  backend: { width: 240, height: 48 },
-  queue: { width: 240, height: 48 },
+  outbound: { width: 264, height: 48 },
+  backend: { width: 264, height: 48 },
+  queue: { width: 264, height: 48 },
 };
 
 /**
