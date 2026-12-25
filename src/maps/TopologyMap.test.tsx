@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { topology, topologyLong } from "../test/topology";
@@ -67,6 +67,21 @@ describe("the map", () => {
     expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
     const canvas = document.querySelector<HTMLElement>(".nj-map__canvas")!;
     expect(parseInt(canvas.style.width)).toBeGreaterThan(390);
+  });
+
+  it("narrow, a card takes a tap (pointer events on) and is not dragged by a finger; wide, it is dragged", async () => {
+    frame(390);
+    draw();
+    await map().findByRole("link", { name: /^Slack/ });
+    const cards = [...document.querySelectorAll<HTMLElement>(".react-flow__node")];
+    expect(cards.length).toBeGreaterThan(0);
+    for (const n of cards) { expect(n.style.pointerEvents).toBe("all"); expect(n).not.toHaveClass("draggable"); }
+    cleanup();
+    vi.restoreAllMocks();
+    frame(1400);
+    draw();
+    await map().findByRole("link", { name: /^Slack/ });
+    for (const n of document.querySelectorAll<HTMLElement>(".react-flow__node")) { expect(n.style.pointerEvents).toBe("all"); expect(n).toHaveClass("draggable"); }
   });
 
   it("a name of sixty characters is in the node whole (the ellipsis is the stylesheet's)", async () => {

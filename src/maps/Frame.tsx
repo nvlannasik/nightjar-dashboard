@@ -45,7 +45,8 @@ function useWidth(ref: React.RefObject<HTMLElement | null>): number | null {
 }
 
 function Flow({ nodes, edges, nodeTypes, compact, label, width, height, map }: { nodes: Node[]; edges: Edge[]; nodeTypes: NodeTypes; compact: boolean; label: string; width: number; height: number; map: Size }) {
-  const [shown, , onNodesChange] = useNodesState(nodes);
+  // A card is a link: it takes a tap whatever the width, and a finger on it scrolls the frame rather than moving it. A node that says it is not draggable (a lane's name) is left as it is.
+  const [shown, , onNodesChange] = useNodesState(nodes.map((n) => (n.draggable === false ? n : { ...n, draggable: !compact, style: { ...n.style, pointerEvents: "all" as const } })));
   const rf = useReactFlow();
   // The map is fitted once its cards are measured (they are not drawn before), and again when the frame's width changes.
   const measured = useNodesInitialized();
