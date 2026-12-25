@@ -3,7 +3,7 @@ import { rowId } from "../../maps/cluster-graph";
 import { Fleet, type Standing } from "../../ui/fleet";
 import { Scene } from "../../ui/scene";
 import { withNames } from "../hosts/Names";
-import { headline, isShort, lede, noWorkloadLede, podUnits, podsPerBlock, readyWords, stateOf, whenWords, MAX_BLOCKS, type Git, type Ns, type Wl } from "./facts";
+import { headline, isShort, lede, noWorkloadLede, podUnits, podsPerBlock, readyWords, stateOf, whenWords, MAX_BLOCKS, type Git, type Ns, type Wl } from "../../lib/cluster";
 
 /** What stands under a workload's name: how many pods are ready, or when it runs. */
 const left = (w: Wl): string => (w.desired === null && w.schedule ? whenWords(w.schedule) : readyWords(w).text);

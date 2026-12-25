@@ -8,7 +8,7 @@ import { Live, Page, PageHead, Section, Split } from "../ui/page";
 import { Perch, Scene } from "../ui/scene";
 import { Seg } from "../ui/seg";
 import { Connected } from "./cluster/Connected";
-import type { Git, Ns } from "./cluster/facts";
+import type { Git, Ns } from "../lib/cluster";
 import { NamespaceList } from "./cluster/NamespaceList";
 import { Night } from "./cluster/Night";
 import { pickNamespace } from "./cluster/pick";

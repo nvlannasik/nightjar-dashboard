@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema";
-import { isShort } from "./facts";
+import { isShort } from "../../lib/cluster";
 
 type S = components["schemas"];
 

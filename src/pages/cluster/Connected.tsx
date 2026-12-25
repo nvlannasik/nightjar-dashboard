@@ -3,7 +3,7 @@ import { LazyMap } from "../../maps/Lazy";
 import { buildClusterGraph } from "../../maps/cluster-graph";
 import { ClusterLegend } from "../../maps/cluster-legend";
 import { Section } from "../../ui/page";
-import type { Git, Ns } from "./facts";
+import type { Git, Ns } from "../../lib/cluster";
 
 /** The namespace as lanes: how it is reached, what serves it, what runs, and where each is declared. The map is a chunk of its own, and the table says all of it. */
 export function Connected({ ns, git, to }: { ns: Ns; git: Git; to: (anchor: string) => string }) {

@@ -3,6 +3,7 @@ import { api, call } from "../../api/client";
 import type { Role, User } from "../../api/client";
 import { ROLE_MAY, ROLE_WORD } from "../../auth/roles";
 import { proposePassword } from "../../lib/password";
+import { cap } from "../../lib/words";
 import { Button } from "../../ui/button";
 import { Dialog } from "../../ui/dialog";
 import { Field, Input, RadioCards } from "../../ui/field";
@@ -10,7 +11,7 @@ import { PasswordField } from "./PasswordField";
 import { Fault, useWrite } from "./write";
 
 export const ROLES: Role[] = ["read_only", "developer", "admin"];
-export const roleName = (r: Role) => ROLE_WORD[r].charAt(0).toUpperCase() + ROLE_WORD[r].slice(1);
+export const roleName = (r: Role) => cap(ROLE_WORD[r]);
 export const nameOf = (u: User) => u.display_name || u.username;
 const OPTIONS = ROLES.map((r) => ({ value: r, label: roleName(r), help: ROLE_MAY[r].card }));
 

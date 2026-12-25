@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inventory, inventoryBig, model, ns, shop, wl } from "../test/cluster";
-import type { Git } from "../pages/cluster/facts";
+import type { Git } from "../lib/cluster";
 import { buildClusterGraph } from "./cluster-graph";
 
 const read: Git = { state: "read", model };

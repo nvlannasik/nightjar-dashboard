@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { inventory, inventoryBig, model, modelNoRepo, ns, shop, wl } from "../../test/cluster";
-import { declared, headline, lede, noWorkloadLede, nsNote, podUnits, readyWords, runs, shortImage, stateOf, whenWords, type Git } from "./facts";
-import { pickNamespace } from "./pick";
+import { inventory, inventoryBig, model, modelNoRepo, ns, shop, wl } from "../test/cluster";
+import { declared, headline, lede, noWorkloadLede, nsNote, podUnits, readyWords, runs, shortImage, stateOf, whenWords, type Git } from "./cluster";
+import { pickNamespace } from "../pages/cluster/pick";
 
 const read: Git = { state: "read", model };
 const w = (name: string) => shop.workloads.find((x) => x.name === name)!;

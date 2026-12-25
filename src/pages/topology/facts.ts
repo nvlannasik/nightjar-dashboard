@@ -1,4 +1,4 @@
-import { count } from "../../lib/words";
+import { cap, count } from "../../lib/words";
 import { MCP_ID, WORKER_ID, depends, lanes, type ApiChild, type Topology, type TopoGraph, type TopoNode } from "../../maps/topology-graph";
 
 /**
@@ -143,4 +143,4 @@ export function paneOf(n: TopoNode, t: Topology, g: TopoGraph): Pane {
 }
 
 // A queue says what it is in the agent's own words (topology.go: "requests out — ...", "responses in, routed by requestId").
-const queueWhat = (c: ApiChild): string | null => (c.detail ? c.detail.charAt(0).toUpperCase() + c.detail.slice(1) + "." : null);
+const queueWhat = (c: ApiChild): string | null => (c.detail ? cap(c.detail) + "." : null);

@@ -1,7 +1,7 @@
 import { rowId } from "../../maps/cluster-graph";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
 import { bareServices, reachedAt } from "./reach";
-import { declared, readyWords, stateOf, shortImage, unmanaged, type Declared, type Git, type Ns, type Wl } from "./facts";
+import { declared, readyWords, stateOf, shortImage, unmanaged, type Declared, type Git, type Ns, type Wl } from "../../lib/cluster";
 
 /** What someone acts on first: short of the pods it wants, then what is not managed by Flux or Helm, then the rest as the namespace lists them. */
 export const byAttention = (ws: Wl[]): Wl[] => {

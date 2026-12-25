@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { cap, plural } from "../../lib/words";
 
 type Capability = components["schemas"]["Capability"];
 export type Tool = components["schemas"]["CapabilityTool"];
@@ -7,14 +8,13 @@ export type Family = { name: string; label: string; tools: Tool[]; reads: number
 // The agent groups tools by the prefix before the first underscore (topology/tools.go Families), and puts the five it adds
 // itself under "agent". A name this table does not know is shown as it came.
 const LABEL: Record<string, string> = { k8s: "Kubernetes", agent: "The agent's own" };
-export const labelOf = (name: string): string => LABEL[name] ?? (name.charAt(0).toUpperCase() + name.slice(1));
+export const labelOf = (name: string): string => LABEL[name] ?? cap(name);
 
 export const familiesOf = (caps: Capability[]): Family[] => caps.map((c) => {
   const writes = c.tools.filter((t) => t.write).length;
   return { name: c.name, label: labelOf(c.name), tools: c.tools, reads: c.tools.length - writes, writes };
 });
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** How a family splits: what it only reads, and what changes something ("2 read, 1 changes"). */
 export const split = (f: Family): string => {
   if (f.writes === 0) return "read only";

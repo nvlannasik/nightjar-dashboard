@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Pick, Picks } from "../../ui/page";
-import { nsNote, type Ns } from "./facts";
+import { nsNote, type Ns } from "../../lib/cluster";
 
 /** The namespaces to pick from: application ones as the inventory lists them, system ones last and marked. On a phone it is a strip, scrolled to the chosen one. */
 export function NamespaceList({ all, current, to }: { all: Ns[]; current: string; to: (ns: string) => string }) {

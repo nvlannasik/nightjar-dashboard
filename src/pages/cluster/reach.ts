@@ -1,4 +1,4 @@
-import type { Ns, Wl } from "./facts";
+import type { Ns, Wl } from "../../lib/cluster";
 
 type Service = Ns["services"][number];
 const addressOf = (h: string): string => (h === "*" ? "any host" : h);

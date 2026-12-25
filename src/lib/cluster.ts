@@ -1,5 +1,5 @@
-import type { components } from "../../api/schema";
-import { count } from "../../lib/words";
+import type { components } from "../api/schema";
+import { count } from "./words";
 
 type S = components["schemas"];
 export type Ns = S["InventoryNamespace"];

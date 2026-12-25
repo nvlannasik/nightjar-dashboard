@@ -12,7 +12,7 @@ import { Disk, HostName } from "./hosts/HostTable";
 import { fmtMi, k8sWords, notAsked, reasonWords, type Card, type Group } from "./hosts/facts";
 import { UnreadLines } from "./hosts/Panels";
 import { fmtElapsed } from "../lib/format";
-import { andList as list, count } from "../lib/words";
+import { andList as list, cap, count } from "../lib/words";
 import { withNames } from "./hosts/Names";
 
 const lower = (n: number) => count(n).toLowerCase();
@@ -41,7 +41,7 @@ export function holdersLede(g: Group): string | null {
   for (const h of g.holders) by.set(h.node, [...(by.get(h.node) ?? []), leaseWord(h.label)]);
   const parts = [...by].sort((a, b) => b[1].length - a[1].length).map(([node, roles], i) => {
     const what = list(roles.map((r) => `the ${r}`));
-    const text = i === 0 ? what.charAt(0).toUpperCase() + what.slice(1) : what;
+    const text = i === 0 ? cap(what) : what;
     return `${text} ${i === 0 ? (roles.length > 1 ? "sit on" : "sits on") : "on"} ${node}`;
   });
   return `${parts.join(", ")}. They move by themselves, and the memory moves with them.`;

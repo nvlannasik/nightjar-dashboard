@@ -1,6 +1,7 @@
-import type { Declared, Git, Ns, Wl } from "../pages/cluster/facts";
-import { declared, readyWords, stateOf } from "../pages/cluster/facts";
+import type { Declared, Git, Ns, Wl } from "../lib/cluster";
+import { declared, readyWords, stateOf } from "../lib/cluster";
 import { safeHref } from "../lib/safeHref";
+import { plural } from "../lib/words";
 
 export type Lane = "host" | "service" | "workload" | "declared";
 export type Link = { anchor: string } | { href: string } | null;
@@ -85,8 +86,6 @@ export function buildClusterGraph(ns: Ns, git: Git): ClusterGraph {
   }
   return { nodes, edges, left: leftOut(ns, git) };
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** What the lanes cannot show: an address whose Service is elsewhere, an address with no Service, and the model's calls and dependencies. */
 function leftOut(ns: Ns, git: Git): string[] {
