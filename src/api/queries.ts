@@ -131,7 +131,7 @@ export function useMemoryKeys(query: MemoryQuery, enabled = true) {
 export const useMemoryKey = (name: string, ns: string | null, enabled = true) =>
   useQuery({ queryKey: ["memory", "key", name, ns], enabled, queryFn: () => call(api.GET("/memory/alerts/key", { params: { query: { name, ...(ns === null ? {} : { ns }) } } })), ...live });
 
-export const useThreads = () => useQuery({ queryKey: ["memory", "threads"], queryFn: () => call(api.GET("/memory/threads")), ...live });
+export const useThreads = (enabled = true) => useQuery({ queryKey: ["memory", "threads"], enabled, queryFn: () => call(api.GET("/memory/threads")), ...live });
 
 /** What the model is given besides the conversation, the rules the running process sends, and one playbook (the name goes into the path encoded). */
 export const useAgentContext = () => useQuery({ queryKey: ["agent", "context"], queryFn: () => call(api.GET("/agent/context")), ...live });

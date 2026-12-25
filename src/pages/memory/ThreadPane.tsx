@@ -15,8 +15,9 @@ export function ThreadPane({ t, now }: { t: T; now: Date }) {
   // The Slack channel is the incident's to say; a thread that has none, or an incident that cannot be read, has no link to it.
   const inc = useIncident(t.incident?.id ?? 0, !!t.incident, false);
   const slack = inc.data?.slack;
-  // Whether the agent keeps conversations in its own process is the list's to say; the same read as the list's (one cache entry).
-  const inMemory = useThreads().data?.in_memory ?? false;
+  // Whether the agent keeps conversations in its own process is the list's to say (one cache entry with the list's): it is read only
+  // to word a time that is not known.
+  const inMemory = useThreads(t.held && t.ttl_seconds === null).data?.in_memory ?? false;
   return (
     <Aside label="About this conversation">
       <Kv rows={[

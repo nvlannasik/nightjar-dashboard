@@ -296,6 +296,15 @@ describe("the pane", () => {
     await open();
     await waitFor(() => expect(pane().getByText("Forgotten").nextSibling).toHaveTextContent("when the agent restarts"));
   });
+  it("reads the list of conversations only to say when a thread is forgotten that has no time left of its own", async () => {
+    const seen = api();
+    await open();
+    await waitFor(() => expect(pane().getByText("Forgotten").nextSibling).toHaveTextContent("in 21h 42m"));
+    expect(seen.some((r) => r.path === "/memory/threads")).toBe(false);
+    const again = api(() => json(200, { ...thread, ttl_seconds: null }));
+    await open(`/memory/threads/${TS}`);
+    await waitFor(() => expect(again.some((r) => r.path === "/memory/threads")).toBe(true));
+  });
   it("a thread that carries no playbook says so", async () => {
     api(() => json(200, { ...thread, skills: [] }));
     await open();
