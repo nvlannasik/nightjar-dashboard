@@ -65,6 +65,7 @@ async function pages(b, servers) {
       await page.waitForLoadState("networkidle");
       // the map comes in a chunk of its own, and its nodes show once React Flow has measured them
       if (name.startsWith("topology")) await page.waitForSelector(".nj-map .react-flow__node[style*=\"visibility: visible\"], .nj-map-lost[role=alert]");
+      if (name.startsWith("topology")) await page.waitForTimeout(600); // the fit to the frame is a frame or two after the nodes show
       await page.screenshot({ path: `${run.out}/${name}-${width}-${scheme}.png`, fullPage: true });
       const problems = [...await page.evaluate(wider), ...await page.evaluate(frames), ...await page.evaluate(gaps), ...await page.evaluate(controls)];
       if (name === "incident") problems.push(...await page.evaluate(incidentChecks, [width < 600, width]));
