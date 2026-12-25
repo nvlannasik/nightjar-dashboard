@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { inventory, inventoryEmpty, inventoryPartial, oneCluster } from "../test/cluster";
+import { inventoryEmpty, inventoryPartial, oneCluster } from "../test/cluster";
 import { clusterApi } from "../test/clusterApi";
 import { json, renderApp } from "../test/harness";
 
@@ -13,7 +13,6 @@ const open = async (path = "/cluster", reads: Parameters<typeof clusterApi>[0] =
 };
 const h1 = () => screen.getByRole("heading", { level: 1 });
 const picks = () => within(screen.getByRole("navigation", { name: "Namespaces" }));
-const rows = () => within(screen.getByRole("table", { name: /^Workloads in/ })).getAllByRole("row").slice(1);
 
 describe("the night", () => {
   it("says how many workloads of the namespace are ready, and the two things worth knowing", async () => {

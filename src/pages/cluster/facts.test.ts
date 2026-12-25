@@ -14,6 +14,7 @@ describe("headline", () => {
     expect(headline(ns("a", [wl("x", 1, 1, "i:1")]))).toBe("a: its one workload is ready");
     expect(headline(ns("a", [wl("x", 0, 1, "i:1")]))).toBe("a: its one workload is not ready");
     expect(headline(ns("a", [wl("x", 0, 1, "i:1"), wl("y", 0, 1, "i:1")]))).toBe("a: none of its two workloads is ready");
+    expect(headline(ns("a", [wl("x", 1, 1, "i:1"), wl("y", 0, 1, "i:1"), wl("z", 0, 1, "i:1")]))).toBe("a: one of three workloads is ready");
     expect(headline(ns("sandbox", []))).toBe("sandbox: nothing runs here");
   });
   it("past ten it is digits", () => {

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router";
+import { useHashScroll } from "../lib/useHashScroll";
 import { useClusterModel, useClusters, useInventory } from "../api/queries";
 import { LinkButton } from "../ui/button";
 import { Empty, Read, SceneBones } from "../ui/read";
@@ -45,6 +46,8 @@ function Body({ name, inv, git }: { name: string; inv: S["Inventory"]; git: Git 
     if (seen === "reading") setSaid(git.state === "read" ? "Where each workload is declared in Git is shown now." : "Git was not read.");
   }
   const status = <p className="nj-sr" role="status">{said}</p>;
+  // A link to a row of the table (from the picture, the map, "18 more") scrolls to it: the browser does not for a move inside the page.
+  useHashScroll(true);
   if (!ns) return <>{status}<Scene title={withNames(`${name}: no namespace was found`, [name])} lede={inv.scanned.complete ? undefined : `The scan stopped after ${inv.scanned.namespaces} namespaces.`} /></>;
   return (
     <>

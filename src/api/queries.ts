@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { api, call } from "./client";
 import type { operations } from "./schema";
 
@@ -90,10 +90,11 @@ export const MODEL_WAIT_MS = 5000;
  */
 export function useClusterModel(name: string, enabled = true) {
   const asked = useRef(0);
+  const [count, setCount] = useState(0);
   const q = useQuery({
     queryKey: ["cluster", name, "model"], enabled,
-    queryFn: () => { asked.current += 1; return call(api.GET("/clusters/{name}/model", { params: { path: { name } } })); },
+    queryFn: () => { asked.current += 1; setCount(asked.current); return call(api.GET("/clusters/{name}/model", { params: { path: { name } } })); },
     refetchInterval: (query) => (query.state.data?.model === null && asked.current <= MODEL_ASKS ? MODEL_WAIT_MS : false),
   });
-  return { ...q, waiting: q.data === undefined ? q.isPending : q.data.model === null && asked.current <= MODEL_ASKS };
+  return { ...q, waiting: q.data === undefined ? q.isPending : q.data.model === null && count <= MODEL_ASKS };
 }

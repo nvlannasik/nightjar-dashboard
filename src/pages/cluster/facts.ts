@@ -26,7 +26,7 @@ export function headline(ns: Ns): string {
     return `${ns.name}: ${n === 2 ? "both" : `all ${num(n, words)}`} workloads are ready`;
   }
   if (ready === 0) return `${ns.name}: ${n === 1 ? "its one workload is not ready" : `none of its ${num(n, words)} workloads is ready`}`;
-  return `${ns.name}: ${num(ready, words)} of ${num(n, words)} workloads are ready`;
+  return `${ns.name}: ${num(ready, words)} of ${num(n, words)} workloads ${ready === 1 ? "is" : "are"} ready`;
 }
 
 /** The note under a namespace in the list: red only when something is short. */
