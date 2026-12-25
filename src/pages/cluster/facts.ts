@@ -22,7 +22,8 @@ export function stateOf(w: Wl): State {
 }
 /** Short of the pods it wants: the one state in the table that someone acts on. */
 export const isShort = (w: Wl): boolean => stateOf(w) === "short";
-export const byHand = (w: Wl): boolean => w.managed_by.type === "unmanaged";
+/** No Flux or Helm label on it: the cluster does not say who made it (a controller or the distribution may have), so it is not "by hand". */
+export const unmanaged = (w: Wl): boolean => w.managed_by.type === "unmanaged";
 
 const num = (n: number, words: boolean) => (words ? count(n).toLowerCase() : String(n));
 
@@ -85,19 +86,19 @@ export function shortImage(image: string): string {
 
 export type Declared =
   | { kind: "git"; where: string; says: string | null }
-  | { kind: "by-hand" | "not-found" | "not-read" | "reading" | "helm" }
+  | { kind: "unmanaged" | "not-found" | "not-read" | "reading" | "helm" }
   | { kind: "kustomization"; where: string | null; says: null; by: string };
 
 const keysOf = (git: Git, ns: string, w: Wl) => (git.state === "read" ? git.model.change_at[`wl/${ns}/${w.name}`] : undefined);
 
 /**
- * Where a workload is declared. Four things that are not a place are four facts: made by hand (the cluster says no release owns it), Git
+ * Where a workload is declared. Four things that are not a place are four facts: not managed by Flux or Helm (no release owns it), Git
  * was not read (no model, or one built without the repository), still being read, and read but this release is not in it. A Kustomization
  * and a Helm release are not located by the model, so nothing is said of them but what the cluster says.
  */
 export function declared(w: Wl, ns: string, git: Git): Declared {
   const m = w.managed_by;
-  if (m.type === "unmanaged") return { kind: "by-hand" };
+  if (m.type === "unmanaged") return { kind: "unmanaged" };
   const keys = keysOf(git, ns, w);
   const key = keys?.image ?? keys?.replicas ?? null;
   if (key) {
@@ -118,10 +119,10 @@ const driftOf = (w: Wl, ns: string, git: Git) => {
 
 const names = (ws: Wl[]) => `${ws.slice(0, 2).map((w) => w.name).join(", ").replace(/, ([^,]*)$/, ws.length === 2 ? " and $1" : ", $1")}${ws.length > 2 ? ` and ${ws.length - 2} more` : ""}`;
 
-/** Up to two things worth knowing, in words: a drift from Git, and what was made by hand. Nothing else, and nothing that was not read. */
+/** Up to two things worth knowing, in words: a drift from Git, and what is not managed by Flux or Helm. Nothing else, and nothing that was not read. */
 export function lede(ns: Ns, git: Git): string | null {
   const drifted = ns.workloads.filter((w) => driftOf(w, ns.name, git));
-  const hand = ns.workloads.filter(byHand);
+  const hand = ns.workloads.filter(unmanaged);
   const out: string[] = [];
   if (drifted.length === 1) {
     const w = drifted[0]!;
@@ -129,8 +130,8 @@ export function lede(ns: Ns, git: Git): string | null {
     const value = d.what === "image" ? d.key.git_value : `${d.key.git_value} replicas`;
     out.push(d.what === "image" && w.images.length === 1 ? `${w.name} runs ${runs(w.images[0]!, d.key.key)}, and Git says ${d.key.git_value}.` : `${w.name} differs from Git, which says ${value}.`);
   } else if (drifted.length > 1) out.push(`${drifted.length} workloads differ from Git: ${names(drifted)}.`);
-  if (hand.length === 1) out.push(`${hand[0]!.name} was made by hand and is not in Git.`);
-  else if (hand.length > 1) out.push(`${hand.length} workloads were made by hand and are not in Git: ${names(hand)}.`);
+  if (hand.length === 1) out.push(`${hand[0]!.name} is not managed by Flux or Helm.`);
+  else if (hand.length > 1) out.push(`${hand.length} workloads are not managed by Flux or Helm: ${names(hand)}.`);
   const timed = ns.workloads.filter((w) => w.desired === null && w.schedule).length;
   if (timed > 0) out.push(`${timed === 1 ? "One runs" : `${timed} run`} on a schedule.`);
   return out.length ? out.join(" ") : null;

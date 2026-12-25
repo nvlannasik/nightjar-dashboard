@@ -21,7 +21,7 @@ describe("the night", () => {
     await open();
     await waitFor(() => expect(h1()).toHaveTextContent("shop: four of five workloads are ready"));
     expect(document.title).toBe("Cluster · Nightjar");
-    await waitFor(() => expect(screen.getByText("orders-api runs 1.9.0, and Git says 1.8.0. debug-shell was made by hand and is not in Git. One runs on a schedule.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("orders-api runs 1.9.0, and Git says 1.8.0. debug-shell is not managed by Flux or Helm. One runs on a schedule.")).toBeInTheDocument());
   });
 
   it("opens on the namespace that is short of pods, and a namespace of its own on ?ns=, and the choice survives a reload", async () => {

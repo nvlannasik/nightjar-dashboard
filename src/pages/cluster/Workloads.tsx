@@ -1,18 +1,18 @@
 import { rowId } from "../../maps/cluster-graph";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
 import { bareServices, reachedAt } from "./reach";
-import { byHand, declared, readyWords, stateOf, shortImage, type Declared, type Git, type Ns, type Wl } from "./facts";
+import { declared, readyWords, stateOf, shortImage, unmanaged, type Declared, type Git, type Ns, type Wl } from "./facts";
 
-/** What someone acts on first: short of the pods it wants, then what was made by hand, then the rest as the namespace lists them. */
+/** What someone acts on first: short of the pods it wants, then what is not managed by Flux or Helm, then the rest as the namespace lists them. */
 export const byAttention = (ws: Wl[]): Wl[] => {
-  const rank = (w: Wl) => (["short", "uncounted"].includes(stateOf(w)) ? 0 : byHand(w) ? 1 : 2);
+  const rank = (w: Wl) => (["short", "uncounted"].includes(stateOf(w)) ? 0 : unmanaged(w) ? 1 : 2);
   return ws.map((w, i) => ({ w, i })).sort((a, b) => rank(a.w) - rank(b.w) || a.i - b.i).map((x) => x.w);
 };
 
 function Where({ d }: { d: Declared }) {
   switch (d.kind) {
     case "git": return <><span className="nj-mono">{d.where}</span>{d.says && <> <span className="nj-bad nj-small">{d.says}</span></>}</>;
-    case "by-hand": return <span className="nj-bad">nowhere, made by hand</span>;
+    case "unmanaged": return <span>not managed by Flux or Helm</span>;
     case "not-found": return <span className="nj-muted">not found in Git</span>;
     case "not-read": return <span className="nj-muted">Git was not read</span>;
     case "reading": return <span className="nj-muted">Reading Git</span>;

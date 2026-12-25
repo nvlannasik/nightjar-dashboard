@@ -63,12 +63,12 @@ describe("the namespace's note in the list", () => {
 });
 
 describe("the lede", () => {
-  it("names a drift in words, and what was made by hand", () => {
-    expect(lede(shop, read)).toBe("orders-api runs 1.9.0, and Git says 1.8.0. debug-shell was made by hand and is not in Git. One runs on a schedule.");
+  it("names a drift in words, and what is not managed by Flux or Helm", () => {
+    expect(lede(shop, read)).toBe("orders-api runs 1.9.0, and Git says 1.8.0. debug-shell is not managed by Flux or Helm. One runs on a schedule.");
   });
-  it("says no drift while Git is not read, and still says what was made by hand", () => {
-    expect(lede(shop, { state: "reading", model: null })).toBe("debug-shell was made by hand and is not in Git. One runs on a schedule.");
-    expect(lede(shop, { state: "unread", model: null })).toBe("debug-shell was made by hand and is not in Git. One runs on a schedule.");
+  it("says no drift while Git is not read, and still says what is not managed", () => {
+    expect(lede(shop, { state: "reading", model: null })).toBe("debug-shell is not managed by Flux or Helm. One runs on a schedule.");
+    expect(lede(shop, { state: "unread", model: null })).toBe("debug-shell is not managed by Flux or Helm. One runs on a schedule.");
   });
   it("is empty when there is nothing to say", () => {
     expect(lede(ns("a", [wl("x", 1, 1, "i:1")]), read)).toBeNull();
@@ -76,7 +76,7 @@ describe("the lede", () => {
   it("several of one kind are one thing, with at most two names", () => {
     const hand = { type: "unmanaged", name: null, namespace: null, chart: null, path: null } as const;
     const n = ns("a", ["x", "y", "z"].map((x) => wl(x, 1, 1, "i:1", hand)));
-    expect(lede(n, read)).toBe("3 workloads were made by hand and are not in Git: x, y and 1 more.");
+    expect(lede(n, read)).toBe("3 workloads are not managed by Flux or Helm: x, y and 1 more.");
   });
   it("a workload with several images does not name a tag", () => {
     const two = { ...w("orders-api"), images: ["r/a:1", "r/b:2"] };
@@ -100,14 +100,14 @@ describe("the Declared in column", () => {
     expect(declared(w("storefront"), "shop", read)).toEqual({ kind: "git", where: "apps/base/shop/storefront.yaml:21", says: null });
   });
   it("is four different facts for the four things that are not a place", () => {
-    expect(declared(w("debug-shell"), "shop", read).kind).toBe("by-hand");
+    expect(declared(w("debug-shell"), "shop", read).kind).toBe("unmanaged");
     expect(declared(w("settlement-worker"), "shop", read).kind).toBe("not-found");
     expect(declared(w("settlement-worker"), "shop", { state: "read", model: modelNoRepo }).kind).toBe("not-read");
     expect(declared(w("settlement-worker"), "shop", { state: "unread", model: null }).kind).toBe("not-read");
     expect(declared(w("settlement-worker"), "shop", { state: "reading", model: null }).kind).toBe("reading");
   });
-  it("a workload made by hand is that whether or not Git was read", () => {
-    expect(declared(w("debug-shell"), "shop", { state: "reading", model: null }).kind).toBe("by-hand");
+  it("a workload no release owns is that whether or not Git was read", () => {
+    expect(declared(w("debug-shell"), "shop", { state: "reading", model: null }).kind).toBe("unmanaged");
   });
   it("a Kustomization and a Helm release are not claimed to be absent from Git", () => {
     const k = wl("k", 1, 1, "i:1", { type: "kustomization", name: "apps", namespace: "flux-system", chart: null, path: "clusters/dev" });
@@ -167,8 +167,11 @@ describe("the namespace the page shows", () => {
   it("is the one asked for", () => {
     expect(pickNamespace(inventory, "monitoring")).toMatchObject({ ns: { name: "monitoring" }, fellBack: false });
   });
-  it("else the first with a workload short of its count, then one with something made by hand, then the first", () => {
+  it("else the first with a workload short of its count, then the first (one with something not managed by Flux or Helm is not preferred)", () => {
     expect(pickNamespace(inventory, null)).toMatchObject({ ns: { name: "shop" }, fellBack: false });
+    // k3s's own coredns and Longhorn's csi pods carry no Flux or Helm label: that is no reason to open on them
+    const plain = { ...inventory, namespaces: [ns("a", [wl("x", 1, 1, "i:1")]), ns("b", [wl("y", 1, 1, "i:1", shop.workloads[4]!.managed_by)])] };
+    expect(pickNamespace(plain, null).ns!.name).toBe("a");
     const calm = { ...inventory, namespaces: inventory.namespaces.filter((n) => n.name !== "shop") };
     expect(pickNamespace(calm, null).ns!.name).toBe("monitoring");
     expect(pickNamespace({ ...calm, namespaces: calm.namespaces.filter((n) => n.name === "kube-system") }, null).ns!.name).toBe("kube-system");

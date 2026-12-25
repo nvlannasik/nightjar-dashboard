@@ -35,11 +35,11 @@ describe("the graph of one namespace", () => {
     expect(buildClusterGraph(n, read).edges.filter((e) => e.source.startsWith("svc/"))).toEqual([]);
   });
 
-  it("a workload that is short and a release that drifted are marked, and what was made by hand is dashed", () => {
+  it("a workload that is short and a release that drifted are marked, and what is not managed by Flux or Helm is dashed", () => {
     expect(node("wl/Deployment/orders-api").tone).toBe("warn");
     expect(node("decl/Deployment/orders-api")).toMatchObject({ tone: "warn", title: "Git", sub: "drifted" });
     expect(node("decl/Deployment/storefront")).toMatchObject({ tone: null, sub: "in step" });
-    expect(node("decl/Deployment/debug-shell")).toMatchObject({ tone: "off", title: "by hand" });
+    expect(node("decl/Deployment/debug-shell")).toMatchObject({ tone: "off", title: "not managed", sub: "by Flux or Helm" });
     expect(g.edges.find((e) => e.target === "decl/Deployment/debug-shell")!.off).toBe(true);
     expect(g.edges.find((e) => e.target === "decl/Deployment/storefront")!.off).toBe(false);
   });

@@ -4,7 +4,7 @@ import { safeHref } from "../lib/safeHref";
 
 export type Lane = "host" | "service" | "workload" | "declared";
 export type Link = { anchor: string } | { href: string } | null;
-/** `warn`: short of pods, or not what Git says (the thick border); `off`: made by hand (dashed); `hatch`: wants pods and nobody counted them. */
+/** `warn`: short of pods, or not what Git says (the thick border); `off`: not managed by Flux or Helm (dashed); `hatch`: wants pods and nobody counted them. */
 export type ClusterNode = { id: string; lane: Lane; row: number; title: string; sub: string; tone: "warn" | "off" | "hatch" | null; link: Link };
 export type ClusterEdge = { id: string; source: string; target: string; off: boolean };
 /** `left`: what the map does not draw, in words, so that the page can say it under the map. */
@@ -19,7 +19,7 @@ const hrefOf = (host: string): string | null => (/^[a-z0-9]([a-z0-9.-]*[a-z0-9])
 
 const DECLARED: Record<Declared["kind"], { title: string; sub: (d: Declared) => string }> = {
   git: { title: "Git", sub: (d) => (d.kind === "git" && d.says ? "drifted" : "in step") },
-  "by-hand": { title: "by hand", sub: () => "not in Git" },
+  unmanaged: { title: "not managed", sub: () => "by Flux or Helm" },
   "not-found": { title: "Git", sub: () => "not found" },
   "not-read": { title: "Git", sub: () => "not read" },
   reading: { title: "Git", sub: () => "reading" },
@@ -74,8 +74,8 @@ export function buildClusterGraph(ns: Ns, git: Git): ClusterGraph {
     nodes.push({ id, lane: "workload", row, title: w.name, sub: readyWords(w).text, tone: stateOf(w) === "short" ? "warn" : stateOf(w) === "uncounted" ? "hatch" : null, link: { anchor: rowId(w) } });
     const d = declared(w, ns.name, git);
     const words = DECLARED[d.kind];
-    nodes.push({ id: `decl/${wlKey(w)}`, lane: "declared", row, title: words.title, sub: words.sub(d), tone: d.kind === "by-hand" ? "off" : d.kind === "git" && d.says ? "warn" : null, link: { anchor: rowId(w) } });
-    edge(id, `decl/${wlKey(w)}`, d.kind === "by-hand");
+    nodes.push({ id: `decl/${wlKey(w)}`, lane: "declared", row, title: words.title, sub: words.sub(d), tone: d.kind === "unmanaged" ? "off" : d.kind === "git" && d.says ? "warn" : null, link: { anchor: rowId(w) } });
+    edge(id, `decl/${wlKey(w)}`, d.kind === "unmanaged");
     row = Math.max(ends, row + 1);
   }
   for (const s of ns.services) {

@@ -28,7 +28,7 @@ describe("where each workload is declared", () => {
   it("is four different facts when it is not a place", async () => {
     await open();
     await waitFor(() => expect(declared("orders-api")).toHaveTextContent("orders-api.yaml"));
-    expect(declared("debug-shell")).toHaveTextContent("nowhere, made by hand");
+    expect(declared("debug-shell")).toHaveTextContent("not managed by Flux or Helm");
     expect(declared("settlement-worker")).toHaveTextContent("not found in Git");
     expect(declared("nightly-report")).toHaveTextContent("not found in Git");
   });
@@ -36,7 +36,7 @@ describe("where each workload is declared", () => {
   it("a model built without the repository says Git was not read, not that nothing was found", async () => {
     await open({ model: () => json(200, { model: modelNoRepo }) });
     await waitFor(() => expect(declared("settlement-worker")).toHaveTextContent("Git was not read"));
-    expect(declared("debug-shell")).toHaveTextContent("nowhere, made by hand");
+    expect(declared("debug-shell")).toHaveTextContent("not managed by Flux or Helm");
     expect(screen.queryByText(/Git says \d/)).toBeNull();
   });
 
@@ -64,7 +64,7 @@ describe("a model that is not there yet", () => {
     const { seen } = await open({ model: () => json(200, ++n < 3 ? noModelYet : modelAnswer) });
     expect(h1()).toHaveTextContent("shop: four of five");
     expect(declared("storefront")).toHaveTextContent("Reading Git");
-    expect(screen.getByText(/^debug-shell was made by hand and is not in Git\./)).toBeInTheDocument();
+    expect(screen.getByText(/^debug-shell is not managed by Flux or Helm\./)).toBeInTheDocument();
     await advance(4000);
     expect(asks(seen)).toBe(1);
     await advance(1500);

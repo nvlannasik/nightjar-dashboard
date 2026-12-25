@@ -15,7 +15,7 @@ export function ClusterLegend({ graph }: { graph: ClusterGraph }) {
     <ul className="nj-legend">
       {has("warn") && key("warn", "thick border: not ready, or not what Git says")}
       {has("hatch") && key("hatch", "hatched: wants pods, and nobody counted them")}
-      {has("off") && key("off", "dashed: made by hand, not in Git")}
+      {has("off") && key("off", "dashed: not managed by Flux or Helm")}
       <li className="nj-legend__wide">Drag to move, Ctrl and the wheel to zoom</li>
       <li className="nj-legend__narrow">Scroll sideways to see all of it</li>
     </ul>
