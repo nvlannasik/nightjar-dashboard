@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "../api/schema";
 import { NOW, openCount } from "../test/fixtures";
@@ -38,7 +39,22 @@ describe("the sentence and the picture", () => {
     expect([...units.children].map((d) => d.querySelectorAll("i").length).reduce((a, b) => a + b, 0)).toBe(19);
     expect(document.querySelector(".nj-perch")).toHaveClass("nj-perch--wide");
     expect(document.querySelector(".nj-perch__bird")).toBeNull();
-    expect(document.querySelector(".nj-scene__foot")).toHaveTextContent("Nov 23Dec 7: 4Dec 22");
+    expect(document.querySelector(".nj-scene__foot")).toHaveTextContent("Nov 23Dec 7: 4Dec 22Days are in UTC.");
+  });
+  it("a day with more than 32 says so in its tip, the foot says what a full column is, and every foot says the days are UTC", async () => {
+    const daily = harnessGate.daily.map((d, i) => (i === 3 ? { ...d, count: 40 } : d));
+    api(() => json(200, { ...harnessGate, daily }));
+    await open();
+    expect(document.querySelector(".nj-scene__foot")).toHaveTextContent("Days are in UTC. A full column is 32 or more.");
+    expect(document.querySelectorAll(".nj-units > *")[3]!.querySelectorAll("i")).toHaveLength(32);
+    await userEvent.hover(document.querySelectorAll(".nj-units > *")[3]!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Thu 26 Nov 2026: 40, and only 32 are drawn");
+  });
+  it("without a full day the foot only says the days are UTC", async () => {
+    api();
+    await open();
+    expect(document.querySelector(".nj-scene__foot")).toHaveTextContent("Days are in UTC.");
+    expect(document.querySelector(".nj-scene__foot")).not.toHaveTextContent("full column");
   });
   it("a check that also records what became of its nudges counts decisions, and says so; its days are not 'times it stepped in'", async () => {
     api(() => json(200, harnessGateNudge));
@@ -53,7 +69,7 @@ describe("the sentence and the picture", () => {
     expect(h1()).toHaveTextContent("Out of time made no decision in 30 days");
     expect(document.querySelector(".nj-units")).toHaveAttribute("aria-label", "Times it stepped in per day over 30 days: none.");
     expect(screen.getByText("This check has not recorded a decision yet")).toBeInTheDocument();
-    expect(document.querySelector(".nj-scene__note")).toBeNull();
+    expect([...document.querySelectorAll(".nj-scene__note")].map((n) => n.textContent)).toEqual(["Days are in UTC."]);
   });
 });
 

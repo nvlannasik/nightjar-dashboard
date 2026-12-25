@@ -7,7 +7,7 @@ import { plural } from "../lib/words";
 import { NotHere } from "../ui/nothere";
 import { Live, Page, PageHead, Section } from "../ui/page";
 import { Empty, Read, SceneBones } from "../ui/read";
-import { Scene } from "../ui/scene";
+import { MAX_BLOCKS, Scene } from "../ui/scene";
 import { When } from "../ui/time";
 import { useNow } from "../lib/useNow";
 import { allSteps, grouped, outcomeWords } from "./harness/gates";
@@ -86,7 +86,8 @@ function One({ name }: { name: string }) {
           return (
             <>
               <Scene title={<span role="status">{s.title}</span>} lede={s.lede}
-                foot={first && last ? <><span>{fmtDayShort(first)}</span>{top.count > 0 && <span className="nj-scene__note">{fmtDayShort(top.day)}: {top.count}</span>}<span>{fmtDayShort(last)}</span></> : undefined} footEnds>
+                foot={first && last ? <><span>{fmtDayShort(first)}</span>{top.count > 0 && <span className="nj-scene__note">{fmtDayShort(top.day)}: {top.count}</span>}<span>{fmtDayShort(last)}</span>
+                  <span className="nj-scene__note">Days are in UTC.{top.count >= MAX_BLOCKS && ` A full column is ${MAX_BLOCKS} or more.`}</span></> : undefined} footEnds>
                 <Days daily={g.daily} what={allSteps(g.name) ? "Times it stepped in" : "Decisions it made"} />
               </Scene>
               <Page>

@@ -38,7 +38,7 @@ export function Scene({ title, above, lede, actions, foot, footEnds = false, chi
 export type Unit = { key: string; blocks: ("critical" | "warning" | "lower" | "plain")[]; tip: ReactNode; label: string; to?: string };
 
 // The stylesheet shrinks the blocks to fit 32; more would not be seen, and the tip says the number.
-const MAX_BLOCKS = 32;
+export const MAX_BLOCKS = 32;
 // From here the gap between blocks is 1px, so that 32 fit the column on the desktop and on the phone.
 const DENSE_FROM = 21;
 const KEY_STEP = new Map([["ArrowRight", 1], ["ArrowDown", 1], ["ArrowLeft", -1], ["ArrowUp", -1]]);
