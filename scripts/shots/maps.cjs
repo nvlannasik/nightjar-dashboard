@@ -61,6 +61,14 @@ async function maps(b, base) {
       if (!(scale(await transform(page)) > scale(t3))) bad.push("Zoom in did not zoom");
     });
 
+    await check("cluster map: a phone starts at the lane Runs", scheme, 390, 844, async (page, bad) => {
+      await page.goto(`${base}/cluster`);
+      await page.waitForSelector(".nj-map[data-compact] .nj-node");
+      await page.waitForTimeout(500);
+      const at = await page.evaluate(() => { const c = document.querySelector(".nj-map__scroll").getBoundingClientRect(); const w = [...document.querySelectorAll(".nj-map .nj-node")].find((n) => /storefront/.test(n.textContent) && /of 2/.test(n.textContent)).getBoundingClientRect(); return [w.left - c.left, w.right - c.left, c.width]; });
+      if (!(at[0] >= 0 && at[1] <= at[2] + 1)) bad.push(`the workload card stands at ${Math.round(at[0])}..${Math.round(at[1])} of ${Math.round(at[2])}px`);
+    }, { context: { hasTouch: true, isMobile: true } });
+
     await check("map: a phone scrolls sideways, from the agent", scheme, 390, 844, async (page, bad) => {
       await page.goto(`${base}/topology`);
       await page.waitForSelector(".nj-map[data-compact] .nj-node");

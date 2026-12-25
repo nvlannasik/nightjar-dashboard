@@ -86,6 +86,16 @@ describe("a model that is not there yet", () => {
     expect(document.querySelector("p.nj-sr[role=status]")).toHaveTextContent("Git was not read.");
   });
 
+  it("the map says what the table says once the asking has stopped: not read, not reading", async () => {
+    await open({ model: () => json(200, noModelYet) });
+    await waitFor(() => expect(document.querySelector(".nj-map .nj-node")).not.toBeNull());
+    expect(document.querySelector(".nj-map")!.textContent).toContain("reading");
+    for (let i = 0; i < 14; i++) await advance(5000);
+    await waitFor(() => expect(declared("storefront")).toHaveTextContent("Git was not read"));
+    await waitFor(() => expect(document.querySelector(".nj-map")!.textContent).not.toContain("reading"));
+    expect(document.querySelector(".nj-map")!.textContent).toContain("not read");
+  });
+
   it("stops when the reader leaves the page", async () => {
     const { seen, router } = await open({ model: () => json(200, noModelYet) });
     await advance(5500);

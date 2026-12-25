@@ -69,6 +69,13 @@ describe("what nobody counted", () => {
   });
 });
 
+describe("what the map leaves out", () => {
+  it("is said under it, with the count and the kind", async () => {
+    await open();
+    expect(await screen.findByText("Not drawn: 2 calls between workloads.")).toBeInTheDocument();
+  });
+});
+
 describe("the namespaces", () => {
   it("each with how many are ready, red only when one is not, system ones last and marked, empty ones saying nothing runs", async () => {
     await open();
@@ -76,6 +83,12 @@ describe("the namespaces", () => {
     expect(links.map((l) => l.textContent)).toEqual(["shop4 of 5 ready", "monitoring3 of 3", "devops-tools1 of 1", "sandboxnothing runs", "kube-systemsystem, 2 of 2", "flux-systemsystem, 1 of 1"]);
     expect(links.map((l) => !!l.querySelector(".nj-bad"))).toEqual([true, false, false, false, false, false]);
     expect(links[0]).toHaveAccessibleName("shop, 4 of 5 ready");
+  });
+
+  it("an empty ?ns= is as if it were not there", async () => {
+    await open("/cluster?ns=");
+    expect(h1()).toHaveTextContent("shop: four of five");
+    expect(screen.queryByText(/There is no namespace called/)).toBeNull();
   });
 
   it("an unknown namespace falls back to the one the page picks, and says so", async () => {

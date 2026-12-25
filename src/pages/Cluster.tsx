@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useHashScroll } from "../lib/useHashScroll";
 import { useClusterModel, useClusters, useInventory } from "../api/queries";
@@ -34,7 +34,7 @@ function gitOf(q: ReturnType<typeof useClusterModel>): Git {
 
 function Body({ name, inv, git }: { name: string; inv: S["Inventory"]; git: Git }) {
   const [params] = useSearchParams();
-  const { ns, fellBack } = pickNamespace(inv, params.get("ns"));
+  const { ns, fellBack } = pickNamespace(inv, params.get("ns") || null);
   // A link to a namespace, and to a row of the page: the address's own other parts stay (which cluster, above all).
   const toNs = useCallback((n: string) => { const p = new URLSearchParams(params); p.set("ns", n); return `?${p}`; }, [params]);
   const toRow = useCallback((anchor: string) => `?${params}#${anchor}`, [params]);
@@ -84,13 +84,15 @@ function Detail({ ns, git, to }: { ns: Ns; git: Git; to: (anchor: string) => str
 function One({ name, list }: { name: string; list: S["ClusterRef"][] }) {
   const inv = useInventory(name);
   const model = useClusterModel(name, inv.data !== undefined);
+  // one object while nothing changed: the map is drawn again when what it is made from is a new object, and a reader's drags go with it
+  const git = useMemo(() => gitOf(model), [model.data?.model, model.waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <PageHead crumbs={["Cluster"]} live={inv.data && <Live word="Read" at={inv.dataUpdatedAt} failed={inv.isError} />}>
         {list.length > 1 && <Seg label="Cluster" items={list.map((c) => ({ label: c.name, to: `/cluster?cluster=${encodeURIComponent(c.name)}`, current: c.name === name }))} />}
       </PageHead>
       <Read query={inv} what={`The cluster ${name}`} loading={<SceneBones label={`Reading ${name}`} />} notFound={<NoCluster name={name} names={list.map((c) => c.name)} />}>
-        {(i) => <Body name={name} inv={i} git={gitOf(model)} />}
+        {(i) => <Body name={name} inv={i} git={git} />}
       </Read>
     </>
   );

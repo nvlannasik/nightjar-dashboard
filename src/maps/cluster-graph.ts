@@ -7,7 +7,8 @@ export type Link = { anchor: string } | { href: string } | null;
 /** `warn`: short of pods, or not what Git says (the thick border); `off`: made by hand (dashed); `hatch`: wants pods and nobody counted them. */
 export type ClusterNode = { id: string; lane: Lane; row: number; title: string; sub: string; tone: "warn" | "off" | "hatch" | null; link: Link };
 export type ClusterEdge = { id: string; source: string; target: string; off: boolean };
-export type ClusterGraph = { nodes: ClusterNode[]; edges: ClusterEdge[] };
+/** `left`: what the map does not draw, in words, so that the page can say it under the map. */
+export type ClusterGraph = { nodes: ClusterNode[]; edges: ClusterEdge[]; left: string[] };
 
 /** The id of a workload's row in the table, and of its card on the map: a Deployment and a StatefulSet may share a name. */
 export const wlKey = (w: Wl): string => `${w.kind}/${w.name}`;
@@ -63,9 +64,12 @@ export function buildClusterGraph(ns: Ns, git: Git): ClusterGraph {
   for (const w of ns.workloads) {
     const id = `wl/${wlKey(w)}`;
     const serving = ns.services.filter((s) => s.serves.includes(w.name));
+    // each new Service starts below what the one before it took (its hosts stand on the rows from its own)
     let ends = row;
-    const fresh = serving.filter((s) => !placed.has(`svc/${s.name}`));
-    fresh.forEach((s, i) => { putService(s.name, row + i); ends = Math.max(ends, putHosts(s.name, row + i), row + i + 1); });
+    for (const s of serving.filter((x) => !placed.has(`svc/${x.name}`))) {
+      putService(s.name, ends);
+      ends = Math.max(putHosts(s.name, ends), ends + 1);
+    }
     for (const s of serving) edge(`svc/${s.name}`, id);
     nodes.push({ id, lane: "workload", row, title: w.name, sub: readyWords(w).text, tone: stateOf(w) === "short" ? "warn" : stateOf(w) === "uncounted" ? "hatch" : null, link: { anchor: rowId(w) } });
     const d = declared(w, ns.name, git);
@@ -79,5 +83,27 @@ export function buildClusterGraph(ns: Ns, git: Git): ClusterGraph {
     putService(s.name, row);
     row = Math.max(putHosts(s.name, row), row + 1);
   }
-  return { nodes, edges };
+  return { nodes, edges, left: leftOut(ns, git) };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What the lanes cannot show: an address whose Service is elsewhere, an address with no Service, and the model's calls and dependencies. */
+function leftOut(ns: Ns, git: Git): string[] {
+  const names = new Set(ns.services.map((s) => s.name));
+  const backends = ns.ingresses.flatMap((i) => i.backends);
+  const elsewhere = new Set(backends.filter((b) => !names.has(b.service)).map((b) => b.host));
+  const routed = new Set(backends.map((b) => b.host));
+  const bare = new Set(ns.ingresses.flatMap((i) => i.hosts).filter((h) => !routed.has(h)));
+  const out: string[] = [];
+  if (elsewhere.size) out.push(`${plural(elsewhere.size, "address", "addresses")} whose service is not in this namespace`);
+  if (bare.size) out.push(`${plural(bare.size, "address", "addresses")} with no service`);
+  if (git.state === "read") {
+    const mine = git.model.edges.filter((e) => e.from.startsWith(`wl/${ns.name}/`));
+    const calls = mine.filter((e) => e.kind === "calls").length;
+    const depends = mine.filter((e) => e.kind === "depends").length;
+    if (calls) out.push(plural(calls, "call between workloads", "calls between workloads"));
+    if (depends) out.push(plural(depends, "dependency of a workload", "dependencies of workloads"));
+  }
+  return out;
 }

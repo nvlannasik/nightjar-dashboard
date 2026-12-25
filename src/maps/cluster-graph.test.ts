@@ -86,6 +86,30 @@ describe("the graph of one namespace", () => {
     expect([rows["wl/Deployment/x"], rows["svc/s1"], rows["svc/s2"], rows["wl/Deployment/y"]]).toEqual([0, 0, 1, 2]);
   });
 
+  it("no two cards of a lane share a row, whatever the shape: 0 to 3 services, each with 0 to 3 hosts, among 10 workloads", () => {
+    for (let services = 0; services <= 3; services++) for (let hosts = 0; hosts <= 3; hosts++) for (const at of [0, 4, 9]) {
+      const ws = Array.from({ length: 10 }, (_, i) => wl(`w${i}`, 1, 1, "i:1"));
+      const svcs = Array.from({ length: services }, (_, i) => ({ name: `s${i}`, type: "ClusterIP", ports: ["80/TCP"], serves: [`w${at}`] }));
+      const ingresses = svcs.map((x, i) => ({ name: `i${i}`, hosts: [], backends: Array.from({ length: hosts }, (_, k) => ({ host: `h${i}-${k}.example`, service: x.name })) }));
+      const out = buildClusterGraph(ns("a", ws, svcs, ingresses), read);
+      const seen = new Set<string>();
+      for (const n of out.nodes) {
+        expect(seen.has(`${n.lane}/${n.row}`), `${services} services, ${hosts} hosts, at ${at}: ${n.id} on row ${n.row}`).toBe(false);
+        seen.add(`${n.lane}/${n.row}`);
+      }
+    }
+  });
+
+  it("says what it leaves out, with the count and the kind, only what there is", () => {
+    expect(g.left).toEqual(["2 calls between workloads"]);
+    const n = ns("a", [wl("x", 1, 1, "i:1")], [{ name: "s", type: "ClusterIP", ports: [], serves: ["x"] }], [
+      { name: "i", hosts: ["bare.example", "bare2.example", "ok.example"], backends: [{ host: "ok.example", service: "s" }, { host: "far.example", service: "elsewhere" }] },
+    ]);
+    expect(buildClusterGraph(n, { state: "unread", model: null }).left).toEqual(["1 address whose service is not in this namespace", "2 addresses with no service"]);
+    const m = { ...model, edges: [{ from: "wl/a/x", to: "wl/a/y", kind: "depends", certainty: "configured", role: null, evidence: [] }, { from: "wl/other/x", to: "wl/a/y", kind: "calls", certainty: "observed", role: null, evidence: [] }] };
+    expect(buildClusterGraph(n, { state: "read", model: m }).left.at(-1)).toBe("1 dependency of a workload");
+  });
+
   it("a namespace of 30 workloads has 30 rows with every id once", () => {
     const big = buildClusterGraph(inventoryBig.namespaces.find((x) => x.name === "batch")!, read);
     expect(big.nodes.filter((x) => x.lane === "workload")).toHaveLength(30);
@@ -93,6 +117,6 @@ describe("the graph of one namespace", () => {
   });
 
   it("a namespace with nothing in it has nothing", () => {
-    expect(buildClusterGraph(inventory.namespaces.find((x) => x.name === "sandbox")!, read)).toEqual({ nodes: [], edges: [] });
+    expect(buildClusterGraph(inventory.namespaces.find((x) => x.name === "sandbox")!, read)).toEqual({ nodes: [], edges: [], left: [] });
   });
 });
