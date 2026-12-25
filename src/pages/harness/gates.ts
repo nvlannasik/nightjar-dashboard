@@ -84,3 +84,19 @@ export const allSteps = (name: string): boolean => {
   const k = KNOWN[name];
   return !!k && Object.values(k.out).every((o) => o.steps !== false && o.then !== null);
 };
+
+type Event = components["schemas"]["GateEvent"];
+export type Group = { thread: string; incident: number | null; n: number; side: number; at: string; outcomes: [string, number][]; detail: string };
+
+/** The events of one run (a thread, its side investigations included) as one: how many, how many in side investigations, the newest time, the outcomes counted, and the detail they all share. Newest run first. */
+export function grouped(events: Event[]): Group[] {
+  const by = new Map<string, Event[]>();
+  for (const e of events) { const t = e.thread_ts.split("/")[0]!; by.set(t, [...(by.get(t) ?? []), e]); }
+  return [...by].map(([thread, es]) => {
+    const outcomes = new Map<string, number>();
+    es.forEach((e) => outcomes.set(e.outcome, (outcomes.get(e.outcome) ?? 0) + 1));
+    const details = new Set(es.map((e) => e.detail));
+    return { thread, incident: es.find((e) => e.incident_id !== null)?.incident_id ?? null, n: es.length, side: es.filter((e) => e.thread_ts !== thread).length,
+      at: es.reduce((m, e) => (Date.parse(e.created_at) > Date.parse(m) ? e.created_at : m), es[0]!.created_at), outcomes: [...outcomes].sort((a, b) => b[1] - a[1]), detail: details.size === 1 ? [...details][0]! : "" };
+  });
+}

@@ -11,7 +11,6 @@ export type Known = { title: string; does: string; said: Say; out: Record<string
 
 const times = (n: number): string => (n === 1 ? "1 time" : `${n} times`);
 const answers = (n: number): string => (n === 1 ? "1 answer" : `${n} answers`);
-const calls = (n: number): string => (n === 1 ? "1 call" : `${n} calls`);
 const runs = (n: number): string => (n === 1 ? "1 run" : `${n} runs`);
 /** "1 answer was", "9 answers were": a clause with the thing counted as its subject. */
 const were = (n: number, one: string, many: string, rest: string): string => `${n} ${n === 1 ? one : many} ${n === 1 ? "was" : "were"} ${rest}`;

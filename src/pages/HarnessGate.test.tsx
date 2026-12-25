@@ -73,13 +73,35 @@ describe("the last ones", () => {
     expect(c).toHaveTextContent("ended without a new answer");
     expect(within(c!).getByRole("link", { name: "Conversation" })).toHaveAttribute("href", "/memory/threads/1797919000.000200");
   });
+  it("the events of one run stand together in one row: how many, how many in side investigations, one link, the time of the newest, the outcomes counted when they differ", async () => {
+    const e = (ts: string, outcome: string, mins: number, detail = ""): components["schemas"]["GateEvent"] => ({ thread_ts: ts, outcome, detail, created_at: new Date(Date.parse(NOW) - mins * 60_000).toISOString(), incident_id: 47 });
+    api(() => json(200, { ...harnessGate, events: [e("1797.5/sub-2", "exhausted", 5), e("1797.5/sub-1", "forced", 9), e("1797.5", "forced", 20), e("1797.5/sub-3", "forced", 30), e("1797.6", "forced", 90)] }));
+    await open();
+    expect(rows()).toHaveLength(2);
+    const [run, lone] = rows();
+    expect(run).toHaveTextContent("Incident #47, 4 times, 3 of them in side investigations");
+    expect(run).toHaveTextContent("3 told to answer with what they had, 1 ended without a new answer");
+    expect(within(run!).getAllByRole("link")).toHaveLength(2);
+    expect(run!.querySelector("time")).toHaveAttribute("datetime", "2026-12-22T08:55:00.000Z");
+    expect(lone).toHaveTextContent("Incident #47");
+    expect(lone).not.toHaveTextContent("times");
+  });
+  it("one outcome in a run is said once, without a count, and a detail all of them share is shown once", async () => {
+    const e = (ts: string, detail: string) => ({ thread_ts: ts, outcome: "nudge", detail, created_at: "2026-12-22T08:00:00Z", incident_id: null });
+    api(() => json(200, { ...harnessGateNudge, events: [e("1.2", "after 3 tool round(s)"), e("1.2", "after 3 tool round(s)")] }));
+    await open("/harness/log-gap");
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent("A question, no incident, 2 times");
+    expect(rows()[0]).toHaveTextContent("sent the model back for another round · after 3 tool round(s)");
+    expect(rows()[0]).not.toHaveTextContent("2 sent");
+  });
   it("a detail is text as it came, and an outcome the page does not know is shown as the agent names it", async () => {
     api(() => json(200, harnessGateNudge));
     await open("/harness/log-gap");
-    const [nudge, fate, odd] = rows();
-    expect(nudge).toHaveTextContent("sent the model back for another round · after 3 tool round(s)");
-    expect(fate).toHaveTextContent("used the new answer");
-    expect(fate).not.toHaveTextContent("·");
+    const [run, odd] = rows();
+    expect(run).toHaveTextContent("Incident #431, 2 times");
+    expect(run).toHaveTextContent("1 sent the model back for another round, 1 used the new answer");
+    expect(run).not.toHaveTextContent("·");
     expect(odd).toHaveTextContent(`oddity · d-${"x".repeat(110)}`);
     expect(odd!.querySelector("[translate=no]")).toHaveTextContent(`d-${"x".repeat(110)}`);
   });

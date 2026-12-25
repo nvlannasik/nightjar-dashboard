@@ -10,7 +10,7 @@ import { Empty, Read, SceneBones } from "../ui/read";
 import { Scene } from "../ui/scene";
 import { When } from "../ui/time";
 import { useNow } from "../lib/useNow";
-import { allSteps, outcomeWords } from "./harness/gates";
+import { allSteps, grouped, outcomeWords } from "./harness/gates";
 import { Days } from "./harness/Days";
 import { KNOWN } from "./harness/words";
 import { THREAD_TS, threadHref } from "./memory/threads";
@@ -42,18 +42,21 @@ function Last({ name, events }: { name: string; events: Event[] }) {
   const now = useNow();
   return (
     <ul className="nj-rows">
-      {events.map((e, i) => {
-        const parent = e.thread_ts.split("/")[0]!;
+      {grouped(events).map((g) => {
+        const says = g.outcomes.map(([o, n]) => (g.outcomes.length > 1 ? `${n} ${outcomeWords(name, o)}` : outcomeWords(name, o))).join(", ");
         return (
-          <li key={`${e.thread_ts}-${e.created_at}-${i}`}>
+          <li key={`${g.thread}-${g.at}`}>
             <div className="nj-row">
               <span className="nj-row__text">
-                <span className="nj-row__title">{e.incident_id === null ? "A question, no incident" : <Link className="nj-link" to={`/incidents/${e.incident_id}`}>Incident #{e.incident_id}</Link>}</span>
-                {e.thread_ts !== parent && <span className="nj-row__sub">in a side investigation</span>}
+                <span className="nj-row__title">
+                  {g.incident === null ? "A question, no incident" : <Link className="nj-link" to={`/incidents/${g.incident}`}>Incident #{g.incident}</Link>}
+                  {g.n > 1 && <>, {g.n} times{g.side > 0 && `, ${g.side} of them in side investigations`}</>}
+                </span>
+                {g.n === 1 && g.side === 1 && <span className="nj-row__sub">in a side investigation</span>}
               </span>
-              <span className="nj-dim nj-row__says">{outcomeWords(name, e.outcome)}{e.detail && <> · <span translate="no">{e.detail}</span></>}</span>
-              {THREAD_TS.test(parent) && <Link className="nj-link nj-row__go" to={threadHref(parent)}>Conversation</Link>}
-              <span className="nj-row__time"><When at={e.created_at} now={now} /></span>
+              <span className="nj-dim nj-row__says">{says}{g.detail && <> · <span translate="no">{g.detail}</span></>}</span>
+              {THREAD_TS.test(g.thread) && <Link className="nj-link nj-row__go" to={threadHref(g.thread)}>Conversation</Link>}
+              <span className="nj-row__time"><When at={g.at} now={now} /></span>
             </div>
           </li>
         );
