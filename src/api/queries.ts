@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 import { api, call } from "./client";
 import type { operations } from "./schema";
 
@@ -71,3 +72,28 @@ export const useHost = (id: string) =>
 
 // What the agent is wired to, from its own settings: nothing is probed, so a minute is as live as it needs to be.
 export const useTopology = () => useQuery({ queryKey: ["topology"], queryFn: () => call(api.GET("/topology")), ...live });
+
+export const useClusters = () => useQuery({ queryKey: ["clusters"], queryFn: () => call(api.GET("/clusters")), ...live });
+
+// One cluster's inventory: its read can take 10 s on the agent's side, and a cluster that does not answer is a 503 with the reason.
+export const useInventory = (name: string) =>
+  useQuery({ queryKey: ["cluster", name, "inventory"], queryFn: () => call(api.GET("/clusters/{name}/inventory", { params: { path: { name } } })), ...live });
+
+/** How many times the model is asked for again while there is none yet (it is built in the background, and null until it is). */
+export const MODEL_ASKS = 12;
+export const MODEL_WAIT_MS = 5000;
+
+/**
+ * The cluster's model: where each workload is declared in Git. It is null while the agent builds it, so it is asked for again every
+ * 5 s, at most 12 times, and not at all once the reader has left or changed the cluster (the observer goes, and so does the timer).
+ * `asked` is this mount's own count: a visit later gets its twelve again. Give the hook a `key` per cluster.
+ */
+export function useClusterModel(name: string, enabled = true) {
+  const asked = useRef(0);
+  const q = useQuery({
+    queryKey: ["cluster", name, "model"], enabled,
+    queryFn: () => { asked.current += 1; return call(api.GET("/clusters/{name}/model", { params: { path: { name } } })); },
+    refetchInterval: (query) => (query.state.data?.model === null && asked.current <= MODEL_ASKS ? MODEL_WAIT_MS : false),
+  });
+  return { ...q, waiting: q.data === undefined ? q.isPending : q.data.model === null && asked.current <= MODEL_ASKS };
+}

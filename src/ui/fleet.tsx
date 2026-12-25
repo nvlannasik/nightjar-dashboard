@@ -1,17 +1,20 @@
 import { Link } from "react-router";
 import { cx } from "../lib/cx";
 
-/** One host standing on the branch: blocks of memory, `used` of `total`. `unread`: nothing was reported, so there is no size to draw. */
-export type Standing = {
-  key: string; name: string; to: string; used: number; total: number; hot: boolean; unread: boolean; muted: boolean; left: string;
-};
-
 type Unit = "hot" | "used" | "free" | "unread";
+
+/**
+ * One thing standing on the branch: blocks, `used` of `total` (a host's memory), or exactly the `units` it is given (a workload's pods,
+ * some ready and some not). `hot` also colours its name. `unread`: nothing was reported, so there is no size to draw.
+ */
+export type Standing = {
+  key: string; name: string; to: string; hot: boolean; unread: boolean; muted: boolean; left: string;
+} & ({ used: number; total: number } | { units: Unit[] });
 // A host that sent nothing has no size: a short hatched stub stands for it, one row of blocks.
 const STUB = 4;
 
 const unitsOf = (h: Standing): Unit[] =>
-  h.unread ? Array.from({ length: STUB }, (): Unit => "unread")
+  "units" in h ? h.units : h.unread ? Array.from({ length: STUB }, (): Unit => "unread")
     : Array.from({ length: h.total }, (_, i): Unit => (h.hot ? "hot" : i < h.used ? "used" : "free"));
 
 /**

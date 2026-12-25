@@ -32,7 +32,11 @@
 .nj-node--me small { color: inherit; opacity: .8; }
 .nj-node--off { border-style: dashed; color: var(--ink-3); }
 .nj-node--on { outline: 2px solid var(--twilight); outline-offset: 2px; }
+/* the Cluster page's marks: a thick border for what is not ready or not what Git says (kept inside the same box), and a card that is no link */
+.nj-node--warn { border-width: 2px; border-color: var(--ember); padding: 0 9px; }
+.nj-node--still, .nj-node--still:hover { cursor: default; background: var(--surface); }
+.nj-colname { display: block; padding-left: 2px; color: var(--ink-3); font-size: 14px; line-height: 20px; white-space: nowrap; }
 .nj-legend .nj-swatch { display: block; flex: none; width: 22px; height: 14px; padding: 0; border-radius: var(--radius-mark); }
 .nj-legend__narrow { display: none; }
-.nj-scene:has(.nj-map[data-compact]) .nj-legend__wide { display: none; }
-.nj-scene:has(.nj-map[data-compact]) .nj-legend__narrow { display: flex; }
+:is(.nj-scene, .nj-sec):has(.nj-map[data-compact]) .nj-legend__wide { display: none; }
+:is(.nj-scene, .nj-sec):has(.nj-map[data-compact]) .nj-legend__narrow { display: flex; }

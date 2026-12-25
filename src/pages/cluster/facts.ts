@@ -1,0 +1,141 @@
+import type { components } from "../../api/schema";
+import { count } from "../../lib/words";
+
+type S = components["schemas"];
+export type Ns = S["InventoryNamespace"];
+export type Wl = S["InventoryWorkload"];
+export type Model = NonNullable<S["ClusterModelAnswer"]["model"]>;
+
+/** What the page knows of Git: the model is still being built, it never came, or it is here. */
+export type Git = { state: "reading" | "unread"; model: null } | { state: "read"; model: Model };
+
+/** Short of the pods it wants: the one state in the table that someone acts on. A schedule or a count that was not read is not short. */
+export const isShort = (w: Wl): boolean => w.ready !== null && w.desired !== null && w.ready < w.desired;
+export const byHand = (w: Wl): boolean => w.managed_by.type === "unmanaged";
+
+const num = (n: number, words: boolean) => (words ? count(n).toLowerCase() : String(n));
+
+/** "shop: five of six workloads are ready". Words up to ten workloads, digits past it (and then for both numbers). */
+export function headline(ns: Ns): string {
+  const n = ns.workloads.length;
+  if (n === 0) return `${ns.name}: nothing runs here`;
+  const ready = n - ns.workloads.filter(isShort).length;
+  const words = n <= 10;
+  if (ready === n) {
+    if (n === 1) return `${ns.name}: its one workload is ready`;
+    return `${ns.name}: ${n === 2 ? "both" : `all ${num(n, words)}`} workloads are ready`;
+  }
+  if (ready === 0) return `${ns.name}: ${n === 1 ? "its one workload is not ready" : `none of its ${num(n, words)} workloads is ready`}`;
+  return `${ns.name}: ${num(ready, words)} of ${num(n, words)} workloads are ready`;
+}
+
+/** The note under a namespace in the list: red only when something is short. */
+export function nsNote(ns: Ns): { text: string; bad: boolean } {
+  const n = ns.workloads.length;
+  const short = ns.workloads.filter(isShort).length;
+  const sys = ns.system ? "system, " : "";
+  if (n === 0) return { text: `${sys}nothing runs`, bad: false };
+  return short > 0 ? { text: `${sys}${n - short} of ${n} ready`, bad: true } : { text: `${sys}${n} of ${n}`, bad: false };
+}
+
+const shortDigest = (d: string) => (d.startsWith("sha256:") ? `sha256:${d.slice(7, 19)}` : d.slice(0, 19));
+const parts = (image: string) => {
+  const [ref = "", digest] = image.split("@");
+  const last = ref.slice(ref.lastIndexOf("/") + 1);
+  return { ref, digest: digest ?? null, name: last, tag: last.includes(":") ? last.slice(last.indexOf(":") + 1) : null };
+};
+
+/** What an image is, to be set beside Git's value for the key that holds it: the tag when the key is a tag, else the whole image. */
+export function runs(image: string, key: string): string {
+  const p = parts(image);
+  if (/tag$/i.test(key)) return p.tag ?? (p.digest ? shortDigest(p.digest) : "an image with no tag");
+  return p.ref + (p.digest ? `@${shortDigest(p.digest)}` : "");
+}
+
+/** An image as the table prints it: no registry, no path, the digest cut. The whole reference stands in the cell's title. */
+export function shortImage(image: string): string {
+  const p = parts(image);
+  return p.name + (p.digest ? `@${shortDigest(p.digest)}` : "");
+}
+
+export type Declared =
+  | { kind: "git"; where: string; says: string | null }
+  | { kind: "by-hand" | "not-found" | "not-read" | "reading" | "helm" }
+  | { kind: "kustomization"; where: string | null; says: null; by: string };
+
+const keysOf = (git: Git, ns: string, w: Wl) => (git.state === "read" ? git.model.change_at[`wl/${ns}/${w.name}`] : undefined);
+
+/**
+ * Where a workload is declared. Four things that are not a place are four facts: made by hand (the cluster says no release owns it), Git
+ * was not read (no model, or one built without the repository), still being read, and read but this release is not in it. A Kustomization
+ * and a Helm release are not located by the model, so nothing is said of them but what the cluster says.
+ */
+export function declared(w: Wl, ns: string, git: Git): Declared {
+  const m = w.managed_by;
+  if (m.type === "unmanaged") return { kind: "by-hand" };
+  const keys = keysOf(git, ns, w);
+  const key = keys?.image ?? keys?.replicas ?? null;
+  if (key) {
+    const drifted = keys?.image?.drift ? keys.image : keys?.replicas?.drift ? keys.replicas : null;
+    const says = !drifted ? null : drifted === keys?.replicas ? `Git says ${drifted.git_value} replicas` : `Git says ${drifted.git_value}`;
+    return { kind: "git", where: `${key.path}:${key.line}`, says };
+  }
+  if (m.type === "kustomization") return { kind: "kustomization", where: m.path, says: null, by: `${m.namespace}/${m.name}` };
+  if (m.type === "helm") return { kind: "helm" };
+  if (git.state === "reading") return { kind: "reading" };
+  return git.state === "read" && git.model.snapshot.repo_revision !== null ? { kind: "not-found" } : { kind: "not-read" };
+}
+
+const driftOf = (w: Wl, ns: string, git: Git) => {
+  const k = keysOf(git, ns, w);
+  return k?.image?.drift ? { key: k.image, what: "image" as const } : k?.replicas?.drift ? { key: k.replicas, what: "replicas" as const } : null;
+};
+
+const names = (ws: Wl[]) => `${ws.slice(0, 2).map((w) => w.name).join(", ").replace(/, ([^,]*)$/, ws.length === 2 ? " and $1" : ", $1")}${ws.length > 2 ? ` and ${ws.length - 2} more` : ""}`;
+
+/** Up to two things worth knowing, in words: a drift from Git, and what was made by hand. Nothing else, and nothing that was not read. */
+export function lede(ns: Ns, git: Git): string | null {
+  const drifted = ns.workloads.filter((w) => driftOf(w, ns.name, git));
+  const hand = ns.workloads.filter(byHand);
+  const out: string[] = [];
+  if (drifted.length === 1) {
+    const w = drifted[0]!;
+    const d = driftOf(w, ns.name, git)!;
+    const value = d.what === "image" ? d.key.git_value : `${d.key.git_value} replicas`;
+    out.push(d.what === "image" && w.images.length === 1 ? `${w.name} runs ${runs(w.images[0]!, d.key.key)}, and Git says ${d.key.git_value}.` : `${w.name} differs from Git, which says ${value}.`);
+  } else if (drifted.length > 1) out.push(`${drifted.length} workloads differ from Git: ${names(drifted)}.`);
+  if (hand.length === 1) out.push(`${hand[0]!.name} was made by hand and is not in Git.`);
+  else if (hand.length > 1) out.push(`${hand.length} workloads were made by hand and are not in Git: ${names(hand)}.`);
+  return out.length ? out.join(" ") : null;
+}
+
+const pad = (n: string) => n.padStart(2, "0");
+/** "at 02:15" for one time a day; any other schedule is shown as it is (its zone is the cluster's, and is not claimed). */
+export function whenWords(schedule: string): string {
+  const m = /^(\d{1,2}) (\d{1,2}) \* \* \*$/.exec(schedule.trim());
+  return m && Number(m[1]) < 60 && Number(m[2]) < 24 ? `at ${pad(m[2]!)}:${pad(m[1]!)}` : `by schedule ${schedule}`;
+}
+
+/** The Ready column: what the record says, in red only what is short, and quiet where there is no count to read. */
+export function readyWords(w: Wl): { text: string; bad: boolean; quiet: boolean } {
+  if (w.desired === null) return { text: w.schedule ? `runs ${whenWords(w.schedule)}` : "not read", bad: false, quiet: true };
+  if (w.desired === 0) return { text: "none wanted", bad: false, quiet: true };
+  if (w.ready === null) return { text: `${w.desired} wanted, not counted`, bad: false, quiet: true };
+  return { text: `${w.ready} of ${w.desired}`, bad: isShort(w), quiet: false };
+}
+
+export type PodUnit = "used" | "hot" | "free";
+export const MAX_BLOCKS = 12;
+
+/** How many pods one block stands for: one up to 12 pods in the largest workload, above that as many as keep it at 12. */
+export const podsPerBlock = (ws: Wl[]): number => Math.max(1, Math.ceil(Math.max(0, ...ws.map((w) => w.desired ?? 0)) / MAX_BLOCKS));
+
+/** Ready, then not ready (hot); an outline where no pod is wanted now (a schedule, none wanted, a count not read), at least one block of each state there is. */
+export function podUnits(w: Wl, per: number): PodUnit[] {
+  if (w.desired === null || w.desired === 0) return ["free"];
+  const total = Math.ceil(w.desired / per);
+  if (w.ready === null) return Array.from({ length: total }, (): PodUnit => "free");
+  if (w.ready >= w.desired) return Array.from({ length: total }, (): PodUnit => "used");
+  const used = Math.min(total - 1, Math.round(w.ready / per));
+  return Array.from({ length: total }, (_, i): PodUnit => (i < used ? "used" : "hot"));
+}

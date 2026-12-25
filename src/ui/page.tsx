@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
 import { openFinder } from "../app/finder";
+import { cx } from "../lib/cx";
 import { fmtElapsed } from "../lib/format";
 import { useNow } from "../lib/useNow";
 import { Bird } from "./brand";
@@ -90,11 +91,14 @@ export const Aside = ({ label, children }: { label: string; children: ReactNode 
 /** The things to pick from, on the left of a `Split`. */
 export const Picks = ({ label, children, ref }: { label: string; children: ReactNode; ref?: Ref<HTMLElement> }) => <nav ref={ref} className="nj-picks" aria-label={label}>{children}</nav>;
 
-/** One thing to pick (`name`: what a screen reader says when `sub` is only a part of it), a link directly in `Picks` (the stylesheet lays its children out as a column, or a strip on the phone). */
-export const Pick = ({ to, title, sub, name, current }: { to: string; title: string; sub?: string; name?: string; current?: boolean }) => (
+/**
+ * One thing to pick (`name`: what a screen reader says when `sub` is only a part of it; `bad`: the sub is bad news and says it in red), a link
+ * directly in `Picks` (the stylesheet lays its children out as a column, or a strip on the phone). The title is a name when `isName`.
+ */
+export const Pick = ({ to, title, sub, name, current, bad = false, isName = false }: { to: string; title: string; sub?: string; name?: string; current?: boolean; bad?: boolean; isName?: boolean }) => (
   <Link to={to} className="nj-row nj-row--stacked" aria-label={name} aria-current={current ? "true" : undefined}>
-    <span className="nj-strong">{title}</span>
-    {sub && <span className="nj-muted nj-small">{sub}</span>}
+    <span className="nj-strong" translate={isName ? "no" : undefined}>{title}</span>
+    {sub && <span className={cx("nj-small", bad ? "nj-bad" : "nj-muted")}>{sub}</span>}
   </Link>
 );
 

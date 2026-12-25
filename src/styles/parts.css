@@ -192,6 +192,8 @@
 .nj-table thead th { color: var(--ink-3); font-size: 14px; line-height: 20px; font-weight: 500; }
 .nj-table tbody th { font-weight: 600; }
 .nj-table tbody tr:last-child > * { border-bottom: 0; }
+.nj-table tbody th small { display: block; font-weight: 400; }
+.nj-image { display: block; }
 .nj-table .nj-num { text-align: right; font-variant-numeric: tabular-nums; }
 .nj-table--fixed { table-layout: fixed; }
 .nj-table--fixed td { overflow-wrap: anywhere; }

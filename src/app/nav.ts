@@ -17,6 +17,7 @@ export const NAV: Group[] = [
   { label: "Infrastructure", min: "read_only", items: [
     { to: "/nodes", label: "Hosts", icon: "hosts" },
     { to: "/topology", label: "Topology", icon: "topology" },
+    { to: "/cluster", label: "Cluster", icon: "cluster" },
   ] },
   { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: "users" }] },
 ];

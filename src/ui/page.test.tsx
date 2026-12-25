@@ -151,3 +151,12 @@ it("Picks is a named nav of links that are rows of its own, the chosen one marke
   expect(b).not.toHaveAttribute("aria-current");
   expect(b!.querySelector(".nj-muted")).toBeNull();
 });
+
+it("a pick whose note is bad news says it in red, and one that holds a name is not translated", () => {
+  wrap(<Picks label="Namespaces"><Pick to="/n/0" title="shop" sub="5 of 6 ready" bad isName /><Pick to="/n/1" title="monitoring" sub="3 of 3" /></Picks>);
+  const [a, b] = within(screen.getByRole("navigation", { name: "Namespaces" })).getAllByRole("link");
+  expect(a!.querySelector(".nj-bad")).toHaveTextContent("5 of 6 ready");
+  expect(a!.querySelector(".nj-strong")).toHaveAttribute("translate", "no");
+  expect(b!.querySelector(".nj-muted")).toHaveTextContent("3 of 3");
+  expect(b!.querySelector(".nj-bad")).toBeNull();
+});

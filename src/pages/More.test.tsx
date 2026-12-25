@@ -15,7 +15,7 @@ describe("More", () => {
     await at("admin");
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Monitor", "Infrastructure", "Admin", "You"]);
     expect(links("Monitor")).toEqual([["Postmortems", "/postmortems"], ["Digests", "/digests"]]);
-    expect(links("Infrastructure")).toEqual([["Topology", "/topology"]]);
+    expect(links("Infrastructure")).toEqual([["Topology", "/topology"], ["Cluster", "/cluster"]]);
     expect(links("Admin")).toEqual([["Users", "/users"]]);
     expect(links("You")).toEqual([["Aliceadmin", "/account"]]);
     expect(section("You").getByRole("button", { name: "Sign out" })).toBeInTheDocument();

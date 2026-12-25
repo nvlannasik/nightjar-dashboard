@@ -73,6 +73,9 @@ function Root() {
 const Topology = lazy(() => import("../pages/Topology").then((m) => ({ default: m.Topology })));
 const TopologyLoading = () => <><PageHead crumbs={["Topology"]} /><SceneBones label="Loading the topology" /></>;
 
+const Cluster = lazy(() => import("../pages/Cluster").then((m) => ({ default: m.Cluster })));
+const ClusterLoading = () => <><PageHead crumbs={["Cluster"]} /><SceneBones label="Loading the cluster page" /></>;
+
 const routes: RouteObject[] = [
   {
     element: <Root />,
@@ -100,6 +103,7 @@ const routes: RouteObject[] = [
                 { path: "nodes/c/:cluster", element: <HostCluster /> },
                 { path: "nodes/h/:host", element: <Host /> },
                 { path: "topology", element: <Suspense fallback={<TopologyLoading />}><Topology /></Suspense> },
+                { path: "cluster", element: <Suspense fallback={<ClusterLoading />}><Cluster /></Suspense> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },

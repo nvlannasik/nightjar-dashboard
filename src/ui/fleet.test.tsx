@@ -21,6 +21,11 @@ describe("the fleet", () => {
     expect(document.querySelectorAll(".nj-stand > span")[1]).toHaveAttribute("data-off");
     expect(document.querySelectorAll(".nj-names li")[1]).toHaveAttribute("data-tone", "unread");
   });
+  it("a thing given its own units is drawn as they are, in the order given", () => {
+    draw([{ key: "w", name: "orders-api", to: "#w", units: ["used", "hot", "free"], hot: true, unread: false, muted: false, left: "1 of 2" }]);
+    expect(units(0)).toEqual(["used", "hot", "free"]);
+    expect(document.querySelector(".nj-names li")).toHaveAttribute("data-tone", "hot");
+  });
   it("names the host and what is left, as a link to it; the count of hosts sets the columns", () => {
     draw([h(), h({ key: "b", name: "node-b" })]);
     expect(screen.getByRole("link", { name: "node-a, 412 Mi left" })).toHaveAttribute("href", "/nodes/h/node-a");

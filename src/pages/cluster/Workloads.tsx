@@ -1,0 +1,46 @@
+import { rowId } from "../../maps/cluster-graph";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
+import { byHand, declared, isShort, readyWords, shortImage, type Declared, type Git, type Ns, type Wl } from "./facts";
+
+/** What someone acts on first: short of the pods it wants, then what was made by hand, then the rest as the namespace lists them. */
+export const byAttention = (ws: Wl[]): Wl[] => {
+  const rank = (w: Wl) => (isShort(w) ? 0 : byHand(w) ? 1 : 2);
+  return ws.map((w, i) => ({ w, i })).sort((a, b) => rank(a.w) - rank(b.w) || a.i - b.i).map((x) => x.w);
+};
+
+function Where({ d }: { d: Declared }) {
+  switch (d.kind) {
+    case "git": return <><span className="nj-mono">{d.where}</span>{d.says && <> <span className="nj-bad nj-small">{d.says}</span></>}</>;
+    case "by-hand": return <span className="nj-bad">nowhere, made by hand</span>;
+    case "not-found": return <span className="nj-muted">not found in Git</span>;
+    case "not-read": return <span className="nj-muted">Git was not read</span>;
+    case "reading": return <span className="nj-muted">Reading Git</span>;
+    case "kustomization": return <>Kustomization <span className="nj-mono" translate="no">{d.by}</span>{d.where && <> <span className="nj-mono">{d.where}</span></>}</>;
+    case "helm": return <span className="nj-muted">a Helm release, not managed by Flux</span>;
+  }
+}
+
+/** The table: every workload with what it runs and where it is declared, the ones that are not ready first. */
+export function Workloads({ ns, git }: { ns: Ns; git: Git }) {
+  return (
+    <Table label={`Workloads in ${ns.name}`}>
+      <TableHeader><TableRow><TableHead>Workload</TableHead><TableHead>Ready</TableHead><TableHead>Image</TableHead><TableHead>Declared in</TableHead></TableRow></TableHeader>
+      <TableBody>
+        {byAttention(ns.workloads).map((w) => {
+          const ready = readyWords(w);
+          return (
+            <TableRow key={rowId(w)} id={rowId(w)}>
+              <TableRowHead><span translate="no">{w.name}</span><small className="nj-muted">{w.kind}</small></TableRowHead>
+              <TableCell label="Ready"><span className={ready.bad ? "nj-bad nj-medium" : ready.quiet ? "nj-muted" : undefined}>{ready.text}</span></TableCell>
+              <TableCell label="Image">
+                {w.images.length === 0 ? <span className="nj-muted">none listed</span>
+                  : w.images.map((img, i) => <span key={i} className="nj-mono nj-image" title={img} translate="no">{shortImage(img)}</span>)}
+              </TableCell>
+              <TableCell label="Declared in"><Where d={declared(w, ns.name, git)} /></TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
