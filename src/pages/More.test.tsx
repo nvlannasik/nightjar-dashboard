@@ -13,15 +13,16 @@ const links = (name: string) => section(name).getAllByRole("link").map((a) => [a
 describe("More", () => {
   it("lists what has no tab, by group, for an admin, then the account and the way out", async () => {
     await at("admin");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Monitor", "Admin", "You"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Monitor", "Infrastructure", "Admin", "You"]);
     expect(links("Monitor")).toEqual([["Postmortems", "/postmortems"], ["Digests", "/digests"]]);
+    expect(links("Infrastructure")).toEqual([["Topology", "/topology"]]);
     expect(links("Admin")).toEqual([["Users", "/users"]]);
     expect(links("You")).toEqual([["Aliceadmin", "/account"]]);
     expect(section("You").getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
   it("a reader is not shown what they cannot open", async () => {
     await at("read_only");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Monitor", "You"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Monitor", "Infrastructure", "You"]);
     expect(links("You")).toEqual([["Alicereader", "/account"]]);
   });
   it("is an ordinary page: titled, and More is the tab that is current", async () => {
