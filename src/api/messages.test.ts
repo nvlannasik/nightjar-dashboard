@@ -17,6 +17,10 @@ suite("error copy", () => {
     // nginx's own pages carry no API code: client.ts names those "error".
     for (const status of [502, 503, 504]) expect(describe(e(status, "error", `Request failed (${status})`))).toBe(want);
   });
+  it("a cluster that does not answer gives the agent's reason as it is written, its name not capitalised", () => {
+    expect(describe(e(503, "cluster_unreachable", "stg did not answer within 10s"))).toBe("The agent could not read it: stg did not answer within 10s");
+  });
+
   it("the API's own 503 unavailable means the agent answered and could not read a source", () => {
     expect(describe(e(503, "unavailable", "try again shortly"))).toBe("The agent is running but could not read this. Try again in a minute.");
   });

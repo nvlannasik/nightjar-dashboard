@@ -15,6 +15,8 @@ const COPY: Record<string, (e: ApiError) => string> = {
   email_taken: () => "That email address is already in use.",
   // The API's own 503: the agent answered, and a source it reads (the database) did not.
   unavailable: () => "The agent is running but could not read this. Try again in a minute.",
+  // A cluster that does not answer: the agent's own reason, which names the cluster, so it is not capitalised as a sentence of ours would be.
+  cluster_unreachable: (e) => `The agent could not read it: ${e.message}`,
   too_large: () => TOO_LARGE,
   invalid_username: () => "A username is 3–32 characters: lower-case letters, digits, “.”, “_” or “-”, starting with a letter or digit.",
   invalid_email: () => "That email address is not valid.",
