@@ -10,3 +10,15 @@
 .nj-aside .nj-code pre { max-height: 420px; overflow-y: auto; }
 .nj-row > .nj-row__fact--wide { flex: 2 0 220px; }
 .nj-row__time:has(> .nj-row__left) { flex-basis: 128px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.nj-face[data-plain] { background: transparent; }
+.nj-said__code { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); overflow-x: auto; font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nj-said > div > .nj-btn { margin-top: 6px; }
+.nj-talk > .nj-btn { justify-self: start; }
+.nj-marker > span { min-width: 0; overflow-wrap: anywhere; }
+.nj-trace li { flex-wrap: wrap; }
+.nj-trace li > .nj-trace__line { flex: 1 1 200px; min-width: 0; margin-left: 0; color: var(--ink-3); white-space: normal; overflow-wrap: anywhere; }
+.nj-trace li > .nj-trace__size { margin-left: 0; color: var(--ink-2); font-size: 14px; }
+.nj-trace li > .nj-trace__name { min-width: 0; overflow-wrap: anywhere; }
+.nj-trace li > .nj-trace__in { flex: 1 0 100%; margin-left: 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-hover); color: var(--ink-2); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nj-trace li > .nj-trace__note { flex: 1 0 100%; margin-left: 0; white-space: normal; }
+.nj-trace li > .nj-btn { margin-left: auto; }

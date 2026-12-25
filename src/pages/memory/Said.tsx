@@ -1,0 +1,39 @@
+import type { ReactNode } from "react";
+import { inlineMrkdwn } from "../../text/mrkdwn";
+import { Bird } from "../../ui/brand";
+import { Icon } from "../../ui/icon";
+import { Long } from "./Long";
+
+// A ``` fence is verbatim: an asterisk in a kubectl line is part of the command. An unclosed fence stays text.
+const FENCE = /(```[^\n`]*\n[\s\S]*?```)/;
+const FENCED = /^```[^\n`]*\n([\s\S]*?)\n?```$/;
+
+/** What was written, as Slack shows it (bold, italics, code), line breaks kept, and nothing that is not text. */
+export function Written({ text }: { text: string }): ReactNode {
+  return text.split(FENCE).map((part, i) => {
+    const fence = FENCED.exec(part);
+    if (fence) return <pre key={i} translate="no" className="nj-said__code">{fence[1]}</pre>;
+    const body = part.replace(/^\n+|\n+$/g, "");
+    return body ? <p key={i} className="nj-pre">{inlineMrkdwn(body)}</p> : null;
+  });
+}
+
+/** One speaker and what they said: each text its own block, folded when it is long. */
+export function Said({ who, face, texts }: { who: string; face: "person" | "agent" | "other"; texts: string[] }) {
+  return (
+    <div className="nj-said">
+      <span className="nj-face" aria-hidden="true" data-plain={face === "agent" ? "" : undefined}>
+        {face === "agent" ? <Bird width={20} /> : <Icon name="account" />}
+      </span>
+      <div>
+        <p className="nj-said__who">{who}</p>
+        {texts.map((t, i) => <Long key={i} text={t}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
+      </div>
+    </div>
+  );
+}
+
+/** What the code around the model wrote, in its own words, as a line between the speakers. */
+export const Harness = ({ text }: { text: string }) => (
+  <Long text={text}>{(shown) => <p className="nj-marker"><span className="nj-pre">The harness wrote: {inlineMrkdwn(shown)}</span></p>}</Long>
+);
