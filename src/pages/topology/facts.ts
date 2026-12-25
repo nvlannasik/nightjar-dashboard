@@ -66,7 +66,7 @@ const WHAT: Record<string, string> = {
 // app/health.go: one check each for mcp, postgres (with incident memory) and redis (with that backend); 503 when one is down
 const health = (what: string) => `The agent's health check answers 503 while ${what} does not answer.`;
 const FAILOVER = [
-  "A call that fails goes on to the next backend of its lane, if there is one (llm/router.go).",
+  "A call that fails goes on to the next backend of its lane, if there is one.",
   "Small work may go on to a large-work backend. Large work may go down to a small-work one, only when every large-work backend failed on credit or a refused key.",
   "A backend that fails again and again is set aside for a while.",
 ];
@@ -121,8 +121,11 @@ function rowsOf(n: TopoNode, t: Topology, g: TopoGraph): Row[] {
   return rows;
 }
 
-/** A row that repeats the value of one above it (a stdio server's address and its settings are both "stdio") is said once. */
-const once = (rows: Row[]): Row[] => rows.filter((r, i) => rows.findIndex((x) => x.v === r.v) === i);
+/** A Settings row that repeats the Address (a stdio server's are both "stdio") is said once; any other row stays. */
+const once = (rows: Row[]): Row[] => {
+  const address = rows.find((r) => r.k === "Address")?.v;
+  return rows.filter((r) => !(r.k === "Settings" && r.v === address));
+};
 
 /** What the pane says about the node the address names. */
 export function paneOf(n: TopoNode, t: Topology, g: TopoGraph): Pane {

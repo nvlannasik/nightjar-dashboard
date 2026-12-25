@@ -62,7 +62,7 @@ describe("buildGraph", () => {
   it("an agent with no registry draws its one client where the backends would stand", () => {
     const real = buildGraph(topologyReal);
     const client = real.nodes.find((n) => n.id === "client")!;
-    expect([client.kind, client.sub, into(real, "client")]).toEqual(["outbound", "claude-sonnet-4", [AGENT_ID]]);
+    expect([client.kind, client.sub, into(real, "client")]).toEqual(["outbound", "large-1", [AGENT_ID]]);
     expect(ids(real, "backend")).toEqual([]);
     // the private kind is the one the worker serves
     expect(into(buildGraph({ ...topologyReal, provider: "private-llm" }), "client")).toEqual([WORKER_ID]);

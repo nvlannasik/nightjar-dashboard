@@ -57,7 +57,7 @@ const many = (n: number): S["Capability"][] => [
 ];
 export const topologyReal: S["Topology"] = {
   ...base, capabilities: many(70), inbound: [slack(), alertmanager], outbound: [postgres, redis, worker(["shop-llm-request.fifo"], false), gitops(false), mcp()], provider: "claude", backends: [],
-  active_client: node({ label: "LLM backend (claude)", detail: "claude-sonnet-4", meta: "api key set" }),
+  active_client: node({ label: "LLM backend (claude)", detail: "large-1", meta: "api key set" }),
 };
 
 /** The tool list could not be read, and nothing is set up but the callers and the MCP address. */

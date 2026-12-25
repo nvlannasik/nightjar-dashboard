@@ -92,6 +92,13 @@ describe("paneOf", () => {
     expect(paneFor(t, "mcp").rows.map((r) => r.k)).toEqual(["Address", "Tools", "Tool list"]);
   });
 
+  it("only a Settings row that repeats the Address goes: another row with the same value stays", () => {
+    const b = { ...topology.backends[1]!, kind: "large-1", model: "large-1" };
+    const t = { ...topology, backends: [topology.backends[0]!, b] };
+    const rows = paneFor(t, buildGraph(t).nodes.find((n) => n.source.type === "backend" && n.source.backend === b)!.id).rows;
+    expect(rows.filter((r) => r.v === "large-1").map((r) => r.k)).toEqual(["Kind", "Model"]);
+  });
+
   it("Slack's health fact is of the start, a row of its own, and nothing is said about stopping", () => {
     const p = paneFor(topology, "in-0");
     expect(p.rows.find((r) => r.k === "At start")!.v).toMatch(/^Not counted ready until the socket has connected once/);
