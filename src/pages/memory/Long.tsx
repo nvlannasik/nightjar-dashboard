@@ -3,7 +3,7 @@ import { Button } from "../../ui/button";
 
 /** A text is long from this many lines, or this many characters when it has few lines (one line of 40 KB is as long as 300 of them). */
 export const FOLD_LINES = 20;
-export const FOLD_CHARS = 2400;
+export const FOLD_CHARS = 1200;
 
 /** The start of a long text, or null when the text is not long. Never half of a surrogate pair. */
 export function startOf(text: string): string | null {

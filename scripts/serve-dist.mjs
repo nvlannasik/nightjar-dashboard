@@ -23,6 +23,7 @@ import * as ic from "../src/test/incidents.ts";
 import * as hx from "../src/test/hosts.ts";
 import * as tp from "../src/test/topology.ts";
 import * as cx from "../src/test/cluster.ts";
+import * as mm from "../src/test/memory.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -108,6 +109,24 @@ const clustersNow = () => ({ real: cx.oneCluster, empty: cx.oneCluster, twelve: 
 const inventoryNow = () => ({ real: cx.inventoryBig, empty: cx.inventoryEmpty, twelve: cx.inventoryLong }[night] ?? cx.inventory);
 const modelNow = () => ({ real: cx.noModelYet, empty: cx.noModelYet }[night] ?? cx.modelAnswer);
 
+// The agent's memory, by the same state: the drawn one, none (a fresh agent, an agent that keeps conversations in its own memory), and the awkward one.
+function memory(path, q) {
+  const long = night === "twelve";
+  if (path === "/memory/alerts") {
+    const page = night === "empty" ? { items: [], total: 0, has_more: false } : long ? mm.memoryKeysLong : mm.memoryKeys;
+    const p = { ...page, items: [...page.items] };
+    const keep = (k, v) => v && (p.items = p.items.filter((r) => r[k] === v));
+    keep("alertname", q.get("alertname")); keep("namespace", q.get("namespace"));
+    return [200, p.items.length !== page.items.length ? { ...p, total: p.items.length, has_more: false } : p];
+  }
+  if (path === "/memory/alerts/key") return [200, q.get("name") === "Watchdog" ? mm.memoryKeyEmpty : long ? mm.memoryKeyLong : { ...mm.memoryKey, alertname: q.get("name"), namespace: q.get("ns") }];
+  if (path === "/memory/threads") return [200, night === "empty" ? mm.threadsEmpty : long ? mm.threadsLong : mm.threads];
+  const ts = path.split("/")[3];
+  if (ts === mm.threadGone.thread_ts) return [200, mm.threadGone];
+  if (ts === mm.thread.thread_ts) return [200, long ? mm.threadLong : mm.thread];
+  return [404, NOT_FOUND];
+}
+
 const UNAVAILABLE = { error: { code: "unavailable", message: "store down" } };
 const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
@@ -133,6 +152,9 @@ const drawn = () => ({
 const variants = {
   112: () => drawn(),
   310: { ...fx.incident, id: 310 },
+  // the incidents the memory pages' threads were opened for
+  431: { ...fx.incident, id: 431 },
+  401: { ...fx.incident, id: 401, resolved_at: iso(-3 * 24 * 60 * MIN) },
   311: { ...ic.merged, id: 311, parent_id: 301 },
   312: { ...ic.real, id: 312, rca: ic.realRca.replace(/\*📍 Root Cause\*[\s\S]*?\n\n/, "*📍 Root Cause*\nThe checkout slowed down after revision 14 of orders-api.\n1. *Symptom:* `checkout-gateway` returns `504` for `12%` of its requests — _prometheus_query_range_ `rate(x[5m])`\n2. *Because (hypothesis):* the order cache never evicts\n3. *Unconfirmed:* the second pod is next\n⛔ *Not visible from here:* which request pattern fills the cache\n\n") },
   313: at("held", null, fix({ params: { gitops: true, workload: "deployment/shop/orders-api", helmRelease: { name: "orders-api", namespace: "shop" }, changes: [{ field: "limits.memory", from: "256Mi", to: "384Mi" }] }, result: "PR opened: https://git.example/shop/deploy/pull/18", check: chk({ status: "expired", detail: "closed without merging", checked_at: iso(-MIN) }) }), { id: 313, resolved_at: iso(-30 * MIN) }),
@@ -172,6 +194,7 @@ function fixtureApi(method, url) {
     case path === "/hosts": return [200, fleetNow()];
     case /^\/clusters\/[^/]+\/hosts$/.test(path): return hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     case /^\/hosts\/[^/]+$/.test(path): return hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
+    case path.startsWith("/memory/"): return memory(path, url.searchParams);
     case path === "/clusters": return [200, clustersNow()];
     case /^\/clusters\/[^/]+\/(inventory|model)$/.test(path): {
       const [, , name, what] = path.split("/");

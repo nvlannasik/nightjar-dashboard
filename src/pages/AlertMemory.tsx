@@ -4,7 +4,7 @@ import type { components } from "../api/schema";
 import { fmtInt } from "../lib/format";
 import { PAGE_SIZE } from "../lib/pages";
 import { useNow } from "../lib/useNow";
-import { Live, Page, PageHead, Section } from "../ui/page";
+import { Live, Page, PageHead } from "../ui/page";
 import { Pager } from "../ui/pager";
 import { Bone, Empty, Read, RowBones } from "../ui/read";
 import { Row, Rows } from "../ui/rows";
@@ -34,9 +34,9 @@ function said(p: Page, filtered: boolean): { title: string; lede?: string } {
 
 const Fixes = ({ r }: { r: components["schemas"]["MemoryKey"] }) => {
   const f = fixesOf(r);
-  if (!f.held && !f.worse && !f.rest) return <span className="nj-row__fact nj-muted">nothing was tried</span>;
+  if (!f.held && !f.worse && !f.rest) return <span className="nj-row__fact nj-row__fact--wide nj-muted">nothing was tried</span>;
   return (
-    <span className="nj-row__fact">
+    <span className="nj-row__fact nj-row__fact--wide">
       {f.held}{f.held && (f.worse || f.rest) ? ", " : ""}
       {f.worse && <span className="nj-bad">{f.worse}</span>}{f.worse && f.rest ? ", " : ""}
       {f.rest && <span className={f.held || f.worse ? "nj-muted" : undefined}>{f.rest}</span>}
@@ -67,7 +67,7 @@ export function AlertMemory() {
               ? <Empty title={`Nothing on page ${fmtInt(f.page)}`}>This list holds {fmtInt(page.total)} {alerts(page.total)} in {fmtInt(Math.ceil(page.total / PAGE_SIZE))} {Math.ceil(page.total / PAGE_SIZE) === 1 ? "page" : "pages"}. <Link className="nj-link" to={memoryHref({ ...f, page: 1 })}>Go to the first page</Link>.</Empty>
               : filtered ? <Empty title="Nothing found">Alerts are matched by their whole name. <Link className="nj-link" to="/memory">Clear the filter</Link>.</Empty> : null
           ) : (
-            <Section title="Alerts">
+            <>
               <Rows>
                 {page.items.map((r) => (
                   <Row key={keyHref(r.alertname, r.namespace)} to={keyHref(r.alertname, r.namespace)} title={<span translate="no">{r.alertname}</span>}
@@ -79,7 +79,7 @@ export function AlertMemory() {
                 ))}
               </Rows>
               <Pager pending={pending} page={f.page} to={(n) => memoryHref({ ...f, page: n })} noun="alert" rows={page.items.length} total={page.total} capped={page.total >= COUNT_CAP && page.has_more} hasMore={page.has_more} />
-            </Section>
+            </>
           )}
         </Read>
       </Page>

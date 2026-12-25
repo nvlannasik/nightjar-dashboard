@@ -87,7 +87,7 @@ export function Concluded({ rows, now }: { rows: D["rcas"]; now: Date }) {
                 <TableRowHead><Link className="nj-link" to={incident(r.incident_id)}>#{fmtInt(r.incident_id)}</Link></TableRowHead>
                 <TableCell label="Root cause">{r.root_cause?.trim() ? <Folded text={r.root_cause} /> : <span className="nj-muted">none recorded</span>}</TableCell>
                 <TableCell label="Confidence">{r.confidence ?? <span className="nj-muted">none</span>}</TableCell>
-                <TableCell label="When" num><At at={r.created_at} now={now} /></TableCell>
+                <TableCell label="When" num className="nj-nowrap"><At at={r.created_at} now={now} /></TableCell>
               </TableRow>
             ))}
           </TableBody>

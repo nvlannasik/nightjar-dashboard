@@ -106,3 +106,40 @@ export const threadGone: S["Thread"] = {
   skills: [],
   messages: [],
 };
+
+// ---- the real world's awkward shapes, for the browser run (OVERVIEW=twelve): 120-character names, 20 rows to a tier, 200 messages, one of 40 KB ----
+
+const LONG = "KubernetesContainerOomKillerRepeatedlyForTheNightWatchAndEverybodyElse".padEnd(120, "x");
+const LONG_NS = "a-namespace-of-a-hundred-and-twenty-characters-".padEnd(120, "n");
+
+export const memoryKeysLong: typeof memoryKeys = {
+  items: memoryKeys.items.map((r, i) => (i % 3 === 0 ? { ...r, alertname: LONG, namespace: i % 2 === 0 ? LONG_NS : null, rcas: 5000 + i } : r)),
+  total: 5000, has_more: true,
+};
+
+export const memoryKeyLong: S["MemoryKeyDetail"] = {
+  ...memoryKey, alertname: LONG, namespace: LONG_NS,
+  recall: { incidents: `${memoryKey.recall!.incidents}\n${"u".repeat(900)}`, remediations: memoryKey.recall!.remediations },
+  learned: Array.from({ length: 20 }, (_, i) => ({ ...memoryKey.learned[0]!, incident_id: 400 - i })),
+  rcas: Array.from({ length: 20 }, (_, i) => ({ ...memoryKey.rcas[0]!, incident_id: 500 - i, root_cause: `${"r".repeat(150)}\n2. Because the second line says more.\n3. And a third.` })),
+  remediations: Array.from({ length: 20 }, (_, i) => ({ ...memoryKey.remediations[i % 3]!, incident_id: 300 - i, summary: `${"s".repeat(120)} ${i}` })),
+};
+
+export const threadsLong: typeof threads = {
+  items: Array.from({ length: 100 }, (_, i) => ({ ...threads.items[i % 4]!, thread_ts: `1797920640.${100000 + i}`, skills: i % 4 === 0 ? [LONG, "rca-format"] : threads.items[i % 4]!.skills,
+    incident: i % 4 === 0 ? { id: 600 + i, alertname: LONG, severity: "high", resolved: false } : threads.items[i % 4]!.incident })),
+  in_memory: false,
+};
+
+/** 200 messages: calls and results in turn, a line of 40 KB, a result that is JSON, a call of 300 characters with no space. */
+export const threadLong: S["Thread"] = {
+  ...thread, skills: [LONG, "rca-format"],
+  messages: Array.from({ length: 200 }, (_, i): S["ThreadMessage"] => {
+    const base = { texts: [], calls: [], results: [], other: [] };
+    if (i === 0) return { role: "user", ...base, texts: [`${Array.from({ length: 40 }, (_, k) => `line ${k + 1} of the alert and its context`).join("\n")}`] };
+    if (i === 1) return { role: "agent", ...base, texts: ["word ".repeat(8000).trim()] };
+    if (i % 4 === 2) return { role: "agent", ...base, calls: [{ name: LONG, input: `{"query":"${"q".repeat(288)}"}`.slice(0, 299) + "…" }] };
+    if (i % 4 === 3) return { role: "tool", ...base, results: [{ size: 5_400_000 + i, first_line: '{"resultType":"matrix","result":[{"metric":{"peer":"orders-api","status":"error"},"values":[[1829970360,"0.42"],[1829970420,"0.47"]…' }] };
+    return { role: i % 2 ? "agent" : "user", ...base, texts: [`message number ${i + 1}, and a path with no space ${"/very/long/path".repeat(12)}`] };
+  }),
+};

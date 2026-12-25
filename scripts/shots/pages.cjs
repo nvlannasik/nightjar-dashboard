@@ -20,6 +20,10 @@ const ALL = [
   ["kube", "/cluster"], ["kube-monitoring", "/cluster?ns=monitoring"], ["kube-sandbox", "/cluster?ns=sandbox"], ["kube-down", "/cluster?cluster=stg"], ["kube-missing", "/cluster?cluster=nope"],
   ["kube-real", "/cluster?ns=batch", "real"], ["kube-empty", "/cluster", "empty"],
   ["kube-long", "/cluster?ns=a-namespace-of-exactly-sixty-three-characters-0123456789-abcdefghij", "twelve"],
+  ["memory", "/memory"], ["memory-filtered", "/memory?namespace=shop"], ["memory-nothing", "/memory?alertname=Nope"], ["memory-empty", "/memory", "empty"], ["memory-long", "/memory", "twelve"],
+  ["memory-key", "/memory/alert?name=HighErrorRate&ns=shop"], ["memory-key-empty", "/memory/alert?name=Watchdog"], ["memory-key-long", "/memory/alert?name=x&ns=y", "twelve"], ["memory-key-bad", "/memory/alert"],
+  ["threads", "/memory/threads"], ["threads-empty", "/memory/threads", "empty"], ["threads-long", "/memory/threads", "twelve"],
+  ["thread", "/memory/threads/1797920640.104529"], ["thread-gone", "/memory/threads/1797786000.550344"], ["thread-long", "/memory/threads/1797920640.104529", "twelve"], ["thread-bad", "/memory/threads/nope"],
   ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
 ];
 
