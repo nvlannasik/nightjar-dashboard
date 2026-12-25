@@ -238,6 +238,7 @@
 .nj-dots { display: inline-flex; gap: 5px; }
 .nj-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--leaf); }
 .nj-dots i[data-failed] { background: transparent; box-shadow: inset 0 0 0 2px var(--ember); }
+.nj-dots i[data-thrown] { background: repeating-linear-gradient(135deg, var(--slate) 0 1px, transparent 1px 3px); box-shadow: inset 0 0 0 1.5px var(--slate); }
 
 /* ---- time: what happened, and why ---- */
 .nj-events li { display: grid; grid-template-columns: 48px 10px minmax(0, 1fr); column-gap: 12px; }

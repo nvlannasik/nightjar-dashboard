@@ -15,7 +15,7 @@ const open = async () => {
   await waitFor(() => expect(h1()).toHaveTextContent(/\S/));
 };
 const rows = () => [...document.querySelectorAll<HTMLElement>("tbody tr")];
-const dots = (tr: HTMLElement) => [...tr.querySelectorAll<HTMLElement>(".nj-dots")].map((d) => [d.getAttribute("aria-label"), [...d.querySelectorAll("i")].map((i) => (i.hasAttribute("data-failed") ? "x" : ".")).join("")]);
+const dots = (tr: HTMLElement) => [...tr.querySelectorAll<HTMLElement>(".nj-dots")].map((d) => [d.getAttribute("aria-label"), [...d.querySelectorAll("i")].map((i) => (i.hasAttribute("data-thrown") ? "t" : i.hasAttribute("data-failed") ? "x" : ".")).join("")]);
 
 describe("what the page says first", () => {
   it("how many cases of the last whole run pass every time, how long ago it was, and is titled", async () => {
@@ -67,7 +67,7 @@ describe("the figures", () => {
     api();
     await open();
     const strip = document.querySelector(".nj-strip")!;
-    expect([...strip.querySelectorAll("div")].map((d) => d.textContent)).toEqual(["Right every time71%up 14 points", "Right at first86%up 14 points", "Backed by evidence21 of 21", "Fixes judged right20 of 21"]);
+    expect([...strip.querySelectorAll("div")].map((d) => d.textContent)).toEqual(["Right every time71%up 14 points", "Right at first86%up 15 points", "Backed by evidence21 of 21", "Fixes judged right20 of 21"]);
     expect(strip.querySelector("small")).toHaveAttribute("data-way", "better");
   });
 });
@@ -82,20 +82,20 @@ describe("the cases", () => {
     expect([...document.querySelectorAll("thead th")].map((h) => h.textContent)).toEqual(["Case", "Nov 25light-b", "Dec 9heavy-a", "Dec 16heavy-a"]);
     expect(dots(rows()[0]!)).toEqual([["0 of 3 passed", "xxx"], ["0 of 3 passed", "xxx"], ["2 of 3 passed", ".x."]]);
   });
-  it("a try that never reached the model, a case a run did not hold and a case that did not run are each said, and an id with no words is shown alone", async () => {
+  it("a try that did not run is its own dot, a case a run did not hold and a case that did not run are each said, and an id with no words is shown alone", async () => {
     api(() => json(200, { ...benchOdd, runs: [{ ...benchOdd.runs[1]!, at: "2026-12-16T09:00:00Z" }, { ...bench.runs[3]!, marks: { "A03-imagepull-tag-missing": "..." } }] }));
     await open();
     const unknown = rows().find((r) => r.textContent!.includes("C99"))!;
     expect(unknown.querySelector("th")!.textContent).toBe("C99-a-case-nobody-named");
     expect(unknown.querySelector("th small")).toBeNull();
-    expect(dots(unknown)[0]).toEqual(["1 of 2 passed, 1 never reached the model", "x."]);
+    expect(dots(unknown)[0]).toEqual(["1 of 2 passed, 1 did not run", "t."]);
     expect(unknown).toHaveTextContent("not in this run");
     expect(rows().find((r) => r.textContent!.includes("A03"))).toHaveTextContent("did not run");
   });
   it("the legend names the two dots", async () => {
     api();
     await open();
-    expect(document.querySelector(".nj-legend")).toHaveTextContent("passedfailed");
+    expect(document.querySelector(".nj-legend")).toHaveTextContent("passedfaileddid not run");
   });
 });
 

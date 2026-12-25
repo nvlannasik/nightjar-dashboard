@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { bench, benchOdd, benchSpotsOnly } from "../../test/bench";
-import { facts, named, newestFirst, passesAlways, sentence, shortBackends, spotLine, table, triesWords, whyLost } from "./runs";
+import { facts, named, newestFirst, passesAlways, sentence, shortBackends, spotLine, table, triesOf, triesWords, whyLost } from "./runs";
 
 const [spot, third, second] = bench.runs;
 
 describe("the sentence", () => {
   it("counts the cases that pass every time in the last whole run, not the spot check that came after it", () => {
     expect(sentence(third, 1)).toBe("Five of seven cases pass every time");
+  });
+  it("says in how many of the cases that do not pass every time a try did not run", () => {
+    const f = (c: string, thrown: boolean) => ({ case: c, attempt: 1, reasons: ["r"], thrown });
+    const run = (marks: Record<string, string>, failures: ReturnType<typeof f>[]) => ({ ...third!, marks, failures });
+    expect(sentence(run({ a: "...", b: "x..", c: ".x.", d: "..." }, [f("b", true), f("c", false)]), 0)).toBe("Two of four cases pass every time; in 1 of the others a try did not run");
+    expect(sentence(run({ a: "x", b: "x" }, [f("a", true), f("b", true)]), 0)).toBe("None of the two cases passes every time; in 2 of them a try did not run");
+    expect(sentence(run({ a: "...", b: "..." }, []), 0)).toBe("All two cases pass every time");
   });
   it("one, all, none, and no case", () => {
     const run = (marks: Record<string, string>) => ({ ...third!, marks, failures: [] });
@@ -31,18 +38,25 @@ describe("the figures", () => {
   it("two rates with how they moved against the run before, and two axes", () => {
     expect(facts(third!, second)).toEqual([
       { name: "Right every time", value: "71%", change: "up 14 points", way: "better" },
-      { name: "Right at first", value: "86%", change: "up 14 points", way: "better" },
+      { name: "Right at first", value: "86%", change: "up 15 points", way: "better" },
       { name: "Backed by evidence", value: "21 of 21" }, { name: "Fixes judged right", value: "20 of 21" },
     ]);
   });
-  it("says nothing of a move against a run of other tries or other cases, or when there is none", () => {
+  it("compares with the run before only on the cases both had", () => {
+    const only = { ...second!, marks: { "A01-crashloop-missing-config-key": "...", "A05-pending-insufficient-cpu": "xxx", "Z-gone": "x.." } };
+    const f = facts(third!, only);
+    // both runs on A01 and A05: A01 held in both, A05 did not in either; at first: A01 right, A05 wrong before, right now
+    expect(f[0]).toMatchObject({ value: "71%", change: "as before" });
+    expect(f[1]).toMatchObject({ value: "86%", change: "up 50 points", way: "better" });
+    expect(facts(third!, { ...second!, marks: { "Z-gone": "..." } })[0]).toEqual({ name: "Right every time", value: "71%" });
+  });
+  it("says nothing of a move against a run of other tries, or when there is none", () => {
     expect(facts(third!, { ...second!, attempts: 5 })[0]).toEqual({ name: "Right every time", value: "71%" });
-    expect(facts(third!, { ...second!, cases: 2 })[1]).toEqual({ name: "Right at first", value: "86%" });
     expect(facts(third!, undefined)[0]).toEqual({ name: "Right every time", value: "71%" });
   });
   it("a worse run is down, an equal one is as before, an axis that was not scored says so, and none is not a zero", () => {
-    expect(facts({ ...third!, pass_hat_k: 0.5 }, second)[0]).toMatchObject({ change: "down 7 points", way: "worse" });
-    expect(facts({ ...third!, pass_1: second!.pass_1 }, second)[1]).toEqual({ name: "Right at first", value: "72%", change: "as before" });
+    expect(facts(second!, third)[0]).toMatchObject({ value: "57%", change: "down 14 points", way: "worse" });
+    expect(facts(third!, third)[1]).toEqual({ name: "Right at first", value: "86%", change: "as before" });
     expect(facts({ ...third!, axes: [{ name: "grounding", passed: 0, seen: 0 }] }, undefined).slice(2)).toEqual([
       { name: "Backed by evidence", value: "", change: "nothing to score" }, { name: "Fixes judged right", value: "", change: "not scored in this run" }]);
   });
@@ -69,10 +83,12 @@ describe("the cases", () => {
     expect(newestFirst([{ ...third!, at: "soon" }, second!, spot!]).map((r) => r.at)).toEqual([spot!.at, second!.at, "soon"]);
     expect(table(benchSpotsOnly).columns).toEqual([]);
   });
-  it("what a try's dots say in words, with the tries that never reached the model", () => {
-    expect(triesWords("x.x", 0)).toBe("1 of 3 passed");
-    expect(triesWords("x.", 1)).toBe("1 of 2 passed, 1 never reached the model");
-    expect(triesWords("", 0)).toBe("0 of 0 passed");
+  it("a try that never reached the model is its own kind, apart from one that failed, and the words say it", () => {
+    const run = { ...third!, failures: [{ case: "k", attempt: 2, reasons: ["429"], thrown: true }, { case: "k", attempt: 1, reasons: ["wrong"], thrown: false }] };
+    expect(triesOf(run, "k", "xx.")).toEqual(["fail", "thrown", "pass"]);
+    expect(triesWords(["fail", "thrown", "pass"])).toBe("1 of 3 passed, 1 did not run");
+    expect(triesWords(["fail", "pass", "fail"])).toBe("1 of 3 passed");
+    expect(triesWords([])).toBe("0 of 0 passed");
   });
   it("a case in words with its id; an id the page has no words for is the id alone", () => {
     expect(named("A05-pending-insufficient-cpu")).toEqual({ id: "A05-pending-insufficient-cpu", words: "Pending, insufficient CPU" });

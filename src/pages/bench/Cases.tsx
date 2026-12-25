@@ -1,12 +1,12 @@
 import { fmtDate, fmtDayShort } from "../../lib/format";
 import { Section } from "../../ui/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
-import { named, shortBackends, table, thrownIn, triesWords, type Run } from "./runs";
+import { named, shortBackends, table, triesOf, triesWords, type Kind, type Run } from "./runs";
 import type { components } from "../../api/schema";
 
 /** One try for each dot: a filled one passed, an open one did not; the words are for a screen reader. */
-export const Dots = ({ marks, words }: { marks: string; words: string }) => (
-  <span className="nj-dots" role="img" aria-label={words}>{[...marks].map((m, i) => <i key={i} data-failed={m === "." ? undefined : ""} />)}</span>
+export const Dots = ({ kinds, words }: { kinds: Kind[]; words: string }) => (
+  <span className="nj-dots" role="img" aria-label={words}>{kinds.map((k, i) => <i key={i} data-failed={k === "fail" ? "" : undefined} data-thrown={k === "thrown" ? "" : undefined} />)}</span>
 );
 
 const day = (r: Run): string => (Number.isFinite(Date.parse(r.at)) ? fmtDayShort(new Date(r.at).toISOString().slice(0, 10)) : r.at);
@@ -24,7 +24,7 @@ export function Cases({ history }: { history: components["schemas"]["BenchHistor
   if (columns.length === 0) return null;
   return (
     <Section title="Cases" note="the last whole runs, the oldest first" more={
-      <ul className="nj-legend"><li><span className="nj-dots" aria-hidden="true"><i /></span>passed</li><li><span className="nj-dots" aria-hidden="true"><i data-failed="" /></span>failed</li></ul>}>
+      <ul className="nj-legend"><li><span className="nj-dots" aria-hidden="true"><i /></span>passed</li><li><span className="nj-dots" aria-hidden="true"><i data-failed="" /></span>failed</li><li><span className="nj-dots" aria-hidden="true"><i data-thrown="" /></span>did not run</li></ul>}>
       <Table label="Cases" fixed widths={["34%", ...columns.map(() => `${66 / columns.length}%`)]}>
         <TableHeader><TableRow>
           <TableHead>Case</TableHead>
@@ -37,7 +37,8 @@ export function Cases({ history }: { history: components["schemas"]["BenchHistor
               {row.marks.map((m, i) => (
                 <TableCell key={columns[i]!.at} label={`${day(columns[i]!)}, ${config(columns[i]!)}`}>
                   {m === null ? <span className="nj-muted">not in this run</span> : m === "" ? <span className="nj-muted">did not run</span>
-                    : <Dots marks={m} words={triesWords(m, thrownIn(columns[i]!, row.id))} />}
+                    
+                    : (() => { const k = triesOf(columns[i]!, row.id, m); return <Dots kinds={k} words={triesWords(k)} />; })()}
                 </TableCell>
               ))}
             </TableRow>

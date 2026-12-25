@@ -32,10 +32,13 @@ export function sentence(last: Run | undefined, spots: number): string {
   const n = ids.length;
   const k = ids.filter((id) => passesAlways(last.marks[id] ?? "")).length;
   const num = (x: number) => (x <= 10 ? count(x).toLowerCase() : String(x));
+  // A try that never reached the model fails its case in the run's own rate; the sentence says in how many of the others that is so.
+  const unrun = ids.filter((id) => !passesAlways(last.marks[id] ?? "") && last.failures.some((f) => f.case === id && f.thrown)).length;
+  const also = unrun > 0 ? `; in ${unrun} of ${k === 0 ? "them" : "the others"} a try did not run` : "";
   if (n === 0) return "The last whole run held no case";
   if (k === n) return n === 1 ? "The one case passes every time" : `All ${num(n)} cases pass every time`;
-  if (k === 0) return `None of the ${num(n)} cases passes every time`;
-  return `${upper(num(k))} of ${num(n)} cases ${k === 1 ? "passes" : "pass"} every time`;
+  if (k === 0) return `None of the ${num(n)} cases passes every time${also}`;
+  return `${upper(num(k))} of ${num(n)} cases ${k === 1 ? "passes" : "pass"} every time${also}`;
 }
 
 /** Points between two shares (0 to 1), as the reader reads them. */
@@ -47,7 +50,12 @@ export type Fact = { name: string; value: string; change?: string; way?: "better
 const axis = (r: Run, name: string): { passed: number; seen: number } | undefined => r.axes.find((a) => a.name === name);
 /** The shelf: two rates of the last whole run, with how they moved against the run before it (only a run of the same tries and cases), and two axes. */
 export function facts(last: Run, before: Run | undefined): Fact[] {
-  const same = !!before && before.attempts === last.attempts && before.cases === last.cases;
+  // Only the cases both runs had are compared, and only runs of as many tries.
+  const common = before && before.attempts === last.attempts ? Object.keys(last.marks).filter((id) => Object.hasOwn(before.marks, id) && last.marks[id] !== "" && before.marks[id] !== "") : [];
+  const same = common.length > 0;
+  const share = (r: Run, ok: (m: string) => boolean): number => common.filter((id) => ok(r.marks[id]!)).length / common.length;
+  const every = (m: string) => passesAlways(m);
+  const first = (m: string) => m.startsWith(".");
   const move = (a: number, b: number): Pick<Fact, "change" | "way"> => {
     const d = points(a, b);
     return d === 0 ? { change: "as before" } : { change: `${d > 0 ? "up" : "down"} ${Math.abs(d)} ${Math.abs(d) === 1 ? "point" : "points"}`, way: d > 0 ? "better" : "worse" };
@@ -58,8 +66,8 @@ export function facts(last: Run, before: Run | undefined): Fact[] {
     return a.seen === 0 ? { name: label, value: "", change: "nothing to score" } : { name: label, value: `${a.passed} of ${a.seen}` };
   };
   return [
-    { name: "Right every time", value: pct(last.pass_hat_k), ...(same ? move(last.pass_hat_k, before!.pass_hat_k) : {}) },
-    { name: "Right at first", value: pct(last.pass_1), ...(same ? move(last.pass_1, before!.pass_1) : {}) },
+    { name: "Right every time", value: pct(last.pass_hat_k), ...(same ? move(share(last, every), share(before!, every)) : {}) },
+    { name: "Right at first", value: pct(last.pass_1), ...(same ? move(share(last, first), share(before!, first)) : {}) },
     ax("Backed by evidence", "grounding"), ax("Fixes judged right", "proposal"),
   ];
 }
@@ -76,12 +84,16 @@ export function table(h: History, n = 3): { columns: Run[]; rows: Row[] } {
   return { columns, rows: rows.sort((a, b) => Number(b.failed) - Number(a.failed) || (rate.get(a.id) ?? 0) - (rate.get(b.id) ?? 0) || (a.id < b.id ? -1 : 1)) };
 }
 
-/** What a cell says to a screen reader: how many tries passed, and how many never reached the model. */
-export function triesWords(marks: string, thrown: number): string {
-  const t = tries(marks);
-  return `${t.passed} of ${t.of} passed${thrown > 0 ? `, ${thrown} never reached the model` : ""}`;
+export type Kind = "pass" | "fail" | "thrown";
+/** Each try of a case in a run: passed, failed, or never reached the model (the run's failures say which). */
+export const triesOf = (r: Run, id: string, marks: string): Kind[] =>
+  [...marks].map((m, i) => (m === "." ? "pass" : r.failures.some((f) => f.case === id && f.attempt === i + 1 && f.thrown) ? "thrown" : "fail"));
+
+/** What a cell says to a screen reader: how many tries passed, and how many did not run. */
+export function triesWords(kinds: Kind[]): string {
+  const thrown = kinds.filter((k) => k === "thrown").length;
+  return `${kinds.filter((k) => k === "pass").length} of ${kinds.length} passed${thrown > 0 ? `, ${thrown} did not run` : ""}`;
 }
-export const thrownIn = (r: Run, id: string): number => r.failures.filter((f) => f.case === id && f.thrown).length;
 
 export type Why = { id: string; reasons: string[]; attempts: number[]; thrown: boolean };
 /** The last run's failures: one finding for each case and set of reasons, with the tries it happened in. */
