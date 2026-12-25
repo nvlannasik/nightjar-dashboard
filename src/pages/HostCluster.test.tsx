@@ -88,7 +88,7 @@ describe("the cluster page", () => {
     await open("/nodes/c/dev");
     const t = within(screen.getByRole("table", { name: "Nodes" }));
     const rows = t.getAllByRole("row").slice(1).map((r) => [...r.querySelectorAll("th,td")].map((c) => c.textContent));
-    expect(rows[0]).toEqual(["node-bdev, control plane", "22", "88 Mi", "154 Mi", "76%", "MemoryPressure"]);
+    expect(rows[0]).toEqual(["node-bdev, control plane", "22", "88 Mi", "154 Mi", "76% used", "MemoryPressure"]);
     expect(rows[1]).toEqual(["node-edev, worker", "6", "7.1 Gi", "no report", "no report", "Ready, closed for new pods"]);
     expect(rows[2]![5]).toBe("Ready");
     expect(t.getByRole("link", { name: /^node-b/ })).toHaveAttribute("href", "/nodes/h/node-b");
@@ -97,7 +97,7 @@ describe("the cluster page", () => {
     const seen = api();
     await open("/nodes/c/stg");
     expect(h1()).toHaveTextContent("stg did not answer");
-    expect(screen.getByText("The reason it gave: did not answer within 12s. No host agent reports from it either.")).toBeInTheDocument();
+    expect(screen.getByText("The agent's reason: did not answer within 12s. No host agent reports from it either.")).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText(/Not everything could be read/)).toBeNull();
     expect(seen.some((s) => s.path === "/clusters/stg/hosts")).toBe(true);

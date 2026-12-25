@@ -1,11 +1,10 @@
 import { Link } from "react-router";
 import { cx } from "../../lib/cx";
 import { fmtElapsed } from "../../lib/format";
-import { cap } from "../../lib/words";
 import { Spark } from "../../ui/figures";
 import { Meter } from "../../ui/meter";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
-import { flagWords, fmtMi, hostTo, memoryHot, missing, whereOf, type Card } from "./facts";
+import { fmtMi, hostTo, memoryHot, reasonsOf, whereOf, type Card } from "./facts";
 
 const NO_REPORT = <span className="nj-muted">no report</span>;
 
@@ -30,7 +29,7 @@ function Memory({ c }: { c: Card }) {
   );
 }
 
-function Disk({ c }: { c: Card }) {
+export function Disk({ c }: { c: Card }) {
   const h = c.host;
   if (!h) return NO_REPORT;
   const d = h.disk;
@@ -46,9 +45,8 @@ function Disk({ c }: { c: Card }) {
 
 /** The flags in words, worst first; a host with none says what it has room for. */
 function Know({ c }: { c: Card }) {
-  // A flag already says why there is no report; what else was not read is said after the flags.
-  const gaps = missing(c).filter((g) => c.flags.length === 0 || g !== "no report");
-  if (c.flags.length + gaps.length > 0) return <ul className="nj-flags">{[...c.flags.map((f) => flagWords(f.text)), ...gaps.map((g) => `${cap(g)}.`)].map((t, i) => <li key={i}>{t}</li>)}</ul>;
+  const why = reasonsOf(c);
+  if (why.length > 0) return <ul className="nj-flags">{why.map((t, i) => <li key={i}>{t}</li>)}</ul>;
   if (c.pods) return <span className="nj-muted">{c.pods.count} {c.pods.count === 1 ? "pod" : "pods"}, room for {fmtMi(c.pods.headroom_mi)} more</span>;
   if (c.agent && c.agent.units.length > 0) return <span className="nj-muted">may restart <span translate="no">{c.agent.units.join(", ")}</span></span>;
   return <span className="nj-muted">nothing flagged</span>;

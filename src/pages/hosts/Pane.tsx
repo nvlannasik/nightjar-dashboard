@@ -1,13 +1,13 @@
 import { Link } from "react-router";
 import type { components } from "../../api/schema";
 import { fmtElapsed } from "../../lib/format";
+import { cap } from "../../lib/words";
 import { Aside, Section } from "../../ui/page";
 import { Kv, Line, Lines } from "../../ui/rows";
 import { leaseWord } from "./Budget";
-import { clusterTo, roleOf, type Card } from "./facts";
+import { clusterTo, k8sWords, noAgentFlag, roleOf, type Card } from "./facts";
 
 type History = components["schemas"]["HostHistory"] | null;
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const NO = <span className="nj-muted">no report</span>;
 
 /** The disk and where it is going, in the words of the record: a forecast the agent wrote is printed as it came. */
@@ -27,13 +27,14 @@ export function Pane({ c, history }: { c: Card; history: History }) {
     ["Role", cap(roleOf(c))],
     ...(c.holds.length ? [["Holds", cap(c.holds.map(leaseWord).join(", "))] as [string, React.ReactNode]] : []),
     ["Cluster", c.cluster ? <Link className="nj-link" to={clusterTo(c.cluster)} translate="no">{c.cluster}</Link> : "none, a machine on its own"],
+    ...(c.cluster ? [["Kubernetes says", k8sWords(c, c.flags.some((f) => f.text === "not a node of this cluster"))] as [string, React.ReactNode]] : []),
     ...(c.k8s ? [["Pods", c.pods ? String(c.pods.count) : <span className="nj-muted">not read</span>] as [string, React.ReactNode]] : []),
     ["Load", h ? (h.load.length ? h.load.map((l) => l.toFixed(2)).join(", ") : "not reported") : NO],
     ["Up", h ? (h.uptime_hours === null ? "not reported" : fmtElapsed(h.uptime_hours * 3_600_000)) : NO],
     ["Disk", disk(c, history)],
     ["Swap", h ? h.swap : NO],
     ...(c.k8s?.taints.length ? [["Taints", <span translate="no" key="t">{c.k8s.taints.join(", ")}</span>] as [string, React.ReactNode]] : []),
-    ["Host agent", c.agent ? `version ${c.agent.version ?? "not known"}` : <span className="nj-muted">none reports from it</span>],
+    ["Host agent", c.agent ? `version ${c.agent.version ?? "not known"}` : <span className="nj-muted">{noAgentFlag(c) ? "none reports from it" : "not read"}</span>],
     ...(c.agent && !c.cluster ? [["May restart", c.agent.units.length ? <span translate="no" key="u">{c.agent.units.join(", ")}</span> : "nothing"] as [string, React.ReactNode]] : []),
     ...(h ? [["Last report", `${fmtElapsed(h.age_seconds * 1000)} ago`] as [string, React.ReactNode]] : []),
   ];
@@ -42,6 +43,7 @@ export function Pane({ c, history }: { c: Card; history: History }) {
       <Kv rows={rows} />
       <Section title="Changed in 24 hours" id="history">
         {history === null ? <p className="nj-muted">The history could not be read.</p>
+          : history.lowest.length === 0 ? <p className="nj-muted">There is no history yet, so what moved is not known.</p>
           : history.moved.length === 0 ? <p className="nj-muted">Nothing moved by 10 Mi or more.</p>
           : <Lines>{history.moved.map((m, i) => <Line key={i} title={<span translate="no">{m.name}</span>} sub={`${m.start} to ${m.end}`} end={m.change} />)}</Lines>}
       </Section>

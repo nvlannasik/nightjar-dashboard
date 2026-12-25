@@ -18,12 +18,19 @@ describe("the fleet says fine only for what was read", () => {
     ["no host rows", noHostRows, "No host is known to need a look, three were not fully read", ["Not fully read", "Not everything could be read"]],
     ["Kubernetes not read", k8sNotRead, "No host is known to need a look: dev did not answer", ["Not fully read"]],
     ["a snapshot 6 hours old", oldSnapshot, "One host needs a look", ["Needs a look", "Fine"]],
-    ["a cluster not in the registry", notInRegistry, "No host is known to need a look: stg did not answer", ["Not fully read"]],
+    ["a cluster not in the registry", notInRegistry, "No host is known to need a look: the agent has no connection to stg", ["Not fully read"]],
   ] as const)("%s", async (_n, make, head, h2) => {
     api(make());
     await open();
     expect(h1()).toHaveTextContent(head);
     expect(h2s().filter((t) => ["Needs a look", "Not fully read", "Fine"].includes(t!))).toEqual(h2.filter((t) => ["Needs a look", "Not fully read", "Fine"].includes(t)));
+  });
+  it("a cluster the agent has no registry entry for was never asked: no 'did not answer', no 'Try now'", async () => {
+    api(notInRegistry());
+    await open();
+    expect(document.body.textContent).not.toMatch(/did not answer/);
+    expect(screen.queryByRole("button", { name: "Try now" })).toBeNull();
+    expect(screen.getByText(/The agent has no connection to stg\. The agent's reason: not in the agent's cluster registry/)).toBeInTheDocument();
   });
   it("says what is missing in What to know", async () => {
     api(noHostRows());

@@ -85,7 +85,7 @@ describe("the fleet", () => {
     const seen = api();
     await open();
     const p = panel("stg")!;
-    expect(p).toHaveTextContent("The reason it gave: did not answer within 12s.");
+    expect(p).toHaveTextContent("The agent's reason: did not answer within 12s.");
     expect(p).toHaveTextContent("Its hosts are neither shown as healthy nor as gone.");
     const before = seen.filter((s) => s.path === "/hosts").length;
     await userEvent.click(within(p as HTMLElement).getByRole("button", { name: "Try now" }));

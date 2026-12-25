@@ -48,9 +48,26 @@ export function gapDone(g: string, now: Date): Done {
   };
 }
 
+/** A silence that has not ended: the host's last snapshot is stale, and `age_seconds` is how long ago it was. It is its own, open event. */
+export function silenceNow(ageSeconds: number, read: number, now: Date): Done {
+  const since = new Date(read - ageSeconds * 1000).toISOString();
+  return {
+    at: since, time: dayWord(since, now), kind: "alert", title: `Silent for ${fmtElapsed(ageSeconds * 1000)}`,
+    text: `Nothing has been heard from it since ${fmtWhen(since, now)}, and the silence is not over.`,
+  };
+}
+
+/** What an empty list of events says: only what was read (the actions are the last 30 of every host, the silences are the week's history). */
+export function nothingHere(actionsRead: boolean, historyRead: boolean): string {
+  if (!actionsRead && !historyRead) return "The actions and the silences of this host could not be read.";
+  const a = actionsRead ? "Nothing was done here among the recent actions" : "The recent actions could not be read";
+  const g = historyRead ? "no silence was recorded this week" : "its silences could not be read";
+  return `${a}, and ${g}.`;
+}
+
 /** Restarts and silences in one list, the newest first; what has no readable time goes last. */
-export function doneOf(actions: Action[], gaps: string[], now: Date): Done[] {
-  const all = [...actions.map((a) => actionDone(a, now)), ...gaps.map((g) => gapDone(g, now))];
+export function doneOf(actions: Action[], gaps: string[], now: Date, open: Done[] = []): Done[] {
+  const all = [...open, ...actions.map((a) => actionDone(a, now)), ...gaps.map((g) => gapDone(g, now))];
   const t = (d: Done) => (d.at ? Date.parse(d.at) : -Infinity);
   return all.map((d, i) => ({ d, i })).sort((a, b) => t(b.d) - t(a.d) || a.i - b.i).map((x) => x.d);
 }

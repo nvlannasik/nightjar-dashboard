@@ -43,24 +43,34 @@ export function byAttention(cards: Card[]): Card[] {
   return cards.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
 }
 
-const didNotAnswer = (names: string[]): string => `${andList(names)} did not answer`;
+/** A group the agent has no registry entry for was never asked: it did not fail to answer. */
+export const notAsked = (g: Group): boolean => !g.reachable && !!g.note?.startsWith("not in the agent's cluster registry");
+
+/** "dev did not answer", "the agent has no connection to stg", or both. */
+export function silentWords(groups: Group[]): string {
+  const [no, asked] = [groups.filter(notAsked).map((g) => g.name), groups.filter((g) => !g.reachable && !notAsked(g)).map((g) => g.name)];
+  return [asked.length ? `${andList(asked)} did not answer` : "", no.length ? `the agent has no connection to ${andList(no)}` : ""].filter(Boolean).join(" and ");
+}
+
+/** What the agent said about a group it could not read, as the agent's own words. */
+export const reasonWords = (g: Group): string => (g.note ? `The agent's reason: ${g.note}.` : "No reason was given.");
 
 /** The headline of the fleet: how many need a look, how many were not fully read, and which cluster did not answer. Only what the cards and the groups say. */
 export function fleetHeadline(cards: Card[], groups: Group[]): string {
   const n = cards.length;
   const look = cards.filter((c) => standing(c) === "look").length;
   const unread = cards.filter((c) => standing(c) === "unread").length;
-  const silent = groups.filter((g) => !g.reachable).map((g) => g.name);
-  if (n === 0) return silent.length ? `No host is known yet, and ${didNotAnswer(silent)}` : "No host is known yet";
+  const silent = silentWords(groups);
+  if (n === 0) return silent ? `No host is known yet, and ${silent}` : "No host is known yet";
   const read = unread > 0 ? `${lower(unread)} ${unread === 1 ? "was" : "were"} not fully read` : "";
   if (look === 0 && unread === 0) {
     const fine = n === 1 ? "The one host is fine" : n === 2 ? "Both hosts are fine" : `All ${lower(n)} hosts are fine`;
-    return silent.length ? `${fine}, but ${didNotAnswer(silent)}` : fine;
+    return silent ? `${fine}, but ${silent}` : fine;
   }
-  if (look === 0) return `No host is known to need a look${silent.length ? `: ${didNotAnswer(silent)}` : `, ${read}`}`;
+  if (look === 0) return `No host is known to need a look${silent ? `: ${silent}` : `, ${read}`}`;
   const main = unread > 0 ? `${cap(lower(look))} of ${lower(n)} hosts ${look === 1 ? "needs" : "need"} a look, ${read}`
     : look === 1 ? "One host needs a look" : look === n ? `All ${lower(n)} hosts need a look` : `${cap(lower(look))} of ${lower(n)} hosts need a look`;
-  return silent.length ? `${main}, and ${didNotAnswer(silent)}` : main;
+  return silent ? `${main}, and ${silent}` : main;
 }
 
 /** How big one block of the fleet's picture is: 256 Mi, doubled until the largest host has at most 40 blocks. */
@@ -99,6 +109,16 @@ export const flagWords = (text: string): string => {
   }
   return text;
 };
+
+/** The agent's own flag for "no host agent reports from it": the one case in which "never reported" is a fact and not a gap in what was read. */
+export const noAgentFlag = (c: Card): boolean => c.flags.some((f) => f.text === "no devops-vm-agent reports here");
+
+/** Why a host needs a look, in words, worst first, then what of it was not read: the same lines on the fleet's table and on the host's own page. */
+export function reasonsOf(c: Card): string[] {
+  // A flag already says why there is no report; what else was not read is said after the flags.
+  const gaps = missing(c).filter((g) => c.flags.length === 0 || g !== "no report");
+  return [...c.flags.map((f) => flagWords(f.text)), ...gaps.map((g) => `${cap(g)}.`)];
+}
 
 /** What Kubernetes says of a node, in words: "Ready", "MemoryPressure", "Ready, closed for new pods", "not ready". */
 export function k8sWords(c: Card, listed: boolean): string {

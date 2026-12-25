@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "../../ui/button";
 import { Icon } from "../../ui/icon";
 import { Section } from "../../ui/page";
-import type { Group } from "./facts";
+import { notAsked, reasonWords, type Group } from "./facts";
 
 /** One cluster that did not answer: why, what is known without it, and a way to ask again. Never shown as healthy or as gone. */
 export function NotRead({ g, busy, onRetry }: { g: Group; busy: boolean; onRetry: () => void }) {
@@ -11,9 +11,9 @@ export function NotRead({ g, busy, onRetry }: { g: Group; busy: boolean; onRetry
       <span className="nj-bad"><Icon name="failed" /></span>
       <p>
         <b className="nj-strong"><span translate="no">{g.name}</span> was not read.</b>{" "}
-        <span className="nj-dim">{g.note ? `The reason it gave: ${g.note}.` : "No reason was given."} {g.cards.length === 0 ? "Its hosts are neither shown as healthy nor as gone." : "Only what its host agents report is shown."}</span>
+        <span className="nj-dim">{notAsked(g) ? `The agent has no connection to ${g.name}. ` : ""}{reasonWords(g)} {g.cards.length === 0 ? "Its hosts are neither shown as healthy nor as gone." : "Only what its host agents report is shown."}</span>
       </p>
-      <Button busy={busy} onClick={onRetry}>Try now</Button>
+      {!notAsked(g) && <Button busy={busy} onClick={onRetry}>Try now</Button>}
     </div>
   );
 }

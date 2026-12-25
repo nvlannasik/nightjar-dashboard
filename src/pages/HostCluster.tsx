@@ -7,18 +7,18 @@ import { Scene } from "../ui/scene";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../ui/table";
 import { NotFoundHere } from "./hosts/NotFoundHere";
 import { Budget, leaseWord } from "./hosts/Budget";
-import { HostName } from "./hosts/HostTable";
-import { fmtMi, k8sWords, type Card, type Group } from "./hosts/facts";
+import { Disk, HostName } from "./hosts/HostTable";
+import { fmtMi, k8sWords, notAsked, reasonWords, type Card, type Group } from "./hosts/facts";
 import { UnreadLines } from "./hosts/Panels";
-import { count } from "../lib/words";
+import { fmtElapsed } from "../lib/format";
+import { andList as list, count } from "../lib/words";
 import { withNames } from "./hosts/Names";
 
 const lower = (n: number) => count(n).toLowerCase();
-const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** The head: the host with the least room on the control plane, and what it carries. Only what the cards say. */
 export function headline(g: Group): string {
-  if (!g.reachable) return `${g.name} did not answer`;
+  if (!g.reachable) return notAsked(g) ? `The agent has no connection to ${g.name}` : `${g.name} did not answer`;
   const planes = g.cards.filter((c) => c.control_plane);
   const known = planes.filter((c) => c.host && !c.host.stale);
   if (g.cards.length === 0) return `No node of ${g.name} is known`;
@@ -61,12 +61,13 @@ function Nodes({ g }: { g: Group }) {
   };
   const left = (c: Card) => {
     if (!c.host) return none;
-    const cls = alarm(c.host.available_mi < 100);
-    return <span className={cls}>{fmtMi(c.host.available_mi)}</span>;
+    // An old snapshot is shown as old: muted, with its age, as on the Hosts page.
+    if (c.host.stale) return <><span className="nj-muted">{fmtMi(c.host.available_mi)}</span> <small className="nj-muted">as it was {fmtElapsed(c.host.age_seconds * 1000)} ago</small></>;
+    return <span className={alarm(c.host.available_mi < 100)}>{fmtMi(c.host.available_mi)}</span>;
   };
   return (
     <Table label="Nodes">
-      <TableHeader><TableRow>{cols.map((n, i) => <TableHead key={n} num={i > 0 && i < 5}>{n}</TableHead>)}</TableRow></TableHeader>
+      <TableHeader><TableRow>{cols.map((n, i) => <TableHead key={n} num={i > 0 && i < 4}>{n}</TableHead>)}</TableRow></TableHeader>
       <TableBody>
         {g.cards.map((c) => (
           <TableRow key={c.id}>
@@ -74,7 +75,7 @@ function Nodes({ g }: { g: Group }) {
             <TableCell label="Pods" num>{c.pods ? c.pods.count : <span className="nj-muted">not read</span>}</TableCell>
             <TableCell label="Room for pods" num>{room(c)}</TableCell>
             <TableCell label="Memory left" num>{left(c)}</TableCell>
-            <TableCell label="Disk" num>{c.host ? (c.host.disk ? `${c.host.disk.used_pct}%` : <span className="nj-muted">no figure</span>) : none}</TableCell>
+            <TableCell label="Disk"><Disk c={c} /></TableCell>
             <TableCell label="Kubernetes says">{says(c)}</TableCell>
           </TableRow>
         ))}
@@ -86,10 +87,10 @@ function Nodes({ g }: { g: Group }) {
 function Body({ g, unread, busy, retry }: { g: Group; unread: string[]; busy: boolean; retry: () => void }) {
   const planes = g.cards.filter((c) => c.control_plane);
   const lede = g.reachable ? holdersLede(g)
-    : `${g.note ? `The reason it gave: ${g.note}.` : "No reason was given."} ${g.cards.length > 0 ? "What the host agents report is below." : "No host agent reports from it either."}`;
+    : `${reasonWords(g)} ${g.cards.length > 0 ? "What the host agents report is below." : "No host agent reports from it either."}`;
   return (
     <>
-      <Scene title={withNames(headline(g), [g.name, ...g.cards.map((c) => c.name)])} lede={lede ? withNames(lede, [...g.cards.map((c) => c.name), ...g.holders.map((h) => h.node)]) : undefined} actions={!g.reachable ? <Button busy={busy} onClick={retry}>Try now</Button> : undefined} />
+      <Scene title={withNames(headline(g), [g.name, ...g.cards.map((c) => c.name)])} lede={lede ? withNames(lede, [...g.cards.map((c) => c.name), ...g.holders.map((h) => h.node)]) : undefined} actions={!g.reachable && !notAsked(g) ? <Button busy={busy} onClick={retry}>Try now</Button> : undefined} />
       <Page>
         {planes.length > 0 && <Section title="Where the control plane's memory goes" note="drawn to one scale"><Budget g={g} planes={planes} /></Section>}
         {g.cards.length > 0 && <Section title="Nodes"><Nodes g={g} /></Section>}

@@ -347,6 +347,7 @@
 /* an old reading: the bar is quiet, its words keep their contrast */
 .nj-cellmeter[data-off] .nj-meter { opacity: .55; }
 .nj-cellmeter[data-off] > .nj-small { color: var(--ink-2); }
+.nj-budget [data-stale] .nj-meter { opacity: .55; }
 .nj-flags { display: grid; gap: 4px; }
 .nj-notes { display: grid; gap: 4px; color: var(--ink-2); overflow-wrap: anywhere; }
 .nj-budget { display: grid; gap: 22px; }

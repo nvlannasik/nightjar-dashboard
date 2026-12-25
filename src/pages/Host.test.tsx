@@ -160,7 +160,7 @@ describe("the host page", () => {
     api();
     await open("/nodes/h/vm-build");
     expect(h1().textContent).toMatch(/^vm-build has not reported since /);
-    expect(screen.getByText(/^Its last report said 2\.9 Gi left of 4\.0 Gi\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/Its last report said 2\.9 Gi left of 4\.0 Gi\.$/)).toBeInTheDocument();
   });
   it("a history that could not be read is said, and the rest of the page stays", async () => {
     api((id) => json(200, { ...hostOf(id)!, history: null }));

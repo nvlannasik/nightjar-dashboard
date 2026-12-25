@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { fmtElapsed } from "../../lib/format";
 import { FILL_CLASS, Meter, type Fill } from "../../ui/meter";
 import { fmtMi, hostTo, type Card, type Group } from "./facts";
 
@@ -47,12 +48,12 @@ export function Budget({ g, planes }: { g: Group; planes: Card[] }) {
             <div className="nj-actions">
               <span><Link className="nj-strong nj-bare" to={hostTo(c)} translate="no">{c.name}</Link> {holds && <span className="nj-muted">{holds}</span>}</span>
               <span className="nj-num nj-dim">
-                {b && c.host ? `${fmtMi(c.host.available_mi)} free of ${fmtMi(b.total_mi)}` : <span className="nj-muted">{c.host ? "its pods were not read" : "no report"}</span>}
+                {b && c.host ? `${fmtMi(c.host.available_mi)} free of ${fmtMi(b.total_mi)}${c.host.stale ? `, as it was ${fmtElapsed(c.host.age_seconds * 1000)} ago` : ""}` : <span className="nj-muted">{c.host ? "its pods were not read" : "no report"}</span>}
               </span>
             </div>
             {b && (
               <>
-                <div style={{ width: `${(b.total_mi / most) * 100}%` }}><Meter xl parts={segs.map((s) => ({ fill: s.fill, pct: (s.mi / Math.max(1, b.total_mi)) * 100 }))} /></div>
+                <div style={{ width: `${(b.total_mi / most) * 100}%` }} data-stale={c.host?.stale ? "" : undefined}><Meter xl parts={segs.map((s) => ({ fill: s.fill, pct: (s.mi / Math.max(1, b.total_mi)) * 100 }))} /></div>
                 <p className="nj-muted nj-small">{segs.map((s) => `${s.label} ${fmtMi(s.mi)}`).join(", ")}; its pods may use {fmtMi(b.allocatable_mi)}.</p>
               </>
             )}

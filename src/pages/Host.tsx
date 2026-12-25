@@ -8,8 +8,8 @@ import { Live, Page, PageHead, Section, Split } from "../ui/page";
 import { Read, SceneBones } from "../ui/read";
 import { Scene } from "../ui/scene";
 import { Week, type WeekPoint } from "../ui/week";
-import { doneOf } from "./hosts/done";
-import { fmtMi, type Card } from "./hosts/facts";
+import { doneOf, nothingHere, silenceNow } from "./hosts/done";
+import { fmtMi, noAgentFlag, reasonsOf, type Card } from "./hosts/facts";
 import { withNames } from "./hosts/Names";
 import { NotFoundHere } from "./hosts/NotFoundHere";
 import { Pane } from "./hosts/Pane";
@@ -22,7 +22,8 @@ const EVICT_MI = 100;
 /** The one sentence of the page, only as far as the card knows. `read` is when the data came. */
 export function hostHeadline(c: Card, read: number): string {
   const h = c.host;
-  if (!h) return c.agent ? `${c.name} has a host agent that sends no snapshot` : `${c.name} has never reported${c.k8s ? ", Kubernetes knows it" : ""}`;
+  // "Never" only where the agent says no host agent reports from it; without that flag the report was not readable, which is not the same.
+  if (!h) return c.agent ? `${c.name} has a host agent that sends no snapshot` : `${c.name} ${noAgentFlag(c) ? "has never reported" : "has no report that could be read"}${c.k8s ? ", Kubernetes knows it" : ""}`;
   if (!h.stale) return `${c.name} has ${fmtMi(h.available_mi)} left of ${fmtMi(h.total_mi)}`;
   const since = fmtWhen(new Date(read - h.age_seconds * 1000).toISOString(), new Date(read));
   return `${c.name} has not reported since ${/^(Today|Yesterday)/.test(since) ? since.charAt(0).toLowerCase() + since.slice(1) : since}`;
@@ -64,10 +65,12 @@ function noWeek(history: History): string {
 function Body({ d, read, now }: { d: { host: Card; history: History; actions: components["schemas"]["HostAction"][]; unread: string[] }; read: number; now: Date }) {
   const c = d.host;
   const week = weekOf(c, d.history, now);
-  const done = doneOf(d.actions, d.history?.gaps ?? [], now);
+  const done = doneOf(d.actions, d.history?.gaps ?? [], now, c.host?.stale ? [silenceNow(c.host.age_seconds, read, now)] : []);
+  const why = reasonsOf(c);
+  const lede = hostLede(c);
   return (
     <>
-      <Scene title={withNames(hostHeadline(c, read), [c.name])} lede={hostLede(c)}
+      <Scene title={withNames(hostHeadline(c, read), [c.name])} lede={why.length > 0 ? <>{why.join(" ")}{lede && <> {lede}</>}</> : lede}
         foot={week ? <span className="nj-weekdates" aria-hidden="true">{week.dates.map((t) => <span key={t.text} style={{ left: `${t.at}%` }}>{t.text}</span>)}</span> : <span className="nj-scene__note">{noWeek(d.history)}</span>}>
         {week ? <Week points={week.points} label={week.label} mark={week.mark} table={week.table} /> : undefined}
       </Scene>
@@ -75,7 +78,7 @@ function Body({ d, read, now }: { d: { host: Card; history: History; actions: co
         <Page>
           <Usage c={c} />
           <Section title="What happened here" id="actions">
-            {done.length > 0 ? <Events items={done} /> : <p className="nj-muted">Nothing was done here this week, and no silence was recorded.</p>}
+            {done.length > 0 ? <Events items={done} /> : <p className="nj-muted">{nothingHere(!d.unread.some((u) => u.startsWith("host actions:")), d.history !== null)}</p>}
           </Section>
           <UnreadLines lines={d.unread} />
         </Page>
