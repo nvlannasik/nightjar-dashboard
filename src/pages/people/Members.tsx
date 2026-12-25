@@ -16,7 +16,7 @@ const decisions = (m: M): string => [m.approved > 0 && `${m.approved} approved`,
 
 function Last({ m, now }: { m: M; now: Date }) {
   if (m.approved === 0) return <span className="nj-muted">none</span>;
-  // An approval that has not run has no time: the count is true and the time is not known.
+  // The time is the fix's executed_at, set when the fix is claimed: an approval whose fix was never claimed has none, so the count is true and the time is not known.
   return m.last_approval ? <When at={m.last_approval} now={now} /> : <span className="nj-muted">time not recorded</span>;
 }
 

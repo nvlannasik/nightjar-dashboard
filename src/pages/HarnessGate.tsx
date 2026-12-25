@@ -27,13 +27,13 @@ const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** One check: its days over 30 days and its last decisions, each with the incident and the conversation it was in. */
 export const HarnessGate = () => <One key={useParams().gate} name={useParams().gate ?? ""} />;
 
-/** What the page says first. A check whose every outcome is a step says "stepped in"; any other counts its decisions, and says so. */
 /** "both" and "all" when every time was in a side investigation, never "2 of them" for that. */
 function inSide(n: number, side: number): string {
   if (side < n) return `${side} of them in ${side === 1 ? "a side investigation" : "side investigations"}`;
   return `${n === 2 ? "both" : "all"} in side investigations`;
 }
 
+/** What the page says first. A check whose every outcome is a step says "stepped in"; any other counts its decisions, and says so. */
 function said(name: string, total: number): { title: string; lede: string } {
   const k = KNOWN[name];
   if (total === 0) return { title: `${k?.title ?? name} made no decision in 30 days`, lede: k?.does ?? "This page has no words for this check." };
