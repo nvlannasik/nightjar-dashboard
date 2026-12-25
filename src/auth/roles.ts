@@ -13,7 +13,7 @@ export const rolesFrom = (min: Role): string =>
 /** What a role may do, in one place: the cards of the role dialog say `card`, the lede of the Users page says `A reader ${lede}`. */
 export const ROLE_MAY: Record<Role, { card: string; lede: string }> = {
   read_only: { card: "Sees incidents, postmortems, digests, hosts, and what runs in the clusters.", lede: "sees incidents, postmortems, digests, hosts, and what runs in the clusters." },
-  developer: { card: "Also sees how the agent worked on an incident.", lede: "also sees how the agent worked on an incident." },
+  developer: { card: "Also sees how the agent worked on an incident, the alert memory and the conversations it holds.", lede: "also sees how the agent worked on an incident, the alert memory and the conversations it holds." },
   admin: { card: "Also approves fixes and manages users.", lede: "also approves fixes and manages accounts." },
 };
 

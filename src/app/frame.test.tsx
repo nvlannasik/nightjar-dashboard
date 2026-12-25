@@ -51,6 +51,13 @@ describe("the sidebar", () => {
     expect(rail.getByRole("link", { name: "Digests" })).toHaveAttribute("aria-current", "page");
     expect(rail.getByRole("link", { name: /alice/i })).toHaveTextContent("Alicereader");
   });
+  it("has the group Agent for a developer and not for a reader, and the conversations are not the alert memory", async () => {
+    signedIn("developer");
+    renderApp("/memory/threads");
+    const rail = await findRail();
+    const agent = within(rail.getByRole("navigation", { name: "Agent" }));
+    expect(agent.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("aria-current")])).toEqual([["Alert memory", null], ["Conversations", "page"]]);
+  });
   it("has the group Infrastructure with Hosts for every role, between Monitor and Admin", async () => {
     signedIn("read_only");
     renderApp("/nodes");

@@ -1,11 +1,11 @@
 import type { ListQuery } from "../../api/queries";
+import { PAGE_MAX } from "../../lib/pages";
 
 // Ported from the TS dashboard's filters.ts. The page's URL keeps TS's names (resolved, from/to
 // as dates), so every old link still lands; only toApi knows the API's.
 
-/** One page is ten rows, everywhere. Page size is not a filter, and no URL can widen it. */
-export const PAGE_SIZE = 10;
-const PAGE_MAX = 1_000_000; // far past any real list, short of the integer the API's OFFSET would refuse
+// One page is ten rows, everywhere (src/lib/pages.ts).
+export { PAGE_SIZE, pageWindow } from "../../lib/pages";
 
 /** What a post-remediation check can conclude. The URL is gated on it: any other value matches nothing. */
 export const VERDICTS = ["recovered", "unchanged", "worse", "inconclusive"] as const;
@@ -98,23 +98,4 @@ export function toApi(f: Filters): ListQuery {
   if (f.resolved !== null) q.state = f.resolved ? "resolved" : "open";
   if (f.page > 1) q.page = f.page;
   return q;
-}
-
-// Pages either side of the current one before a run is elided.
-const SPAN = 2;
-
-/**
- * The page numbers to offer: `1 … 4 5 [6] 7 8 … 26`, `null` being a gap. A run is elided only
- * when that saves a step: one hidden page is printed rather than replaced by an ellipsis.
- */
-export function pageWindow(current: number, last: number): (number | null)[] {
-  const want = new Set<number>([1, last]);
-  for (let p = current - SPAN; p <= current + SPAN; p++) if (p >= 1 && p <= last) want.add(p);
-  const out: (number | null)[] = [];
-  for (const p of [...want].sort((a, b) => a - b)) {
-    const prev = out.at(-1);
-    if (typeof prev === "number" && p - prev > 1) out.push(p - prev === 2 ? p - 1 : null);
-    out.push(p);
-  }
-  return out;
 }

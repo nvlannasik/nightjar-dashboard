@@ -5,8 +5,8 @@ import { destOf, groupsFor, NAV, TABS, tabOf } from "./nav";
 describe("nav", () => {
   it("a role sees the groups it may open", () => {
     expect(groupsFor("read_only").map((g) => g.label)).toEqual(["Monitor", "Infrastructure"]);
-    expect(groupsFor("developer").map((g) => g.label)).toEqual(["Monitor", "Infrastructure"]);
-    expect(groupsFor("admin").map((g) => g.label)).toEqual(["Monitor", "Infrastructure", "Admin"]);
+    expect(groupsFor("developer").map((g) => g.label)).toEqual(["Monitor", "Infrastructure", "Agent"]);
+    expect(groupsFor("admin").map((g) => g.label)).toEqual(["Monitor", "Infrastructure", "Agent", "Admin"]);
   });
   it("an address belongs to one destination; a draft is under Postmortems; the account and strangers to none", () => {
     expect(destOf("/")?.label).toBe("Overview");
@@ -19,6 +19,11 @@ describe("nav", () => {
     expect(destOf("/nodes/c/dev")?.label).toBe("Hosts");
     expect(destOf("/nodes/h/node-b")?.label).toBe("Hosts");
     expect(destOf("/users")).toMatchObject({ label: "Users", min: "admin" });
+    // the longest address wins: the conversations are not a page of the alert memory
+    expect(destOf("/memory")).toMatchObject({ label: "Alert memory", min: "developer" });
+    expect(destOf("/memory/alert")?.label).toBe("Alert memory");
+    expect(destOf("/memory/threads")?.label).toBe("Conversations");
+    expect(destOf("/memory/threads/1797920640.104529")).toMatchObject({ label: "Conversations", min: "developer" });
     expect(destOf("/incidentsx")).toBeNull();
     expect(destOf("/account")).toBeNull();
     expect(destOf("/nowhere")).toBeNull();
@@ -28,7 +33,7 @@ describe("nav", () => {
     expect(tabOf("/")).toBe("/");
     expect(tabOf("/incidents/42")).toBe("/incidents");
     expect(tabOf("/nodes/h/node-b")).toBe("/nodes");
-    expect(["/digests", "/postmortems", "/incidents/42/postmortem", "/users", "/account", "/more", "/nowhere"].map(tabOf)).toEqual(Array(7).fill("/more"));
+    expect(["/digests", "/postmortems", "/incidents/42/postmortem", "/users", "/account", "/more", "/nowhere", "/memory", "/memory/threads/1.2"].map(tabOf)).toEqual(Array(9).fill("/more"));
   });
   it("every tab is a destination, and no address is listed twice", () => {
     const to = NAV.flatMap((g) => g.items.map((d) => d.to));

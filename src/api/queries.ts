@@ -117,3 +117,22 @@ export function useClusterModel(name: string, enabled = true) {
   }, [enabled, data, refetch]);
   return { ...q, waiting: q.data === undefined ? q.isPending : q.data.model === null && count <= MODEL_ASKS };
 }
+
+// The agent's memory: for developers and admins only. The pages sit under RequireRole, so a reader's session never asks (a 403 would
+// replace the whole page with Forbidden). The list keeps its previous page while the next one loads, like the incident list.
+export type MemoryQuery = NonNullable<operations["listMemoryKeys"]["parameters"]["query"]>;
+
+export function useMemoryKeys(query: MemoryQuery) {
+  const params = { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)), page: query.page ?? 1 } as MemoryQuery;
+  return useQuery({ queryKey: ["memory", "keys", params], queryFn: () => call(api.GET("/memory/alerts", { params: { query: params } })), placeholderData: keepPreviousData, ...live });
+}
+
+/** One alert key's sources and the text the model reads first. `ns` null is the key with no namespace, which is not "any namespace". */
+export const useMemoryKey = (name: string, ns: string | null) =>
+  useQuery({ queryKey: ["memory", "key", name, ns], queryFn: () => call(api.GET("/memory/alerts/key", { params: { query: { name, ...(ns === null ? {} : { ns }) } } })), ...live });
+
+export const useThreads = () => useQuery({ queryKey: ["memory", "threads"], queryFn: () => call(api.GET("/memory/threads")), ...live });
+
+/** `enabled` is false for a timestamp that cannot be one: the address says "not found" without asking. */
+export const useThread = (ts: string, enabled: boolean) =>
+  useQuery({ queryKey: ["memory", "thread", ts], enabled, queryFn: () => call(api.GET("/memory/threads/{ts}", { params: { path: { ts } } })), ...live });

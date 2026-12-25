@@ -12,6 +12,7 @@ import { SceneBones } from "../ui/read";
 import { Scene } from "../ui/scene";
 import { CannotOpen } from "./CannotOpen";
 import { Account } from "../pages/Account";
+import { AlertMemory } from "../pages/AlertMemory";
 import { Digests } from "../pages/Digests";
 import { Incident } from "../pages/Incident";
 import { Host } from "../pages/Host";
@@ -104,6 +105,7 @@ const routes: RouteObject[] = [
                 { path: "nodes/h/:host", element: <Host /> },
                 { path: "topology", element: <Suspense fallback={<TopologyLoading />}><Topology /></Suspense> },
                 { path: "cluster", element: <Suspense fallback={<ClusterLoading />}><Cluster /></Suspense> },
+                { path: "memory", element: <RequireRole min="developer"><AlertMemory /></RequireRole> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },

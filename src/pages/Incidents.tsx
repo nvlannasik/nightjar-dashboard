@@ -5,11 +5,11 @@ import { useChanged } from "../lib/useChanged";
 import { useNow } from "../lib/useNow";
 import { Live, Page, PageHead, Split } from "../ui/page";
 import { Bone, Empty, Read, RowBones } from "../ui/read";
+import { Pager } from "../ui/pager";
 import { Scene } from "../ui/scene";
 import { Seg } from "../ui/seg";
 import { FilterBar } from "./incidents/FilterBar";
 import { IncidentRows } from "./incidents/IncidentRows";
-import { Pager } from "./incidents/Pager";
 import { Preview } from "./incidents/Preview";
 import { incidentsHref, parseFilters, toApi, toSearch } from "./incidents/filters";
 import type { Filters } from "./incidents/filters";
@@ -62,7 +62,7 @@ export function Incidents() {
             ) : (
               <>
                 <IncidentRows rows={page.items} now={now} clusters={page.clusters.length > 1} changed={changed} current={wide ? pointed : undefined} onPoint={point} onLeave={leave} />
-                <Pager pending={pending} f={f} rows={page.items.length} total={page.total} capped={page.capped} hasMore={page.has_more} />
+                <Pager pending={pending} page={f.page} to={(n) => incidentsHref({ ...f, page: n })} noun="incident" rows={page.items.length} total={page.total} capped={page.capped} hasMore={page.has_more} />
               </>
             )}
           </Read>

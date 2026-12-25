@@ -6,7 +6,7 @@ export type Dest = { to: string; label: string; icon: IconName };
 export type Group = { label: string; min: Role; items: Dest[] };
 
 // Every destination, once. The rail, the tabs, More, the finder and the pages that say no all read this;
-// a group that comes later (Infrastructure, Agent) is one entry here and nothing else.
+// a group that comes later is one entry here and nothing else.
 export const NAV: Group[] = [
   { label: "Monitor", min: "read_only", items: [
     { to: "/", label: "Overview", icon: "overview" },
@@ -18,6 +18,10 @@ export const NAV: Group[] = [
     { to: "/nodes", label: "Hosts", icon: "hosts" },
     { to: "/topology", label: "Topology", icon: "topology" },
     { to: "/cluster", label: "Cluster", icon: "cluster" },
+  ] },
+  { label: "Agent", min: "developer", items: [
+    { to: "/memory", label: "Alert memory", icon: "memory" },
+    { to: "/memory/threads", label: "Conversations", icon: "conversations" },
   ] },
   { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: "users" }] },
 ];
@@ -36,7 +40,9 @@ const DRAFT = /^\/incidents\/[^/]+\/postmortem(\/|$)/;
 /** The destination an address belongs to, or null (the account, More, a page that does not exist). */
 export function destOf(path: string): (Dest & { min: Role }) | null {
   if (DRAFT.test(path)) return all().find((d) => d.to === "/postmortems") ?? null;
-  return all().find((d) => (d.to === "/" ? path === "/" : path === d.to || path.startsWith(`${d.to}/`))) ?? null;
+  // The longest address wins: /memory/threads is Conversations, not a page of /memory.
+  const own = all().filter((d) => (d.to === "/" ? path === "/" : path === d.to || path.startsWith(`${d.to}/`)));
+  return own.sort((a, b) => b.to.length - a.to.length)[0] ?? null;
 }
 
 /** The tab an address is under: its own, else More. */

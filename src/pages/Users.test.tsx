@@ -33,7 +33,7 @@ describe("the list", () => {
     api();
     await open();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Three people can sign in");
-    expect(screen.getByText("A reader sees incidents, postmortems, digests, hosts, and what runs in the clusters. A developer also sees how the agent worked on an incident. An admin also approves fixes and manages accounts.")).toBeInTheDocument();
+    expect(screen.getByText("A reader sees incidents, postmortems, digests, hosts, and what runs in the clusters. A developer also sees how the agent worked on an incident, the alert memory and the conversations it holds. An admin also approves fixes and manages accounts.")).toBeInTheDocument();
     expect(document.title).toBe("Users · Nightjar");
     expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["User", "Email", "Role", "Last signed in", "Actions"]);
     expect(screen.getByRole("button", { name: "Add a user" })).toBeInTheDocument();
@@ -167,7 +167,7 @@ describe("adding a user", () => {
     expect(radios.map((r) => r.getAttribute("aria-labelledby") && document.getElementById(r.getAttribute("aria-labelledby")!)?.textContent)).toEqual(["Reader", "Developer", "Admin"]);
     expect(radios[0]).toBeChecked();
     expect(within(d).getByText("Sees incidents, postmortems, digests, hosts, and what runs in the clusters.")).toBeInTheDocument();
-    expect(within(d).getByText("Also sees how the agent worked on an incident.")).toBeInTheDocument();
+    expect(within(d).getByText("Also sees how the agent worked on an incident, the alert memory and the conversations it holds.")).toBeInTheDocument();
     expect(within(d).getByText("Also approves fixes and manages users.")).toBeInTheDocument();
   });
   it("copies the password with a button, and says so", async () => {

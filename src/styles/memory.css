@@ -1,0 +1,2 @@
+/* What the agent remembers: the facts of a row, and the conversations (what a message holds, a call, a result). */
+.nj-row > .nj-row__fact { flex: 1 0 150px; min-width: 0; overflow-wrap: anywhere; }
