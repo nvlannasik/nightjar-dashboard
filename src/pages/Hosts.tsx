@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { useHosts } from "../api/queries";
 import { fmtElapsed } from "../lib/format";
@@ -62,13 +63,15 @@ export function Hosts() {
   const q = useHosts();
   const group = useSearchParams()[0].get("group");
   const fleet = q.data;
+  // The agent keeps an answer for a few seconds, so what "Try now" brings back is not "read just now": it is asked again, and answered at that time.
+  const [again, setAgain] = useState(false);
   return (
     <>
-      <PageHead crumbs={["Hosts"]} live={fleet && <Live word="Read" at={q.dataUpdatedAt} failed={q.isError} />}>
+      <PageHead crumbs={["Hosts"]} live={fleet && <Live word={again ? "Asked again" : "Read"} at={q.dataUpdatedAt} failed={q.isError} />}>
         {fleet && <Switch fleet={fleet} group={scopeOf(fleet, group).group} />}
       </PageHead>
       <Read query={q} what="The hosts" loading={<SceneBones label="Reading the clusters" />}>
-        {(f) => <Body fleet={f} group={group} busy={q.isFetching} retry={() => void q.refetch()} />}
+        {(f) => <Body fleet={f} group={group} busy={q.isFetching} retry={() => { setAgain(true); void q.refetch(); }} />}
       </Read>
     </>
   );

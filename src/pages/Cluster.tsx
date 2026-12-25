@@ -43,7 +43,7 @@ function Body({ name, inv, git }: { name: string; inv: S["Inventory"]; git: Git 
   const [said, setSaid] = useState("");
   if (git.state !== seen) {
     setSeen(git.state);
-    if (seen === "reading") setSaid(git.state === "read" ? "Where each workload is declared in Git is shown now." : "Git was not read.");
+    if (seen === "reading") setSaid(git.state === "read" && git.model.snapshot.repo_revision !== null ? "Where each workload is declared in Git is shown now." : "Git was not read.");
   }
   const status = <p className="nj-sr" role="status">{said}</p>;
   // A link to a row of the table (from the picture, the map, "18 more") scrolls to it: the browser does not for a move inside the page.

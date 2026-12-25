@@ -76,6 +76,14 @@ describe("a model that is not there yet", () => {
     expect(asks(seen)).toBe(3);
   });
 
+  it("a model that comes without the repository does not announce that Git is shown", async () => {
+    let n = 0;
+    await open({ model: () => json(200, ++n < 2 ? noModelYet : { model: modelNoRepo }) });
+    await advance(5500);
+    await waitFor(() => expect(document.querySelector("p.nj-sr[role=status]")).toHaveTextContent("Git was not read."));
+    expect(document.querySelector("p.nj-sr[role=status]")).not.toHaveTextContent("is shown now");
+  });
+
   it("asks at most twelve times more, and then says Git was not read", async () => {
     const { seen } = await open({ model: () => json(200, noModelYet) });
     for (let i = 0; i < 14; i++) await advance(5000);

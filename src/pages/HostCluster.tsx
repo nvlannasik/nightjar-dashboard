@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams } from "react-router";
 import { useClusterHosts } from "../api/queries";
 import { Button } from "../ui/button";
@@ -106,11 +107,12 @@ export const HostCluster = () => <Cluster key={useParams().cluster} cluster={use
 function Cluster({ cluster }: { cluster: string }) {
   const q = useClusterHosts(cluster);
   const g = q.data?.group;
+  const [again, setAgain] = useState(false);
   return (
     <>
-      <PageHead crumbs={[{ label: "Hosts", to: "/nodes" }, cluster]} live={g && <Live word="Read" at={q.dataUpdatedAt} failed={q.isError} />} />
+      <PageHead crumbs={[{ label: "Hosts", to: "/nodes" }, cluster]} live={g && <Live word={again ? "Asked again" : "Read"} at={q.dataUpdatedAt} failed={q.isError} />} />
       <Read query={q} what="The cluster" loading={<SceneBones label="Reading the cluster" />} notFound={<NotFoundHere what={`There is no cluster called ${cluster}.`} name={cluster} />}>
-        {(d) => <Body key={d.group.name} g={d.group} unread={d.unread} busy={q.isFetching} retry={() => void q.refetch()} />}
+        {(d) => <Body key={d.group.name} g={d.group} unread={d.unread} busy={q.isFetching} retry={() => { setAgain(true); void q.refetch(); }} />}
       </Read>
     </>
   );

@@ -90,6 +90,9 @@ describe("the fleet", () => {
     const before = seen.filter((s) => s.path === "/hosts").length;
     await userEvent.click(within(p as HTMLElement).getByRole("button", { name: "Try now" }));
     await waitFor(() => expect(seen.filter((s) => s.path === "/hosts").length).toBe(before + 1));
+    // what comes back may be the agent's kept answer: it says it asked again, not that it read just now
+    await waitFor(() => expect(screen.getByText(/^Asked again (just now|\d+ seconds? ago)/)).toBeInTheDocument());
+    expect(screen.queryByText(/^Read /)).toBeNull();
     // that line of `unread` is said by the panel, not again
     expect(screen.queryByText("Not everything could be read")).toBeNull();
   });
