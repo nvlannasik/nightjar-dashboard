@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "../api/schema";
 import { NOW, openCount } from "../test/fixtures";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
-import { people, peopleMany, peopleNone, peopleOpen, peopleReal } from "../test/people";
+import { people, peopleLeft, peopleMany, peopleNone, peopleOpen, peopleReal } from "../test/people";
 
 type P = components["schemas"]["People"];
 
@@ -30,7 +30,7 @@ const rowOf = (name: string) => rows("Everyone the agent knows").find((r) => wit
 describe("the sentence", () => {
   it("says who can approve a fix in Slack and on the dashboard, and the lede keeps People apart from Users", async () => {
     await open();
-    expect(h1()).toHaveTextContent("One person can approve a fix in Slack and the two admins of this dashboard");
+    expect(h1()).toHaveTextContent("One person in Slack and the two admins of this dashboard can approve a fix");
     expect(document.title).toBe("People · Nightjar");
     expect(document.querySelector(".nj-scene__lede")).toHaveTextContent("These lists live in the agent's settings and decide what it listens to in Slack. Accounts for this dashboard are under Users.");
     expect(document.querySelector(".nj-bad")).toBeNull();
@@ -49,7 +49,7 @@ describe("who may do what", () => {
     expect(table("Who may do what").getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Permission", "Who", "Set by"]);
     expect(rows("Who may do what").map(cells)).toEqual([
       ["Approve or reject a fix in Slack", "1 person", "SLACK_APPROVER_USERS"],
-      ["Ask the agent something", "4 people, on-call and approvers included", "SLACK_ALLOWED_USERS"],
+      ["Ask the agent something or confirm a cause", "2 people, on-call and approvers included, of 4 on the list: one has left Slack and one is not known to Slack", "SLACK_ALLOWED_USERS"],
       ["Get paged when the agent is unsure", "2 people", "SLACK_ONCALL_USERS"],
       ["Approve or reject on the dashboard", "2 people", "the role Admin"],
     ]);
@@ -64,13 +64,20 @@ describe("who may do what", () => {
   it("what the API sent when Slack did not answer: the on-call list stands in, the people who may ask are not limited", async () => {
     await open(peopleReal);
     expect(rows("Who may do what").map((r) => cells(r)[1])).toEqual(["2 people, from the on-call list", "Anyone in Slack", "2 people", "1 person"]);
+    // the people stand in the on-call setting, and the approvers' setting is the one that is empty
+    expect(cells(rows("Who may do what")[0]!)[2]).toBe("SLACK_ONCALL_USERS while SLACK_APPROVER_USERS is empty");
+  });
+  it("somebody who left and an id Slack does not know are not counted among those who can approve, in the title and in the row", async () => {
+    await open(peopleLeft);
+    expect(h1()).toHaveTextContent("One person in Slack and the two admins of this dashboard can approve a fix");
+    expect(cells(rows("Who may do what")[0]!)[1]).toBe("1 person, of 3 on the list: one has left Slack and one is not known to Slack");
   });
 });
 
 describe("everyone the agent knows", () => {
   it("a person: name, handle and title, what they may do as marks with words, the decisions, and the last approval", async () => {
     await open();
-    expect(table("Everyone the agent knows").getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Person", "On call", "Approves", "Asks", "Decisions, 30 days", "Last approval"]);
+    expect(table("Everyone the agent knows").getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Person", "On call", "Approves", "Asks", "Decisions, 30 days", "Last approval, 30 days"]);
     const rina = rowOf("Rina Example");
     expect(who(rina)).toBe("Rina Example@rina, Site reliability");
     expect(within(rina).getByRole("rowheader").querySelector(".nj-face")).toHaveTextContent(/^R$/);
@@ -101,9 +108,30 @@ describe("everyone the agent knows", () => {
   it("somebody who decided and is on no list says so", async () => {
     await open();
     const row = rows("Everyone the agent knows").find((r) => within(r).queryByRole("rowheader", { name: /U0EXAMPLE5/ }))!;
-    expect(who(row)).toBe("U0EXAMPLE5on no list");
+    expect(who(row)).toBe("U0EXAMPLE5No Slack profile, on no list");
     expect(facts(row).slice(0, 4)).toEqual(["no", "no", "no", "1 approved"]);
     expect(facts(row)[4]).toBe("18d ago");
+  });
+  it("somebody who left and an id Slack does not know can neither approve nor ask, though the lists still hold them", async () => {
+    await open(peopleLeft);
+    const jun = rowOf("Jun Sample");
+    expect(who(jun)).toBe("Jun Sampleleft Slack");
+    expect(facts(jun).slice(0, 3)).toEqual(["no", "no", "no"]);
+    const nameless = rows("Everyone the agent knows").find((r) => within(r).queryByRole("rowheader", { name: /U0EXAMPLE9/ }))!;
+    expect(who(nameless)).toBe("U0EXAMPLE9No Slack profile");
+    expect(facts(nameless).slice(0, 3)).toEqual(["no", "no", "no"]);
+    expect(facts(rowOf("Rina Example")).slice(0, 3)).toEqual(["yes", "yes", "yes"]);
+  });
+  it("with a reason for the missing names, a nameless id is no stranger: it counts and has no 'No Slack profile'", async () => {
+    await open({ ...peopleLeft, names_error: "timeout" });
+    const nameless = rows("Everyone the agent knows").find((r) => within(r).queryByRole("rowheader", { name: /U0EXAMPLE9/ }))!;
+    expect(who(nameless)).toBe("U0EXAMPLE9");
+    expect(facts(nameless).slice(0, 3)).toEqual(["no", "yes", "yes"]);
+  });
+  it("when the rule is open, somebody who left still cannot approve or ask", async () => {
+    const left = { ...peopleLeft.members[1]!, listed: false, approver: false };
+    await open({ ...peopleOpen, names_error: null, members: [left] });
+    expect(facts(rowOf("Jun Sample")).slice(0, 3)).toEqual(["no", "no", "no"]);
   });
   it("an approval with no time recorded is not a time", async () => {
     await open({ ...people, members: [{ ...people.members[1]!, last_approval: null }] });
@@ -147,8 +175,12 @@ describe("everyone the agent knows", () => {
 
 describe("why there are no names", () => {
   it("is said in words, above the people, when the agent gives a reason", async () => {
-    await open(peopleOpen);
+    await open({ ...peopleOpen, members: [{ ...peopleOpen.members[0]!, listed: true, approver: true }] });
     expect(screen.getByText("Some names could not be read: the agent's Slack app is not allowed to read names. Those people show as their ids.")).toBeInTheDocument();
+  });
+  it("is not said when every listed person has a name, whatever the code", async () => {
+    await open({ ...people, names_error: "timeout", members: people.members.slice(0, 3) });
+    expect(screen.queryByText(/could not be read/)).toBeNull();
   });
   it("is not said when it gave none", async () => {
     await open();
@@ -159,14 +191,15 @@ describe("why there are no names", () => {
 describe("things to tidy", () => {
   it("name what the data proves and are counted in the title", async () => {
     await open();
-    const sec = screen.getByRole("heading", { level: 2, name: "Two things to tidy" }).closest(".nj-panel")!;
+    const sec = screen.getByRole("heading", { level: 2, name: "Three things to tidy" }).closest(".nj-panel")!;
     expect(sec).toHaveTextContent("Tari Placeholder has left Slack and is still on the list of people who may ask.");
+    expect(sec).toHaveTextContent("U0EXAMPLE4 is on the list of people who may ask, and Slack knows nobody by that id.");
     expect(sec).toHaveTextContent("U0EXAMPLE5 decided 1 fix in the last 30 days and is on no list.");
   });
   it("one is 'One thing', and with none the section is not there", async () => {
     await open({ ...people, members: people.members.slice(0, 3) });
     expect(screen.getByRole("heading", { level: 2, name: "One thing to tidy" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "Two things to tidy" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Three things to tidy" })).toBeNull());
   });
   it("is left out when the data proves nothing", async () => {
     await open(peopleReal);

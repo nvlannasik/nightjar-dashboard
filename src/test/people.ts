@@ -71,3 +71,14 @@ export const peopleMany: S["People"] = {
     member("U0EXAMPLE99", { listed: false, rejected: 1 }),
   ],
 };
+
+/** Three names on the approvers' list: one in Slack, one who left, one that Slack knows nobody by. Slack answered for every name. */
+export const peopleLeft: S["People"] = {
+  policy: policy({ approve: rule({ setting: "SLACK_APPROVER_USERS", count: 3 }), mention: rule({ setting: "SLACK_ALLOWED_USERS", count: 3 }), paged: rule({ setting: "SLACK_ONCALL_USERS", count: 1 }) }),
+  names_error: null,
+  members: [
+    member("U0EXAMPLE1", { name: "Rina Example", handle: "rina", on_call: true, approver: true, approved: 4, last_approval: "2026-12-22T06:00:00Z" }),
+    member("U0EXAMPLE6", { name: "Jun Sample", deactivated: true, approver: true, approved: 2, last_approval: "2026-12-10T06:00:00Z" }),
+    member("U0EXAMPLE9", { approver: true }),
+  ],
+};

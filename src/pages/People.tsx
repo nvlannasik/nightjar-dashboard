@@ -8,7 +8,7 @@ import { Empty, Read } from "../ui/read";
 import { Scene } from "../ui/scene";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../ui/table";
 import { Members } from "./people/Members";
-import { namesNote, policyRows, tidy, titleOf } from "./people/words";
+import { isDashboard, namesNote, policyRows, tidy, titleOf } from "./people/words";
 
 const LEDE = "These lists live in the agent's settings and decide what it listens to in Slack. Accounts for this dashboard are under Users.";
 
@@ -22,7 +22,7 @@ export function People() {
       <Read query={q} what="The people">
         {(p) => {
           const open = p.policy.approve.open;
-          const note = namesNote(p.names_error);
+          const note = p.members.some((m) => m.listed && m.name === null && !isDashboard(m.id)) ? namesNote(p.names_error) : null;
           const todo = tidy(p);
           return (
             <>
@@ -37,7 +37,7 @@ export function People() {
                           <TableRowHead>{r.what}</TableRowHead>
                           <TableCell label="Who"><span className={r.open ? "nj-bad nj-medium" : undefined}>{r.who}</span></TableCell>
                           <TableCell label="Set by">
-                            {r.setting === null ? "the role Admin" : <><span className="nj-mono" translate="no">{r.setting}</span>{r.open && <span className="nj-muted nj-small"> is empty</span>}</>}
+                            {r.setting === null ? "the role Admin" : <><span className="nj-mono" translate="no">{r.setting}</span>{r.open && <span className="nj-muted nj-small"> is empty</span>}{r.whileEmpty && <span className="nj-muted nj-small"> while <span className="nj-mono" translate="no">{r.whileEmpty}</span> is empty</span>}</>}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -48,7 +48,7 @@ export function People() {
                   {note && <p className="nj-stale">{note}</p>}
                   {p.members.length === 0
                     ? <Empty title="Nobody is on a list and nobody has decided a fix in the last 30 days">Set the lists in the agent's settings to say who may approve, ask and be paged.</Empty>
-                    : <Members members={p.members} policy={p.policy} now={now} />}
+                    : <Members members={p.members} policy={p.policy} namesError={p.names_error} now={now} />}
                 </Section>
                 {todo.length > 0 && (
                   <div className="nj-panel">

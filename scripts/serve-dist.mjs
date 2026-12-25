@@ -54,7 +54,7 @@ const users = [me,
 // 24 before it, as the API returns them) with the same counts cycled, so each range link shows
 // something different.
 const night = process.env.OVERVIEW || "drawn";
-const STATES = ["drawn", "real", "empty", "one", "twelve", "spike", "openfail", "ovfail"];
+const STATES = ["drawn", "real", "empty", "one", "twelve", "spike", "openfail", "ovfail", "left"];
 if (!STATES.includes(night)) throw new Error(`OVERVIEW must be one of ${STATES.join(", ")}, got ${night}`);
 const needsMany = [ov.needsRow, { ...ov.needsRow, id: 211, progress: { stage: "needs_you", until: new Date(Date.parse(fx.NOW) + 7 * 60_000).toISOString() } },
   { ...ov.needsRow, id: 212, progress: { stage: "needs_you", until: new Date(Date.parse(fx.NOW) + 20 * 60_000).toISOString() } }];
@@ -208,7 +208,7 @@ function fixtureApi(method, url) {
   switch (true) {
     case path === "/auth/me": return [200, { user: me, csrf_token: "t" }];
     case path === "/users": return [200, { items: users }];
-    case path === "/people": return role !== "admin" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : [200, { real: pp.peopleReal, empty: pp.peopleOpen, twelve: pp.peopleMany }[night] ?? pp.people];
+    case path === "/people": return role !== "admin" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : [200, { real: pp.peopleReal, empty: pp.peopleOpen, left: pp.peopleLeft, twelve: pp.peopleMany }[night] ?? pp.people];
     case path === "/overview": return night === "ovfail" ? [503, UNAVAILABLE] : [200, overviewFor(url.searchParams.get("range") || "30d")];
     case path === "/incidents": return night === "openfail" && url.searchParams.get("state") === "open" ? [503, UNAVAILABLE] : [200, incidents(url.searchParams)];
     case path === "/incidents/open-count": return [200, { count: { real: 0, empty: 0, one: 1, twelve: 12 }[night] ?? 3, capped: false }];

@@ -3,7 +3,7 @@ import { Icon } from "../../ui/icon";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "../../ui/table";
 import { When } from "../../ui/time";
 import { initials } from "./initials";
-import { called, isDashboard } from "./words";
+import { called, inSlack, isDashboard, unknownToSlack } from "./words";
 
 type M = components["schemas"]["Member"];
 type Policy = components["schemas"]["PeoplePolicy"];
@@ -21,11 +21,11 @@ function Last({ m, now }: { m: M; now: Date }) {
 }
 
 /** What stands under the name: the handle and the title as Slack gave them, then what the lists say of the person. */
-const under = (m: M): string =>
-  [m.handle && `@${m.handle}`, m.title, m.deactivated && "left Slack", !m.listed && !isDashboard(m.id) && "on no list"].filter(Boolean).join(", ");
+const under = (m: M, namesError: string | null): string =>
+  [m.handle && `@${m.handle}`, m.title, m.deactivated && "left Slack", unknownToSlack(m, namesError) && "No Slack profile", !m.listed && !isDashboard(m.id) && "on no list"].filter(Boolean).join(", ");
 
-function Person({ m }: { m: M }) {
-  const sub = under(m);
+function Person({ m, namesError }: { m: M; namesError: string | null }) {
+  const sub = under(m, namesError);
   return (
     <span className="nj-person">
       <span className="nj-face" aria-hidden="true">{initials(m.name ?? m.id)}</span>
@@ -37,27 +37,27 @@ function Person({ m }: { m: M }) {
   );
 }
 
-/** Whether this person may do it, from what the agent says of the rule: an open rule is open to everyone in Slack, and a dashboard account is no Slack user. */
-const mayAsk = (m: M, p: Policy): boolean => !isDashboard(m.id) && (p.mention.open || m.allowed || m.on_call || m.approver);
-const mayApprove = (m: M, p: Policy): boolean => m.approver || (!isDashboard(m.id) && p.approve.open);
+/** Whether this person may do it, from what the agent says of the rule: an open rule is open to everyone in Slack, a dashboard account is no Slack user, and somebody who left or is unknown to Slack can do neither. */
+const mayAsk = (m: M, p: Policy, e: string | null): boolean => !isDashboard(m.id) && inSlack(m, e) && (p.mention.open || m.allowed || m.on_call || m.approver);
+const mayApprove = (m: M, p: Policy, e: string | null): boolean => (isDashboard(m.id) ? m.approver : inSlack(m, e) && (m.approver || p.approve.open));
 
-export function Members({ members, policy, now }: { members: M[]; policy: Policy; now: Date }) {
+export function Members({ members, policy, namesError, now }: { members: M[]; policy: Policy; namesError: string | null; now: Date }) {
   return (
     <Table label="Everyone the agent knows">
       <TableHeader>
         <TableRow>
-          <TableHead>Person</TableHead><TableHead>On call</TableHead><TableHead>Approves</TableHead><TableHead>Asks</TableHead><TableHead>Decisions, 30 days</TableHead><TableHead>Last approval</TableHead>
+          <TableHead>Person</TableHead><TableHead>On call</TableHead><TableHead>Approves</TableHead><TableHead>Asks</TableHead><TableHead>Decisions, 30 days</TableHead><TableHead>Last approval, 30 days</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {members.map((m) => (
           <TableRow key={m.id}>
-            <TableRowHead><Person m={m} /></TableRowHead>
+            <TableRowHead><Person m={m} namesError={namesError} /></TableRowHead>
             <TableCell label="On call"><Yes yes={m.on_call} /></TableCell>
-            <TableCell label="Approves"><Yes yes={mayApprove(m, policy)} /></TableCell>
-            <TableCell label="Asks"><Yes yes={mayAsk(m, policy)} /></TableCell>
+            <TableCell label="Approves"><Yes yes={mayApprove(m, policy, namesError)} /></TableCell>
+            <TableCell label="Asks"><Yes yes={mayAsk(m, policy, namesError)} /></TableCell>
             <TableCell label="Decisions, 30 days">{decisions(m) || <span className="nj-muted">none</span>}</TableCell>
-            <TableCell label="Last approval"><Last m={m} now={now} /></TableCell>
+            <TableCell label="Last approval, 30 days"><Last m={m} now={now} /></TableCell>
           </TableRow>
         ))}
       </TableBody>
