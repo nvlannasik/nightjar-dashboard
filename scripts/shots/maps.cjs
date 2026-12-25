@@ -154,8 +154,8 @@ async function maps(b, base) {
       if ((await page.evaluate(() => location.search + location.hash)) === before) bad.push(`${c.name} took no ${touch ? "tap" : "click"} (${before})`);
     }, { context: { hasTouch: touch, isMobile: touch } });
   }
-  for (const path of ["/topology", "/cluster"]) {
-    await check(`map: a swipe on a card scrolls the page, and the card stays (${path})`, "light", 390, 844, async (page, bad) => {
+  for (const [w, h] of [[390, 844], [820, 1180], [844, 390]]) for (const path of ["/topology", "/cluster"]) {
+    await check(`map: a swipe on a card scrolls the page, and the card stays (${path})`, "light", w, h, async (page, bad) => {
       await page.goto(base + path);
       await ready(page);
       await page.evaluate(() => document.querySelector(".nj-map").scrollIntoView({ block: "center" }));
@@ -174,6 +174,7 @@ async function maps(b, base) {
       const b = await state();
       if (b.cards !== a.cards) bad.push("a swipe up on a card moved a card");
       if (!(b.y > a.y)) bad.push(`a swipe up on a card did not scroll the page (${a.y} -> ${b.y})`);
+      if (!(await page.evaluate(() => document.querySelector(".nj-map").hasAttribute("data-compact")))) return;
       const d = await page.evaluate(inView);
       await swipe(d.x, d.y, -100, 0);
       const e = await state();
