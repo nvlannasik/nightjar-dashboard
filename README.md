@@ -29,6 +29,9 @@ Node 26 (`.nvmrc`).
   (the sidebar, the phone's tabs, the finder, the router), `src/api` the client and its reads, `src/text` the
   rendering of text that a model or a log wrote (always as text, never as markup).
 
+`docs/parity.md` lists every address of the old dashboard against what answers it now, and what differs on purpose;
+`src/app/roles.test.tsx` is the table of every route against every role (a route without a row fails it).
+
 ## The rule for a new part
 
 1. A rule in the stylesheet it belongs to (`parts.css` for a part, `layout.css` for how the frame moves, ...),
