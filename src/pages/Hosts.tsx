@@ -9,7 +9,7 @@ import { Scene } from "../ui/scene";
 import { Seg } from "../ui/seg";
 import { blockMi, byAttention, fleetHeadline, fmtMi, hostTo, memoryHot, MACHINES, otherUnread, standing as standingOf, scopeOf, type Card, type Fleet as FleetData } from "./hosts/facts";
 import { HostTable } from "./hosts/HostTable";
-import { withNames } from "./hosts/Names";
+import { withNames } from "../ui/names";
 import { NotRead, UnreadLines } from "./hosts/Panels";
 
 /** Every host as blocks of memory: used and free, all hot when the host is critical about memory, hatched when it sent nothing. */

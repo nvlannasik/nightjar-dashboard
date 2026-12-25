@@ -13,7 +13,7 @@ import { NamespaceList } from "./cluster/NamespaceList";
 import { Night } from "./cluster/Night";
 import { pickNamespace } from "./cluster/pick";
 import { BareServices, GitAge, Workloads } from "./cluster/Workloads";
-import { withNames } from "./hosts/Names";
+import { withNames } from "../ui/names";
 import type { components } from "../api/schema";
 
 type S = components["schemas"];

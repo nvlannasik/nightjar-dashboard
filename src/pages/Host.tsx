@@ -10,7 +10,7 @@ import { Scene } from "../ui/scene";
 import { Week, type WeekPoint } from "../ui/week";
 import { doneOf, nothingHere, silenceNow } from "./hosts/done";
 import { fmtMi, noAgentFlag, reasonsOf, type Card } from "./hosts/facts";
-import { withNames } from "./hosts/Names";
+import { withNames } from "../ui/names";
 import { NotFoundHere } from "./hosts/NotFoundHere";
 import { Pane } from "./hosts/Pane";
 import { UnreadLines } from "./hosts/Panels";

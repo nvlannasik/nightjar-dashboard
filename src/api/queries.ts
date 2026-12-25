@@ -128,8 +128,8 @@ export function useMemoryKeys(query: MemoryQuery) {
 }
 
 /** One alert key's sources and the text the model reads first. `ns` null is the key with no namespace, which is not "any namespace". */
-export const useMemoryKey = (name: string, ns: string | null) =>
-  useQuery({ queryKey: ["memory", "key", name, ns], queryFn: () => call(api.GET("/memory/alerts/key", { params: { query: { name, ...(ns === null ? {} : { ns }) } } })), ...live });
+export const useMemoryKey = (name: string, ns: string | null, enabled = true) =>
+  useQuery({ queryKey: ["memory", "key", name, ns], enabled, queryFn: () => call(api.GET("/memory/alerts/key", { params: { query: { name, ...(ns === null ? {} : { ns }) } } })), ...live });
 
 export const useThreads = () => useQuery({ queryKey: ["memory", "threads"], queryFn: () => call(api.GET("/memory/threads")), ...live });
 

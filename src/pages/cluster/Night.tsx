@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { rowId } from "../../maps/cluster-graph";
 import { Fleet, type Standing } from "../../ui/fleet";
 import { Scene } from "../../ui/scene";
-import { withNames } from "../hosts/Names";
+import { withNames } from "../../ui/names";
 import { headline, isShort, lede, noWorkloadLede, podUnits, podsPerBlock, readyWords, stateOf, whenWords, MAX_BLOCKS, type Git, type Ns, type Wl } from "../../lib/cluster";
 
 /** What stands under a workload's name: how many pods are ready, or when it runs. */

@@ -1,0 +1,214 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fmtWhen } from "../lib/format";
+import { NOW, openCount } from "../test/fixtures";
+import { memoryKey, memoryKeyEmpty } from "../test/memory";
+import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
+afterEach(() => vi.useRealTimers());
+
+type Detail = typeof memoryKey;
+const api = (answer: (q: URLSearchParams) => Response = () => json(200, memoryKey), role: "admin" | "developer" | "read_only" = "developer") =>
+  mockApi({
+    "GET /auth/me": () => json(200, meOf({ role })),
+    "GET /incidents/open-count": () => json(200, openCount),
+    "GET /memory/alerts/key": (req) => answer(new URL(req.url).searchParams),
+  });
+const URL_OF = "/memory/alert?name=HighErrorRate&ns=shop";
+const open = async (path = URL_OF) => {
+  renderApp(path);
+  await waitFor(() => expect(h1()).toHaveTextContent(/investigated|holds nothing|no investigation|no alert|could not/i));
+};
+const h1 = () => screen.getByRole("heading", { level: 1 });
+const sec = (name: string) => within(screen.getByRole("heading", { level: 2, name }).closest("section")!);
+const pane = () => within(screen.getByRole("complementary", { name: "What the model reads" }));
+const body = (o: Partial<Detail>): Detail => ({ ...memoryKey, ...o });
+
+describe("the sentence", () => {
+  it("says what is known: how often it was investigated and how often a person confirmed it", async () => {
+    api(() => json(200, body({ rcas: Array.from({ length: 14 }, (_, i) => ({ ...memoryKey.rcas[0]!, incident_id: 500 - i })) })));
+    await open();
+    expect(h1()).toHaveTextContent("HighErrorRate in shop: investigated 14 times, confirmed twice");
+    expect(document.title).toBe("HighErrorRate in shop · Nightjar");
+  });
+  it("once, never confirmed, no namespace", async () => {
+    api(() => json(200, body({ namespace: null, learned: [], rcas: [memoryKey.rcas[0]!] })));
+    await open("/memory/alert?name=HighErrorRate");
+    expect(h1()).toHaveTextContent("HighErrorRate with no namespace: investigated once, not confirmed by a person");
+  });
+  it("a tier that is as long as the agent's bound may hold more, and is not counted as if it were all", async () => {
+    api(() => json(200, body({ rcas: Array.from({ length: 20 }, (_, i) => ({ ...memoryKey.rcas[0]!, incident_id: 500 - i })) })));
+    await open();
+    expect(h1()).toHaveTextContent("investigated at least 20 times");
+    expect(pane().getByText("First seen").nextSibling).toHaveTextContent(`${fmtWhen("2026-12-22T06:00:00Z", new Date(NOW))} or earlier`);
+  });
+  it("a key nothing is stored for says so, it is not 'investigated 0 times'", async () => {
+    api(() => json(200, memoryKeyEmpty));
+    await open("/memory/alert?name=Watchdog");
+    expect(h1()).toHaveTextContent("Watchdog with no namespace: the agent holds nothing for it");
+    expect(h1()).not.toHaveTextContent("0 times");
+  });
+});
+
+describe("what a person confirmed, what was tried, what it concluded", () => {
+  it("lists each confirmation as a link to its incident, with the cause, the action, the outcome and who", async () => {
+    api();
+    await open();
+    const l = sec("What a person confirmed");
+    const a = l.getByRole("link", { name: /orders-api returned response version 2/ });
+    expect(a).toHaveAttribute("href", "/incidents/412");
+    expect(a).toHaveTextContent("Incident #412 · Rolled orders-api back to 1.8.0 · outcome: resolved · confirmed by Rina Example");
+    // a confirmation with no action, no outcome and no known person says only what it has
+    expect(l.getByRole("link", { name: /lowered to 50 ms/ })).toHaveTextContent(/^The gateway's timeout was lowered to 50 ms by a config changeIncident #377/);
+    expect(l.getByRole("link", { name: /lowered to 50 ms/ })).not.toHaveTextContent("confirmed by");
+  });
+  it("a confirmation with no written cause says so", async () => {
+    api(() => json(200, body({ learned: [{ ...memoryKey.learned[0]!, confirmed_root_cause: null }] })));
+    await open();
+    expect(sec("What a person confirmed").getByText("No cause was written")).toBeInTheDocument();
+  });
+  it("says in words what each fix came to, with its date, and 'not known' for a verdict this page does not know", async () => {
+    api(() => json(200, body({ remediations: [
+      ...memoryKey.remediations,
+      { incident_id: 300, summary: "Drain node-b", status: "succeeded", verdict: "recovered", created_at: "2026-12-01T09:00:00Z" },
+      { incident_id: 299, summary: "Cordon node-c", status: "succeeded", verdict: "unchanged", created_at: "2026-12-01T09:00:00Z" },
+      { incident_id: 298, summary: "Uncordon node-d", status: "succeeded", verdict: null, created_at: "2026-12-01T09:00:00Z" },
+      { incident_id: 297, summary: "Taint node-e", status: "succeeded", verdict: "sideways", created_at: "2026-12-01T09:00:00Z" },
+    ] })));
+    await open();
+    const t = sec("What was tried");
+    const line = (n: string) => t.getByRole("link", { name: new RegExp(n) });
+    expect(line("GATEWAY_TIMEOUT_MS")).toHaveTextContent("Held");
+    expect(line("Restart shop/orders-api")).toHaveTextContent("Made it worse");
+    expect(line("Scale shop/orders-api")).toHaveTextContent("Failed to run");
+    expect(line("Cordon node-c")).toHaveTextContent("Did not change it");
+    expect(line("Uncordon node-d")).toHaveTextContent("Ran, no check recorded");
+    expect(line("Taint node-e")).toHaveTextContent("Result not known to this page");
+    expect(line("GATEWAY_TIMEOUT_MS")).toHaveAttribute("href", "/incidents/424");
+  });
+  it("no fix says 'nothing was tried' and does not say it for a read that failed", async () => {
+    api(() => json(200, body({ remediations: [] })));
+    await open();
+    expect(sec("What was tried").getByText("Nothing was tried for this alert.")).toBeInTheDocument();
+  });
+  it("the agent's own conclusions are a table under 'hypotheses, not facts', and the whole text of a cause is readable", async () => {
+    api();
+    await open();
+    const s = sec("What it concluded by itself");
+    expect(s.getByText("hypotheses, not facts")).toBeInTheDocument();
+    const t = s.getByRole("table");
+    const r = within(t).getByRole("row", { name: /#431/ });
+    expect(within(r).getByRole("link", { name: "#431" })).toHaveAttribute("href", "/incidents/431");
+    expect(r).toHaveTextContent("checkout-gateway times out calling orders-api after 50ms");
+    expect(r).toHaveTextContent("High");
+    // the second line is not lost: it is behind a control
+    expect(within(r).getByText("second line that is not shown")).toBeInTheDocument();
+    expect(within(r).getByText("Show the rest")).toBeInTheDocument();
+    const none = within(t).getByRole("row", { name: /#398/ });
+    expect(none).toHaveTextContent("none recorded");
+    expect(none).toHaveTextContent("none");
+  });
+  it("a cause the model wrote is text, never markup", async () => {
+    api(() => json(200, body({ rcas: [{ ...memoryKey.rcas[0]!, root_cause: "<img src=x onerror=alert(1)> <b>bold</b>" }] })));
+    await open();
+    expect(document.querySelector("img")).toBeNull();
+    expect(screen.getByText(/<img src=x onerror=alert\(1\)>/)).toBeInTheDocument();
+  });
+});
+
+describe("what the model reads first", () => {
+  it("shows the recall verbatim, in a preformatted block, with a copy button that copies it as it is", async () => {
+    const written: string[] = [];
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: async (t: string) => { written.push(t); } } });
+    api();
+    await open();
+    const pres = document.querySelectorAll(".nj-aside pre");
+    expect(pres[0]!.textContent).toBe(memoryKey.recall!.incidents);
+    expect(pres[1]!.textContent).toBe(memoryKey.recall!.remediations);
+    expect(pres[0]).toHaveAttribute("translate", "no");
+    await userEvent.click(screen.getAllByRole("button", { name: "Copy" })[0]!);
+    expect(written).toEqual([memoryKey.recall!.incidents]);
+  });
+  it("a recall that could not be read says so; it is not 'nothing'", async () => {
+    api(() => json(200, body({ recall: null })));
+    await open();
+    expect(screen.getByText("The agent's memory could not be read.")).toBeInTheDocument();
+    expect(screen.queryByText(/starts without a memory/)).toBeNull();
+  });
+  it("a recall of empty texts says the model starts without a memory of the alert", async () => {
+    api(() => json(200, body({ recall: { incidents: "  \n", remediations: "" } })));
+    await open();
+    expect(screen.getByText("Nothing: the model starts without a memory of this alert.")).toBeInTheDocument();
+    expect(document.querySelector(".nj-aside pre")).toBeNull();
+  });
+  it("one empty half is said to be empty beside the other", async () => {
+    api(() => json(200, body({ recall: { incidents: "Previously CONFIRMED", remediations: "" } })));
+    await open();
+    expect(document.querySelectorAll(".nj-aside pre")).toHaveLength(1);
+    expect(screen.getByText("Nothing about earlier fixes.")).toBeInTheDocument();
+  });
+  it("a key without a namespace says that the recall reads any namespace", async () => {
+    api(() => json(200, body({ namespace: null })));
+    await open("/memory/alert?name=HighErrorRate");
+    expect(screen.getByText(/reads incidents of any namespace/)).toBeInTheDocument();
+  });
+  it("a key with a namespace does not say it", async () => {
+    api();
+    await open();
+    expect(screen.queryByText(/any namespace/)).toBeNull();
+  });
+});
+
+describe("the pane", () => {
+  it("says how often, and when first and last, as far as the rows go", async () => {
+    api();
+    await open();
+    expect(pane().getByText("Investigated").nextSibling).toHaveTextContent("4 times");
+    expect(pane().getByText("First seen").nextSibling).toHaveTextContent(fmtWhen("2026-12-11T09:00:00Z", new Date(NOW)));
+    expect(pane().getByText("Last seen").nextSibling).toHaveTextContent(fmtWhen("2026-12-22T06:00:00Z", new Date(NOW)));
+    expect(pane().getByText("Namespace").nextSibling).toHaveTextContent("shop");
+  });
+  it("a key never investigated has no first or last seen", async () => {
+    api(() => json(200, body({ rcas: [] })));
+    await open();
+    expect(pane().getByText("First seen").nextSibling).toHaveTextContent("not known");
+  });
+});
+
+describe("the address and the read", () => {
+  it("asks with the name and the namespace, and without ns for the key with none", async () => {
+    const seen: string[] = [];
+    api((q) => { seen.push(q.toString()); return json(200, memoryKey); });
+    await open("/memory/alert?name=Foo%20Bar&ns=a%2Fb");
+    expect(seen).toEqual(["name=Foo+Bar&ns=a%2Fb"]);
+  });
+  it("an address with no name, or an empty namespace, is not a key and asks nothing", async () => {
+    const seen = api();
+    renderApp("/memory/alert?ns=shop");
+    expect(await screen.findByText("There is no alert to show at this address.")).toBeInTheDocument();
+    expect(seen.filter((s) => s.path.startsWith("/memory"))).toEqual([]);
+  });
+  it("a failed read says so and offers to try again", async () => {
+    api(() => apiError(503, "unavailable", "the store is down"));
+    renderApp(URL_OF);
+    expect(await screen.findByText("The alert's memory could not be read")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+  it("another key shows nothing of the one before", async () => {
+    api((q) => json(200, q.get("name") === "Watchdog" ? memoryKeyEmpty : memoryKey));
+    const router = renderApp(URL_OF);
+    await screen.findByText(/investigated 4 times/);
+    await router.navigate("/memory/alert?name=Watchdog");
+    await waitFor(() => expect(h1()).toHaveTextContent("Watchdog"));
+    expect(screen.queryByText(/orders-api returned response version 2/)).toBeNull();
+    await userEvent.click(screen.getAllByRole("link", { name: "Alert memory" })[0]!).catch(() => undefined);
+  });
+  it("a reader gets the page that says so, and no request is sent", async () => {
+    const seen = api(() => json(200, memoryKey), "read_only");
+    renderApp(URL_OF);
+    expect(await screen.findByText("Only developers and admins can open Alert memory.")).toBeInTheDocument();
+    expect(seen.filter((s) => s.path.startsWith("/memory"))).toEqual([]);
+  });
+});

@@ -14,7 +14,7 @@ import { fmtMi, k8sWords, notAsked, reasonWords, type Card, type Group } from ".
 import { UnreadLines } from "./hosts/Panels";
 import { fmtElapsed } from "../lib/format";
 import { andList as list, cap, count } from "../lib/words";
-import { withNames } from "./hosts/Names";
+import { withNames } from "../ui/names";
 
 const lower = (n: number) => count(n).toLowerCase();
 
