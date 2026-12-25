@@ -22,6 +22,7 @@ export const NAV: Group[] = [
   { label: "Agent", min: "developer", items: [
     { to: "/memory", label: "Alert memory", icon: "memory" },
     { to: "/memory/threads", label: "Conversations", icon: "conversations" },
+    { to: "/context", label: "Context", icon: "context" },
   ] },
   { label: "Admin", min: "admin", items: [{ to: "/users", label: "Users", icon: "users" }] },
 ];
@@ -36,10 +37,13 @@ const all = () => NAV.flatMap((g) => g.items.map((d) => ({ ...d, min: g.min })))
 
 // A draft lives under /incidents/:id but belongs to Postmortems.
 const DRAFT = /^\/incidents\/[^/]+\/postmortem(\/|$)/;
+// The rules the agent starts with are read from Context.
+const RULES = /^\/prompt\/?$/;
 
 /** The destination an address belongs to, or null (the account, More, a page that does not exist). */
 export function destOf(path: string): (Dest & { min: Role }) | null {
   if (DRAFT.test(path)) return all().find((d) => d.to === "/postmortems") ?? null;
+  if (RULES.test(path)) return all().find((d) => d.to === "/context") ?? null;
   // The longest address wins: /memory/threads is Conversations, not a page of /memory.
   const own = all().filter((d) => (d.to === "/" ? path === "/" : path === d.to || path.startsWith(`${d.to}/`)));
   return own.sort((a, b) => b.to.length - a.to.length)[0] ?? null;

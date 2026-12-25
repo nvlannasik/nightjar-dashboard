@@ -24,6 +24,7 @@ import * as hx from "../src/test/hosts.ts";
 import * as tp from "../src/test/topology.ts";
 import * as cx from "../src/test/cluster.ts";
 import * as mm from "../src/test/memory.ts";
+import * as ag from "../src/test/agent.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
@@ -127,6 +128,16 @@ function memory(path, q) {
   return [404, NOT_FOUND];
 }
 
+// What the agent starts with, by the same state: the drawn three backends, one backend and 21 playbooks, a tool list that could not be read, six long names over the window.
+const contextNow = () => ({ real: ag.agentContextReal, empty: ag.agentContextUnread, twelve: ag.agentContextLong }[night] ?? ag.agentContext);
+function agentApi(path) {
+  if (path === "/agent/context") return [200, contextNow()];
+  if (path === "/agent/prompt") return [200, ag.agentPrompt];
+  const name = decodeURIComponent(path.split("/")[3] ?? "");
+  const skill = night === "twelve" && name === ag.skillLong.name ? ag.skillLong : name === "rca-format" ? ag.skillBig : ag.skills[name];
+  return skill ? [200, skill] : [404, NOT_FOUND];
+}
+
 const UNAVAILABLE = { error: { code: "unavailable", message: "store down" } };
 const NOT_FOUND = { error: { code: "not_found", message: "not found" } };
 
@@ -195,6 +206,7 @@ function fixtureApi(method, url) {
     case /^\/clusters\/[^/]+\/hosts$/.test(path): return hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.clusterOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     case /^\/hosts\/[^/]+$/.test(path): return hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow()) ? [200, hx.hostOf(decodeURIComponent(path.split("/")[2]), fleetNow())] : [404, NOT_FOUND];
     case path.startsWith("/memory/"): return memory(path, url.searchParams);
+    case path.startsWith("/agent/"): return role === "read_only" ? [403, { error: { code: "forbidden", message: "forbidden" } }] : agentApi(path);
     case path === "/clusters": return [200, clustersNow()];
     case /^\/clusters\/[^/]+\/(inventory|model)$/.test(path): {
       const [, , name, what] = path.split("/");

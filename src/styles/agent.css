@@ -1,0 +1,13 @@
+/* The pages about what the agent is given before it starts (Context, the rules, a playbook). */
+.nj-windows { display: grid; gap: 22px; }
+.nj-window { display: grid; gap: 8px; }
+.nj-window__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+.nj-window__head > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.nj-panel.nj-line { display: flex; }
+/* a trigger in one line of a table: the pattern is whole on the playbook's page */
+.nj-clip { display: block; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+code.nj-clip { font-size: 14px; }
+.nj-pattern { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@container app (max-width: 599px) {
+  .nj-clip { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+}

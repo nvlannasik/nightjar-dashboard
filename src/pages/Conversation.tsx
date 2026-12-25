@@ -5,7 +5,7 @@ import { useNow } from "../lib/useNow";
 import { Live, Page, PageHead, Split } from "../ui/page";
 import { Read, SceneBones } from "../ui/read";
 import { Scene } from "../ui/scene";
-import { NotHere } from "./memory/NotHere";
+import { NotHere } from "../ui/nothere";
 import { ThreadPane } from "./memory/ThreadPane";
 import { Turn } from "./memory/Turn";
 import { aboutThread, THREAD_TS } from "./memory/threads";

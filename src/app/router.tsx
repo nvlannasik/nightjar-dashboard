@@ -15,6 +15,7 @@ import { Account } from "../pages/Account";
 import { AlertKey } from "../pages/AlertKey";
 import { AlertMemory } from "../pages/AlertMemory";
 import { Conversation } from "../pages/Conversation";
+import { Context } from "../pages/Context";
 import { Conversations } from "../pages/Conversations";
 import { Digests } from "../pages/Digests";
 import { Incident } from "../pages/Incident";
@@ -27,6 +28,8 @@ import { More } from "../pages/More";
 import { NotFound } from "../pages/NotFound";
 import { Postmortem, DraftFile } from "../pages/Postmortem";
 import { Postmortems } from "../pages/Postmortems";
+import { Prompt } from "../pages/Prompt";
+import { Skill } from "../pages/Skill";
 import { Users } from "../pages/Users";
 import { Shell } from "./Shell";
 
@@ -112,6 +115,9 @@ const routes: RouteObject[] = [
                 { path: "memory/alert", element: <RequireRole min="developer"><AlertKey /></RequireRole> },
                 { path: "memory/threads", element: <RequireRole min="developer"><Conversations /></RequireRole> },
                 { path: "memory/threads/:ts", element: <RequireRole min="developer"><Conversation /></RequireRole> },
+                { path: "context", element: <RequireRole min="developer"><Context /></RequireRole> },
+                { path: "context/:skill", element: <RequireRole min="developer"><Skill /></RequireRole> },
+                { path: "prompt", element: <RequireRole min="developer"><Prompt /></RequireRole> },
                 { path: "users", element: <RequireRole min="admin"><Users /></RequireRole> },
                 { path: "account", element: <Account /> },
                 { path: "more", element: <More /> },

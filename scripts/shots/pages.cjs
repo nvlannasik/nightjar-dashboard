@@ -24,6 +24,9 @@ const ALL = [
   ["memory-key", "/memory/alert?name=HighErrorRate&ns=shop"], ["memory-key-empty", "/memory/alert?name=Watchdog"], ["memory-key-long", "/memory/alert?name=x&ns=y", "twelve"], ["memory-key-bad", "/memory/alert"],
   ["threads", "/memory/threads"], ["threads-empty", "/memory/threads", "empty"], ["threads-long", "/memory/threads", "twelve"],
   ["thread", "/memory/threads/1797920640.104529"], ["thread-gone", "/memory/threads/1797786000.550344"], ["thread-long", "/memory/threads/1797920640.104529", "twelve"], ["thread-bad", "/memory/threads/nope"],
+  ["context", "/context"], ["context-real", "/context", "real"], ["context-unread", "/context", "empty"], ["context-over", "/context", "twelve"],
+  ["prompt", "/prompt"], ["skill", "/context/high-error-rate"], ["skill-always", "/context/house-rules"], ["skill-big", "/context/rca-format", "real"],
+  ["skill-long", `/context/${"playbook-" + "x".repeat(110)}`, "twelve"], ["skill-missing", "/context/nope"],
   ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
 ];
 

@@ -102,6 +102,13 @@ export function outlineOf(src: string): Array<{ level: number; text: string; id:
   return out;
 }
 
+/** The entries of a document's "On this page": its shallowest headings, as the pane lists them. */
+export function tocOf(src: string): { id: string; title: string }[] {
+  const outline = outlineOf(src);
+  const top = Math.min(...outline.map((h) => h.level));
+  return outline.filter((h) => h.level === top).map((h) => ({ id: h.id, title: h.text }));
+}
+
 /**
  * Headings start at `<h2>`: the page owns `<h1>` (the draft's own title is lifted out of the text, see
  * `takeTitle`), so the document's SHALLOWEST heading lands on h2 whatever its depth in the source.

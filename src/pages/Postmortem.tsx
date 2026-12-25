@@ -4,7 +4,7 @@ import { ApiError } from "../api/client";
 import { usePostmortem } from "../api/queries";
 import { downloadText } from "../lib/download";
 import { useHashScroll } from "../lib/useHashScroll";
-import { Markdown, outlineOf, takeTitle } from "../text/markdown";
+import { Markdown, takeTitle, tocOf } from "../text/markdown";
 import { Button, LinkButton } from "../ui/button";
 import { useCopy } from "../ui/code";
 import { Aside, OnThisPage, Page, PageHead, Split } from "../ui/page";
@@ -45,9 +45,7 @@ function Draft({ id }: { id: number }) {
   const { title, rest, toc } = useMemo(() => {
     const t = takeTitle(pm?.markdown ?? "");
     const rest = t ? t.rest : (pm?.markdown ?? "");
-    const outline = outlineOf(rest);
-    const top = Math.min(...outline.map((h) => h.level));
-    return { title: t?.title ?? null, rest, toc: outline.filter((h) => h.level === top).map((h) => ({ id: h.id, title: h.text })) };
+    return { title: t?.title ?? null, rest, toc: tocOf(rest) };
   }, [pm?.markdown]);
   const none = !pm && q.error instanceof ApiError && q.error.status === 404;
   const heading = none ? NONE : title ?? `Postmortem of incident #${id}`;

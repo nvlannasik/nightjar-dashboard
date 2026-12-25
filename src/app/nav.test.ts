@@ -24,6 +24,12 @@ describe("nav", () => {
     expect(destOf("/memory/alert")?.label).toBe("Alert memory");
     expect(destOf("/memory/threads")?.label).toBe("Conversations");
     expect(destOf("/memory/threads/1797920640.104529")).toMatchObject({ label: "Conversations", min: "developer" });
+    // the rules and a playbook are read from Context
+    expect(destOf("/context")).toMatchObject({ label: "Context", min: "developer" });
+    expect(destOf("/context/high-error-rate")?.label).toBe("Context");
+    expect(destOf("/prompt")?.label).toBe("Context");
+    expect(destOf("/prompt/")?.label).toBe("Context");
+    expect(destOf("/prompts")).toBeNull();
     expect(destOf("/incidentsx")).toBeNull();
     expect(destOf("/account")).toBeNull();
     expect(destOf("/nowhere")).toBeNull();

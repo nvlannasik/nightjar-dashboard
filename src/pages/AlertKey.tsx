@@ -10,7 +10,7 @@ import { Scene } from "../ui/scene";
 import { At } from "../ui/time";
 import { Concluded, Confirmed, Tried } from "./memory/KeySections";
 import { TIER_LIMIT, times, tooLong } from "./memory/keys";
-import { NotHere } from "./memory/NotHere";
+import { NotHere } from "../ui/nothere";
 import { RecallPane } from "./memory/Recall";
 
 type D = components["schemas"]["MemoryKeyDetail"];
