@@ -14,14 +14,14 @@ People and Users.
 
 | Old address | Old module | Now | Differs on purpose |
 |---|---|---|---|
-| `/` | overview-views | `/` Overview | The sentence, the picture of the window's incidents on the branch, the amber block for the oldest proposal that waits (look design, section 4). Days in the picture are UTC dates, hours the reader's own (4b D6). |
+| `/` | overview-views | `/` Overview | The sentence, the picture of the window's incidents on the branch, the amber block for the oldest proposal that waits (look design, section 4). Days and hours in the picture are the reader's own, read in the browser (4b D6). |
 | `/incidents` | views | `/incidents` | One filter field with chips, a list grouped by day, a preview beside it from 1200 px (look design, section 4). Dates are the reader's local midnight; the old address names still work (4b D1). `severity=unknown` matches an alert with no severity (4b D3). |
 | `/incidents/:id` | incident-views | `/incidents/:id` | An admin approves or rejects a waiting fix on this page; the old page only linked to Slack (look design, section 4, "Deciding about a fix"). A fix's backup never leaves the agent, only that there is one (4b D4). The harness section is for developers, with results cut to a size and a first line (4b D5, 4d F1). |
 | `/incidents/:id/postmortem` | views | `/incidents/:id/postmortem` | Facts and contents side by side (look design, section 4). |
 | `/incidents/:id/postmortem.md` | views | `/incidents/:id/postmortem.md` | The download is made in the browser from the draft the page holds; the address leads to the draft's page when opened (4b D9). |
 | `/postmortems` | views | `/postmortems` | |
 | `/digests` | digest-views | `/digests` | The days beside the day (look design, section 4). |
-| `/nodes` | node-views | `/nodes` Hosts | The three host pages read one model, kept for 15 seconds (4c E1). A silent 6-hour bucket is "no report", not zero (4c E5). |
+| `/nodes` | node-views | `/nodes` Hosts | The three host pages read one model, kept for 15 seconds (4c E1). A host with nothing to read says "no report" in the lists, and on its own page whether it never reported, has an agent that sends no snapshot, or sent one that could not be read; a silent 6-hour period is "no report" in the chart and its table, never zero, and the chart says in how many periods (4c E5). |
 | `/nodes/c/:name` | node-views | `/nodes/c/:cluster` | As above (4c E1, E5). |
 | `/nodes/h/:id` | node-views | `/nodes/h/:host` | As above (4c E1, E5). |
 | `/topology` | topology | `/topology` | The map is a chunk of its own, loaded when the page opens (4c E7). |
@@ -37,8 +37,8 @@ People and Users.
 | `/context/:skill` | context | `/context/:skill` | |
 | `/prompt` | agent-views | `/prompt` | Reached from Context; it has no entry of its own in the sidebar. |
 | `/people` | people-views | `/people` People | See the next section. |
-| `/api/trace/:ts` | server | no page | Now `GET /api/v1/traces/{ts}`, for developers only, whole, and refused above 16 MB (4d F3). The dashboard has no page for it. |
-| `/api/replay-candidates` | server | no page | Now `GET /api/v1/replay/candidates`, for developers. The dashboard has no page for it. |
+| `/api/trace/:ts` | server | no page | Now `GET /api/v1/traces/{ts}`, for developers only, whole, and refused above 16 MB (4d F3). The conversation's page has it as "Download the steps": the page fetches it and saves it, and says in words when the agent refuses (above 16 MB, or above 2,000 events). |
+| `/api/replay-candidates` | server | no page | Now `GET /api/v1/replay/candidates`, for developers. The conversation's page has it as "Download the steps": the page fetches it and saves it, and says in words when the agent refuses (above 16 MB, or above 2,000 events). |
 | `/login`, `/logout` | auth | `/sign-in`, and the sign-out buttons | Sign-in with local accounts and a session cookie (phase 4 design, section 9; 4a). The old address is gone and answers the app's "not found" page. |
 | `/theme/auto`, `/theme/light`, `/theme/dark` | theme | the finder and the account page | The choice is kept in the browser and applied at once, with no request. The old addresses are gone. |
 | `/assets/*` | assets | `/assets/*` | Served by the web server from the image, hashed. The old ones are gone. |
@@ -71,7 +71,7 @@ The old page was a shelf of four counts, a policy table and a member table. Now:
 - The old People page showed the id beside every name so that a person could be matched to the agent's settings. The
   id is now shown only where there is no name.
 - The old page said "Anyone in the channel"; the rule is about Slack as a whole, and the page says "Anyone in Slack".
-- A tool's full result in a conversation is never on a page (4d F1); the trace export has it, for developers.
+- A tool's full result in a conversation is never on a page (4d F1); "Download the steps" on the conversation's page has it, for developers.
 
 ## Not covered
 
