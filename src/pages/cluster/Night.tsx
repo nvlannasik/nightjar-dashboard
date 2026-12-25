@@ -3,7 +3,7 @@ import { rowId } from "../../maps/cluster-graph";
 import { Fleet, type Standing } from "../../ui/fleet";
 import { Scene } from "../../ui/scene";
 import { withNames } from "../hosts/Names";
-import { headline, isShort, lede, podUnits, podsPerBlock, readyWords, stateOf, whenWords, MAX_BLOCKS, type Git, type Ns, type Wl } from "./facts";
+import { headline, isShort, lede, noWorkloadLede, podUnits, podsPerBlock, readyWords, stateOf, whenWords, MAX_BLOCKS, type Git, type Ns, type Wl } from "./facts";
 
 /** What stands under a workload's name: how many pods are ready, or when it runs. */
 const left = (w: Wl): string => (w.desired === null && w.schedule ? whenWords(w.schedule) : readyWords(w).text);
@@ -39,7 +39,7 @@ export function Night({ ns, git, to }: { ns: Ns; git: Git; to: (anchor: string) 
   const standing: Standing[] = some.map((w) => ({
     key: rowId(w), name: w.name, to: to(rowId(w)), units: podUnits(w, per), hot: isShort(w), unread: false, muted: stateOf(w) === "idle", left: left(w),
   }));
-  const words = ns.workloads.length === 0 ? "No Deployment, StatefulSet, DaemonSet or CronJob stands in it." : lede(ns, git);
+  const words = ns.workloads.length === 0 ? noWorkloadLede(ns) : lede(ns, git);
   return (
     <Scene title={withNames(headline(ns), [ns.name])} lede={words} foot={some.length > 0 ? <Legend shownWs={some} per={per} hidden={hidden} to={to("workloads")} /> : undefined}>
       {some.length > 0 ? <Fleet hosts={standing} /> : undefined}

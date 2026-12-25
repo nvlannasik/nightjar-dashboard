@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inventory, inventoryBig, model, modelNoRepo, ns, shop, wl } from "../../test/cluster";
-import { declared, headline, lede, nsNote, podUnits, readyWords, runs, shortImage, stateOf, whenWords, type Git } from "./facts";
+import { declared, headline, lede, noWorkloadLede, nsNote, podUnits, readyWords, runs, shortImage, stateOf, whenWords, type Git } from "./facts";
 import { pickNamespace } from "./pick";
 
 const read: Git = { state: "read", model };
@@ -15,7 +15,7 @@ describe("headline", () => {
     expect(headline(ns("a", [wl("x", 0, 1, "i:1")]))).toBe("a: its one workload is not ready");
     expect(headline(ns("a", [wl("x", 0, 1, "i:1"), wl("y", 0, 1, "i:1")]))).toBe("a: none of its two workloads is ready");
     expect(headline(ns("a", [wl("x", 1, 1, "i:1"), wl("y", 0, 1, "i:1"), wl("z", 0, 1, "i:1")]))).toBe("a: one of three workloads is ready");
-    expect(headline(ns("sandbox", []))).toBe("sandbox: nothing runs here");
+    expect(headline(ns("sandbox", []))).toBe("sandbox: no workload of the kinds listed here");
   });
   it("counts only what wants pods: an uncounted one is said, one that is idle is not counted", () => {
     const sched = wl("c", null, null, "i:1", undefined, { kind: "CronJob", schedule: "0 1 * * *" });
@@ -23,7 +23,7 @@ describe("headline", () => {
     expect(headline(ns("s", [...four, sched]))).toBe("s: all four workloads are ready");
     expect(headline(ns("s", [...four, wl("u", null, 2, "i:1")]))).toBe("s: four of five workloads are ready, one was not counted");
     expect(headline(ns("s", [wl("u", null, 2, "i:1"), wl("v", null, 1, "i:1")]))).toBe("s: none of its two workloads is ready, two were not counted");
-    expect(headline(ns("s", [sched, wl("z", 0, 0, "i:1")]))).toBe("s: nothing runs now");
+    expect(headline(ns("s", [sched, wl("z", 0, 0, "i:1")]))).toBe("s: nothing is wanted now");
     expect(headline(ns("s", [wl("u", null, 2, "i:1")]))).toBe("s: its one workload was not counted");
     expect(headline(ns("s", [wl("a", 1, 1, "i:1"), wl("u", null, 2, "i:1")]))).toBe("s: one of two workloads is ready, one was not counted");
   });
@@ -37,16 +37,28 @@ describe("headline", () => {
   });
 });
 
+describe("a namespace whose workloads are of a kind the agent does not list (a CloudNativePG cluster is one bare pod)", () => {
+  const svc = (name: string) => ({ name, type: "ClusterIP", ports: ["5432/TCP"], serves: [] });
+  const pg = ns("postgresql", [], [svc("pg-rw"), svc("pg-ro"), svc("pg-r")]);
+  it("never says nothing runs, and says what it has", () => {
+    expect(headline(pg)).toBe("postgresql: no workload of the kinds listed here");
+    expect(noWorkloadLede(pg)).toBe("Deployments, StatefulSets, DaemonSets and CronJobs are listed; it has three services.");
+    expect(noWorkloadLede(ns("a", [], [svc("x")]))).toBe("Deployments, StatefulSets, DaemonSets and CronJobs are listed; it has one service.");
+    expect(noWorkloadLede(ns("a", []))).toBe("Deployments, StatefulSets, DaemonSets and CronJobs are listed.");
+    expect(nsNote(pg)).toEqual({ text: "no workload listed", bad: false });
+  });
+});
+
 describe("the namespace's note in the list", () => {
-  it("is red only when something is short, and says system and nothing runs", () => {
+  it("is red only when something is short, and says system, and never that nothing runs", () => {
     expect(nsNote(shop)).toEqual({ text: "4 of 5 ready", bad: true });
-    expect(nsNote(ns("m", [wl("x", 3, 3, "i:1")]))).toEqual({ text: "1 of 1", bad: false });
-    expect(nsNote(ns("m", [wl("x", 3, 3, "i:1"), wl("y", null, 2, "i:1")]))).toEqual({ text: "1 of 2, one not counted", bad: false });
-    expect(nsNote(ns("m", [wl("x", 0, 0, "i:1")]))).toEqual({ text: "nothing runs now", bad: false });
-    expect(nsNote(ns("e", []))).toEqual({ text: "nothing runs", bad: false });
-    expect(nsNote(ns("k", [wl("x", 3, 3, "i:1")], [], [], true))).toEqual({ text: "system, 1 of 1", bad: false });
+    expect(nsNote(ns("m", [wl("x", 3, 3, "i:1")]))).toEqual({ text: "1 of 1 ready", bad: false });
+    expect(nsNote(ns("m", [wl("x", 3, 3, "i:1"), wl("y", null, 2, "i:1")]))).toEqual({ text: "1 of 2 ready, one not counted", bad: false });
+    expect(nsNote(ns("m", [wl("x", 0, 0, "i:1")]))).toEqual({ text: "nothing is wanted now", bad: false });
+    expect(nsNote(ns("e", []))).toEqual({ text: "no workload listed", bad: false });
+    expect(nsNote(ns("k", [wl("x", 3, 3, "i:1")], [], [], true))).toEqual({ text: "system, 1 of 1 ready", bad: false });
     expect(nsNote(ns("k", [wl("x", 0, 3, "i:1")], [], [], true))).toEqual({ text: "system, 0 of 1 ready", bad: true });
-    expect(nsNote(ns("k", [], [], [], true))).toEqual({ text: "system, nothing runs", bad: false });
+    expect(nsNote(ns("k", [], [], [], true))).toEqual({ text: "system, no workload listed", bad: false });
   });
 });
 

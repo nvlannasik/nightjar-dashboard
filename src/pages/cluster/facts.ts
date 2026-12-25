@@ -36,8 +36,8 @@ const count1 = (ws: Wl[]) => {
 /** "shop: four of five workloads are ready". Only what wants pods is counted; one nobody counted is said. Words up to ten workloads, digits past it. */
 export function headline(ns: Ns): string {
   const { wanting, ready, uncounted } = count1(ns.workloads);
-  if (ns.workloads.length === 0) return `${ns.name}: nothing runs here`;
-  if (wanting === 0) return `${ns.name}: nothing runs now`;
+  if (ns.workloads.length === 0) return `${ns.name}: no workload of the kinds listed here`;
+  if (wanting === 0) return `${ns.name}: nothing is wanted now`;
   const words = wanting <= 10;
   const tail = uncounted === 0 ? "" : `, ${num(uncounted, uncounted <= 10)} ${uncounted === 1 ? "was" : "were"} not counted`;
   if (ready === wanting) return `${ns.name}: ${wanting === 1 ? "its one workload is" : wanting === 2 ? "both workloads are" : `all ${num(wanting, words)} workloads are`} ready`;
@@ -46,15 +46,21 @@ export function headline(ns: Ns): string {
   return `${ns.name}: ${num(ready, words)} of ${num(wanting, words)} workloads ${ready === 1 ? "is" : "are"} ready${tail}`;
 }
 
+/** What a namespace with no workload of the four kinds says: the kinds listed, and the services it does have. */
+export function noWorkloadLede(ns: Ns): string {
+  const n = ns.services.length;
+  return `Deployments, StatefulSets, DaemonSets and CronJobs are listed${n > 0 ? `; it has ${num(n, n <= 10)} ${n === 1 ? "service" : "services"}` : ""}.`;
+}
+
 /** The note under a namespace in the list: red only when something is short. */
 export function nsNote(ns: Ns): { text: string; bad: boolean } {
   const { wanting, ready, uncounted } = count1(ns.workloads);
   const short = ns.workloads.filter(isShort).length;
   const sys = ns.system ? "system, " : "";
-  if (ns.workloads.length === 0) return { text: `${sys}nothing runs`, bad: false };
-  if (wanting === 0) return { text: `${sys}nothing runs now`, bad: false };
+  if (ns.workloads.length === 0) return { text: `${sys}no workload listed`, bad: false };
+  if (wanting === 0) return { text: `${sys}nothing is wanted now`, bad: false };
   const not = uncounted === 0 ? "" : `, ${uncounted === 1 ? "one" : uncounted} not counted`;
-  return { text: `${sys}${ready} of ${wanting}${short > 0 ? " ready" : ""}${not}`, bad: short > 0 };
+  return { text: `${sys}${ready} of ${wanting} ready${not}`, bad: short > 0 };
 }
 
 const shortDigest = (d: string) => (d.startsWith("sha256:") ? `sha256:${d.slice(7, 19)}` : d.slice(0, 19));

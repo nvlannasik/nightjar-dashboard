@@ -33,10 +33,11 @@ describe("the night", () => {
     expect(h1()).toHaveTextContent("shop: four of five");
   });
 
-  it("an empty namespace says nothing runs, and why that is true", async () => {
+  it("a namespace with no workload of the four kinds never says nothing runs: it says which kinds are listed", async () => {
     await open("/cluster?ns=sandbox");
-    expect(h1()).toHaveTextContent("sandbox: nothing runs here");
-    expect(screen.getByText("No Deployment, StatefulSet, DaemonSet or CronJob stands in it.")).toBeInTheDocument();
+    expect(h1()).toHaveTextContent("sandbox: no workload of the kinds listed here");
+    expect(screen.getByText("Deployments, StatefulSets, DaemonSets and CronJobs are listed.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/nothing runs/i);
     expect(screen.getByRole("heading", { name: "Nothing to show here" })).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
   });
@@ -57,7 +58,7 @@ describe("what nobody counted", () => {
   it("is said in the night, the list, the legend and the map, and only when there is one", async () => {
     await open("/cluster", { inventory: () => json(200, unc) });
     expect(h1()).toHaveTextContent("shop: two of three workloads are ready, one was not counted");
-    expect(picks().getByRole("link", { name: /^shop/ })).toHaveTextContent("2 of 3, one not counted");
+    expect(picks().getByRole("link", { name: /^shop/ })).toHaveTextContent("2 of 3 ready, one not counted");
     expect(document.querySelector(".nj-legend i[data-unit=unread]")).not.toBeNull();
     expect([...document.querySelectorAll(".nj-stand > span")[2]!.children].map((i) => i.getAttribute("data-unit"))).toEqual(["unread", "unread"]);
     await waitFor(() => expect(document.querySelector(".nj-map .nj-node--hatch")).not.toBeNull());
@@ -80,7 +81,7 @@ describe("the namespaces", () => {
   it("each with how many are ready, red only when one is not, system ones last and marked, empty ones saying nothing runs", async () => {
     await open();
     const links = picks().getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["shop4 of 5 ready", "monitoring3 of 3", "devops-tools1 of 1", "sandboxnothing runs", "kube-systemsystem, 2 of 2", "flux-systemsystem, 1 of 1"]);
+    expect(links.map((l) => l.textContent)).toEqual(["shop4 of 5 ready", "monitoring3 of 3 ready", "devops-tools1 of 1 ready", "sandboxno workload listed", "kube-systemsystem, 2 of 2 ready", "flux-systemsystem, 1 of 1 ready"]);
     expect(links.map((l) => !!l.querySelector(".nj-bad"))).toEqual([true, false, false, false, false, false]);
     expect(links[0]).toHaveAccessibleName("shop, 4 of 5 ready");
   });

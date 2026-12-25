@@ -72,7 +72,7 @@ describe("a cluster of 24 namespaces", () => {
     await open("/cluster");
     const links = within(screen.getByRole("navigation", { name: "Namespaces" })).getAllByRole("link");
     expect(links).toHaveLength(24);
-    expect(links.slice(-2).map((l) => l.textContent)).toEqual(["kube-systemsystem, 2 of 2", "flux-systemsystem, 1 of 1"]);
+    expect(links.slice(-2).map((l) => l.textContent)).toEqual(["kube-systemsystem, 2 of 2 ready", "flux-systemsystem, 1 of 1 ready"]);
   });
 });
 
