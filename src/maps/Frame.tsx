@@ -53,11 +53,12 @@ function Flow({ nodes, edges, nodeTypes, compact, label, width, height, map }: {
   useEffect(() => { if (measured && !compact) fit(rf, map, { width, height }); }, [measured, compact, rf, height, width, map]);
   // A card the keyboard reaches is brought into the frame (narrow, the browser scrolls the frame itself; wide, the library draws the map, so it pans it).
   const bring = (e: React.FocusEvent) => {
+    if (compact) return;
     const id = (e.target as Element).closest<HTMLElement>(".react-flow__node")?.dataset.id;
     const n = id ? rf.getNode(id) : undefined;
     // the browser also scrolls a frame that hides its overflow to a focused card: the map is moved by the library, not by that
     (e.currentTarget as HTMLElement).closest(".nj-map__scroll")?.scrollTo?.(0, 0);
-    if (!n || compact) return;
+    if (!n) return;
     const { x, y, zoom } = rf.getViewport();
     const [left, top] = [x + n.position.x * zoom, y + n.position.y * zoom];
     if (left < 0 || top < 0 || left + (n.width ?? 0) * zoom > width || top + (n.height ?? 0) * zoom > height) void rf.setCenter(n.position.x + (n.width ?? 0) / 2, n.position.y + (n.height ?? 0) / 2, { zoom, duration: 0 });

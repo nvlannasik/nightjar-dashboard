@@ -138,6 +138,79 @@ async function maps(b, base) {
     const fits = await page.evaluate(() => { const c = document.querySelector(".nj-map__canvas").getBoundingClientRect(); return [...document.querySelectorAll(".nj-map .react-flow__node")].some((n) => n.getBoundingClientRect().right > c.right + 1); });
     console.log("  scale", z, "->", z2, "after the width changed; a node outside the frame:", fits);
   });
+  // A tap on a card leads (at every width, narrow or wide), and a swipe that begins on a card scrolls: it never drags the card.
+  const inView = () => { const f = document.querySelector(".nj-map__scroll").getBoundingClientRect(); const e = [...document.querySelectorAll(".nj-map a.nj-node")].find((a) => { const q = a.getBoundingClientRect(); return q.left >= f.left && q.right <= f.right + 1 && q.top > 100 && q.bottom < innerHeight - 100 && !a.hasAttribute("aria-current") && !a.target; }); if (!e) return null; const q = e.getBoundingClientRect(); return { name: e.textContent, x: q.left + q.width / 2, y: q.top + q.height / 2, href: e.getAttribute("href") }; };
+  for (const [w, h, touch] of [[390, 844, true], [820, 1180, true], [1024, 768, false], [1280, 800, false]]) for (const path of ["/topology", "/cluster"]) {
+    await check(`map: a ${touch ? "tap" : "click"} on a card leads (${path})`, "light", w, h, async (page, bad) => {
+      await page.goto(base + path);
+      await ready(page);
+      await page.evaluate(() => document.querySelector(".nj-map").scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(200);
+      const c = await page.evaluate(inView);
+      if (!c) { bad.push("no card in view"); return; }
+      const before = await page.evaluate(() => location.search + location.hash);
+      if (touch) await page.touchscreen.tap(c.x, c.y); else await page.mouse.click(c.x, c.y);
+      await page.waitForTimeout(500);
+      if ((await page.evaluate(() => location.search + location.hash)) === before) bad.push(`${c.name} took no ${touch ? "tap" : "click"} (${before})`);
+    }, { context: { hasTouch: touch, isMobile: touch } });
+  }
+  for (const path of ["/topology", "/cluster"]) {
+    await check(`map: a swipe on a card scrolls the page, and the card stays (${path})`, "light", 390, 844, async (page, bad) => {
+      await page.goto(base + path);
+      await ready(page);
+      await page.evaluate(() => document.querySelector(".nj-map").scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(200);
+      const cdp = await page.context().newCDPSession(page);
+      const swipe = async (x, y, dx, dy) => {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (dx * i) / 10, y: y + (dy * i) / 10 }] }); await page.waitForTimeout(16); }
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await page.waitForTimeout(500);
+      };
+      const state = () => page.evaluate(() => ({ y: Math.round(scrollY), x: Math.round(document.querySelector(".nj-map__scroll").scrollLeft), cards: [...document.querySelectorAll(".nj-map .react-flow__node")].map((n) => n.style.transform).join("|") }));
+      const c = await page.evaluate(inView);
+      const a = await state();
+      await swipe(c.x, c.y, 0, -150);
+      const b = await state();
+      if (b.cards !== a.cards) bad.push("a swipe up on a card moved a card");
+      if (!(b.y > a.y)) bad.push(`a swipe up on a card did not scroll the page (${a.y} -> ${b.y})`);
+      const d = await page.evaluate(inView);
+      await swipe(d.x, d.y, -100, 0);
+      const e = await state();
+      if (e.cards !== b.cards) bad.push("a swipe sideways on a card moved a card");
+      if (!(e.x > b.x)) bad.push(`a swipe sideways on a card did not scroll the map (${b.x} -> ${e.x})`);
+    }, { context: { hasTouch: true, isMobile: true } });
+  }
+
+  // The page stays where it was: typing in "Find a tool", choosing a node, choosing a namespace do not take it to the top.
+  await check("pages keep their place: the tool search, a node, a namespace", "light", 1440, 900, async (page, bad) => {
+    const y = () => page.evaluate(() => Math.round(scrollY));
+    await page.goto(`${base}/topology`);
+    await ready(page);
+    await page.evaluate(() => document.querySelector("#tool-find").scrollIntoView({ block: "center" }));
+    await page.locator("#tool-find").click();
+    const t0 = await y();
+    await page.keyboard.type("roll", { delay: 60 });
+    await page.waitForTimeout(900);
+    if (Math.abs((await y()) - t0) > 2) bad.push(`typing in Find a tool moved the page (${t0} -> ${await y()})`);
+    await page.evaluate(() => document.querySelector(".nj-map").scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(200);
+    const m0 = await y();
+    // by the mouse at the card's place: a locator's click would scroll to the card itself
+    const box = await page.locator(".nj-map a.nj-node", { hasText: "Redis" }).first().boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(500);
+    if (!(await page.evaluate(() => location.search)).includes("node=out-1")) bad.push("the click chose nothing");
+    if (Math.abs((await y()) - m0) > 2) bad.push(`choosing a node on the map moved the page (${m0} -> ${await y()})`);
+    await page.goto(`${base}/cluster`);
+    await ready(page);
+    await page.evaluate(() => document.querySelector(".nj-picks a:nth-child(3)").scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(100);
+    const n0 = await y();
+    await page.locator(".nj-picks a").nth(1).click();
+    await page.waitForTimeout(600);
+    if (n0 > 0 && Math.abs((await y()) - n0) > 2) bad.push(`choosing a namespace moved the page (${n0} -> ${await y()})`);
+  });
 }
 
 module.exports = { maps };
