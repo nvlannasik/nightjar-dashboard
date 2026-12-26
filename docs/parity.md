@@ -38,7 +38,7 @@ People and Users.
 | `/prompt` | agent-views | `/prompt` | Reached from Context; it has no entry of its own in the sidebar. |
 | `/people` | people-views | `/people` People | See the next section. |
 | `/api/trace/:ts` | server | no page | Now `GET /api/v1/traces/{ts}`, for developers only, whole, and refused above 16 MB (4d F3). The conversation's page has it as "Download the steps": the page fetches it and saves it, and says in words when the agent refuses (above 16 MB, or above 2,000 events). |
-| `/api/replay-candidates` | server | no page | Now `GET /api/v1/replay/candidates`, for developers. The conversation's page has it as "Download the steps": the page fetches it and saves it, and says in words when the agent refuses (above 16 MB, or above 2,000 events). |
+| `/api/replay-candidates` | server | no page | Now `GET /api/v1/replay/candidates`, for developers. The dashboard has no page for it. |
 | `/login`, `/logout` | auth | `/sign-in`, and the sign-out buttons | Sign-in with local accounts and a session cookie (phase 4 design, section 9; 4a). The old address is gone and answers the app's "not found" page. |
 | `/theme/auto`, `/theme/light`, `/theme/dark` | theme | the finder and the account page | The choice is kept in the browser and applied at once, with no request. The old addresses are gone. |
 | `/assets/*` | assets | `/assets/*` | Served by the web server from the image, hashed. The old ones are gone. |

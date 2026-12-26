@@ -126,11 +126,13 @@ describe("the other reads", () => {
     mockApi({ "GET /overview": (req) => { asked.push(new URL(req.url).searchParams); return json(200, {}); } });
     const { wrapper } = setup();
     zone.mockReturnValue({ timeZone: "Asia/Jakarta" } as Intl.ResolvedDateTimeFormatOptions);
-    renderHook(() => useOverview("7d"), { wrapper });
+    const first = renderHook(() => useOverview("7d"), { wrapper });
     await until(() => asked.length === 1);
     expect(asked[0]!.get("tz")).toBe("Asia/Jakarta");
     expect(asked[0]!.get("range")).toBe("7d");
     // another zone is another cache entry, never the first one's days
+    // the first hook goes before the zone changes: still mounted, it would ask again under the new zone and race the count
+    first.unmount();
     zone.mockReturnValue({ timeZone: "" } as Intl.ResolvedDateTimeFormatOptions);
     renderHook(() => useOverview("7d"), { wrapper });
     await until(() => asked.length === 2);
