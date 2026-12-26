@@ -98,14 +98,16 @@ describe("the rows", () => {
       { ...memoryKeys.items[0]!, alertname: "A", rcas: 1, learned: 1, remediations: 1, recovered: 1, worse: 0 },
       { ...memoryKeys.items[0]!, alertname: "B", rcas: 2, learned: 0, remediations: 3, recovered: 1, worse: 1 },
       { ...memoryKeys.items[0]!, alertname: "C", rcas: 2, learned: 0, remediations: 2, recovered: 0, worse: 0 },
-    ], total: 3, has_more: false }));
+      { ...memoryKeys.items[0]!, alertname: "D", rcas: 2, learned: 0, remediations: 1, recovered: 0, worse: 0 },
+    ], total: 4, has_more: false }));
     await open();
     expect(within(row("A")).getByText("investigated once")).toBeInTheDocument();
     expect(row("A")).toHaveTextContent("1 fix held");
     expect(row("A")).not.toHaveTextContent("verdict");
     expect(row("B")).toHaveTextContent("1 fix held, 1 made it worse, 1 did not hold or has no verdict");
-    expect(row("C")).toHaveTextContent("2 fixes tried, none held");
+    expect(row("C")).toHaveTextContent("2 fixes tried, none known to have held");
     expect(row("C")).not.toHaveTextContent("verdict");
+    expect(row("D")).toHaveTextContent("1 fix tried, not known to have held");
   });
   it("a name of 120 characters is shown whole, as a name", async () => {
     const long = "KubernetesContainerOomKillerRepeatedly".repeat(3) + "x".repeat(6);

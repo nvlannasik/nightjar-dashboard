@@ -13,8 +13,11 @@ export const isDashboard = (id: string): boolean => id.startsWith("dashboard:");
 const people_ = (n: number): string => `${fmtInt(n)} ${n === 1 ? "person" : "people"}`;
 const Cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The agent asks Slack only about an id of this shape; for any other an error code says nothing. */
+const SLACK_ID = /^[UW][A-Z0-9]{2,}$/;
+
 /** Slack has no such user: no name, though the agent says it asked for every name and none failed. With an error code a missing name says nothing. */
-export const unknownToSlack = (m: M, namesError: string | null): boolean => m.name === null && namesError === null && !isDashboard(m.id);
+export const unknownToSlack = (m: M, namesError: string | null): boolean => m.name === null && !isDashboard(m.id) && (namesError === null || !SLACK_ID.test(m.id));
 
 /** A Slack account that can press a button: not a dashboard account, not left, and not an id Slack does not know. */
 export const inSlack = (m: M, namesError: string | null): boolean => !isDashboard(m.id) && !m.deactivated && !unknownToSlack(m, namesError);
@@ -28,7 +31,7 @@ export function titleOf(p: P): string {
   if (approve.open) return "Anyone in Slack can approve a fix";
   const n = slackApprovers(p).length;
   const adm = `${count(admins).toLowerCase()} ${admins === 1 ? "admin" : "admins"} of this dashboard`;
-  if (n === 0) return admins > 0 ? `Nobody in Slack can approve a fix, only the ${adm}` : "Nobody can approve a fix";
+  if (n === 0) return admins > 0 ? `Nobody in Slack can approve a fix, only the ${admins === 1 ? "admin of this dashboard" : adm}` : "Nobody can approve a fix";
   const slack = `${Cap(count(n))} ${n === 1 ? "person" : "people"} in Slack`;
   return admins > 0 ? `${slack} and the ${adm} can approve a fix` : `${slack} can approve a fix, and nobody on the dashboard`;
 }
@@ -44,7 +47,7 @@ function reach(p: P, r: R, onList: (m: M) => boolean, from = "", list = "the lis
   const unknown = ms.filter((m) => !m.deactivated && unknownToSlack(m, p.names_error)).length;
   const n = ms.length - left - unknown;
   const why = andList([left > 0 && `${count(left).toLowerCase()} ${left === 1 ? "has" : "have"} left Slack`, unknown > 0 && `${count(unknown).toLowerCase()} ${unknown === 1 ? "is" : "are"} not known to Slack`].filter((s): s is string => !!s));
-  return `${people_(n)}${from}${r.count > n ? `, of ${fmtInt(r.count)} on ${list}${why ? `: ${why}` : ""}` : ""}`;
+  return `${n === 0 ? "Nobody" : people_(n)}${from}${r.count > n ? `, of ${fmtInt(r.count)} on ${list}${why ? `: ${why}` : ""}` : ""}`;
 }
 
 /** What a person in Slack may do, then what an admin may do on the dashboard. */

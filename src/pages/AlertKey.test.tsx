@@ -108,6 +108,7 @@ describe("what a person confirmed, what was tried, what it concluded", () => {
       { incident_id: 300, summary: "Drain node-b", status: "succeeded", verdict: "recovered", created_at: "2026-12-01T09:00:00Z" },
       { incident_id: 299, summary: "Cordon node-c", status: "succeeded", verdict: "unchanged", created_at: "2026-12-01T09:00:00Z" },
       { incident_id: 298, summary: "Uncordon node-d", status: "succeeded", verdict: null, created_at: "2026-12-01T09:00:00Z" },
+      { incident_id: 296, summary: "Evict node-f", status: "succeeded", verdict: "inconclusive", created_at: "2026-12-01T09:00:00Z" },
       { incident_id: 297, summary: "Taint node-e", status: "succeeded", verdict: "sideways", created_at: "2026-12-01T09:00:00Z" },
     ] })));
     await open();
@@ -118,6 +119,7 @@ describe("what a person confirmed, what was tried, what it concluded", () => {
     expect(line("Scale shop/orders-api")).toHaveTextContent("Failed or cut off, see the incident");
     expect(line("Cordon node-c")).toHaveTextContent("Did not hold");
     expect(line("Uncordon node-d")).toHaveTextContent("No verdict");
+    expect(line("Evict node-f")).toHaveTextContent("No verdict");
     expect(line("Taint node-e")).toHaveTextContent("Result not known to this page");
     expect(line("GATEWAY_TIMEOUT_MS")).toHaveAttribute("href", "/incidents/424");
   });

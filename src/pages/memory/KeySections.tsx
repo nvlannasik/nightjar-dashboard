@@ -28,7 +28,7 @@ export function fixWords(r: Pick<Fix, "status" | "verdict">): [ProgressKind, str
     case "recovered": return ["held", "Held"];
     case "worse": return ["failed", "Made it worse"];
     case "unchanged": return ["none", "Did not hold"];
-    case "inconclusive": return ["none", "Not clear"];
+    case "inconclusive": return ["none", "No verdict"];
     case "pending": return ["working", "Not checked yet"];
     case null: return ["none", "No verdict"];
     default: return ["none", "Result not known to this page"];

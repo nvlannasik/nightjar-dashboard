@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { people, peopleLeft, peopleMany, peopleNone, peopleOpen, peopleReal } from "../../test/people";
-import { namesNote, policyRows, tidy, titleOf } from "./words";
+import { namesNote, policyRows, slackApprovers, tidy, titleOf, unknownToSlack } from "./words";
 
 describe("the title says what the policy says", () => {
   it("counts the people who can really approve in Slack and the admins of the dashboard, each in its own words", () => {
@@ -17,10 +17,16 @@ describe("the title says what the policy says", () => {
   it("counts a nameless approver when Slack gave a reason: a missing name says nothing then", () => {
     expect(titleOf({ ...peopleLeft, names_error: "timeout" })).toBe("Two people in Slack and the two admins of this dashboard can approve a fix");
   });
+  it("an id of another shape is never asked of Slack, so an error code says nothing about it", () => {
+    const odd = { ...peopleLeft, names_error: "timeout", members: [{ ...peopleLeft.members[2]!, id: "not-an-id" }, { ...peopleLeft.members[2]!, id: "U0EXAMPLE9" }] };
+    expect(slackApprovers(odd).map((m) => m.id)).toEqual(["U0EXAMPLE9"]);
+    expect(unknownToSlack(odd.members[0]!, "timeout")).toBe(true);
+    expect(unknownToSlack(odd.members[1]!, "timeout")).toBe(false);
+  });
   it("says so when none of the listed can, with and without an admin", () => {
     const none = { ...peopleLeft, members: peopleLeft.members.slice(1) };
     expect(titleOf(none)).toBe("Nobody in Slack can approve a fix, only the two admins of this dashboard");
-    expect(titleOf({ ...none, policy: { ...none.policy, dashboard_admins: 1 } })).toBe("Nobody in Slack can approve a fix, only the one admin of this dashboard");
+    expect(titleOf({ ...none, policy: { ...none.policy, dashboard_admins: 1 } })).toBe("Nobody in Slack can approve a fix, only the admin of this dashboard");
     expect(titleOf({ ...none, policy: { ...none.policy, dashboard_admins: 0 } })).toBe("Nobody can approve a fix");
   });
   it("leads with an open rule, and says nothing about the admins then", () => {
@@ -40,7 +46,7 @@ describe("who may do what", () => {
   it("says what the API says about an open rule, and never derives it from a count", () => {
     expect(policyRows(peopleOpen).map((r) => [r.who, r.open])).toEqual([["Anyone in Slack", true], ["Anyone in Slack", true], ["Nobody", true], ["1 person", false]]);
     // a count of zero that is not open (the agent never sends it) stays a count
-    expect(policyRows({ ...people, policy: { ...people.policy, approve: { ...people.policy.approve, count: 0 } }, members: [] })[0]!.who).toBe("0 people");
+    expect(policyRows({ ...people, policy: { ...people.policy, approve: { ...people.policy.approve, count: 0 } }, members: [] })[0]!.who).toBe("Nobody");
   });
   it("says that the on-call list stands in for an empty approvers' list", () => {
     expect(policyRows(peopleReal)[0]).toMatchObject({ who: "2 people, from the on-call list", open: false });
@@ -61,7 +67,7 @@ describe("who may do what", () => {
   });
   it("counts the on-call list that stands in the same way", () => {
     const p = { ...peopleReal, names_error: null, members: peopleReal.members.map((m) => (m.id === "U0EXAMPLE2" ? { ...m, deactivated: true, name: "Jun Sample" } : m)) };
-    expect(policyRows(p)[0]!.who).toBe("0 people, from the on-call list, of 2 on it: one has left Slack and one is not known to Slack");
+    expect(policyRows(p)[0]!.who).toBe("Nobody, from the on-call list, of 2 on it: one has left Slack and one is not known to Slack");
   });
   it("does not say 'one admin' for a count of none", () => {
     expect(policyRows(peopleNone)[3]!.who).toBe("1 person");
