@@ -123,7 +123,9 @@ function memory(path, q) {
     keep("alertname", q.get("alertname")); keep("namespace", q.get("namespace"));
     return [200, p.items.length !== page.items.length ? { ...p, total: p.items.length, has_more: false } : p];
   }
-  if (path === "/memory/alerts/key") return [200, q.get("name") === "Watchdog" ? mm.memoryKeyEmpty : long ? mm.memoryKeyLong : { ...mm.memoryKey, alertname: q.get("name"), namespace: q.get("ns") }];
+  // "left": the key's answers from a person that confirm nothing (an outcome of unresolved, no cause written) beside the ones that do
+  const answers = night === "left" ? [{ ...mm.memoryKey.learned[0], incident_id: 390, outcome: "unresolved" }, { ...mm.memoryKey.learned[0], incident_id: 380, confirmed_root_cause: null }] : [];
+  if (path === "/memory/alerts/key") return [200, q.get("name") === "Watchdog" ? mm.memoryKeyEmpty : long ? mm.memoryKeyLong : { ...mm.memoryKey, learned: [...mm.memoryKey.learned, ...answers], alertname: q.get("name"), namespace: q.get("ns") }];
   if (path === "/memory/threads") return [200, night === "empty" ? mm.threadsEmpty : long ? mm.threadsLong : mm.threads];
   const ts = path.split("/")[3];
   if (ts === mm.threadGone.thread_ts) return [200, mm.threadGone];

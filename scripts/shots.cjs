@@ -22,7 +22,7 @@ run.out = process.argv[2];
 if (!run.out) throw new Error("usage: node scripts/shots.cjs <outdir>");
 
 (async () => {
-  const states_ = ["drawn", "real", "empty", "twelve"];
+  const states_ = ["drawn", "real", "empty", "twelve", "left"];
   const servers = {};
   const stops = [];
   if (run.base) states_.forEach((s) => { servers[s] = run.base; });

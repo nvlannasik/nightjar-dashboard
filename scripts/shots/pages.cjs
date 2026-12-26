@@ -21,7 +21,7 @@ const ALL = [
   ["kube-real", "/cluster?ns=batch", "real"], ["kube-empty", "/cluster", "empty"],
   ["kube-long", "/cluster?ns=a-namespace-of-exactly-sixty-three-characters-0123456789-abcdefghij", "twelve"],
   ["memory", "/memory"], ["memory-filtered", "/memory?namespace=shop"], ["memory-nothing", "/memory?alertname=Nope"], ["memory-empty", "/memory", "empty"], ["memory-long", "/memory", "twelve"],
-  ["memory-key", "/memory/alert?name=HighErrorRate&ns=shop"], ["memory-key-empty", "/memory/alert?name=Watchdog"], ["memory-key-long", "/memory/alert?name=x&ns=y", "twelve"], ["memory-key-bad", "/memory/alert"],
+  ["memory-key", "/memory/alert?name=HighErrorRate&ns=shop"], ["memory-key-answers", "/memory/alert?name=HighErrorRate&ns=shop", "left"], ["memory-key-empty", "/memory/alert?name=Watchdog"], ["memory-key-long", "/memory/alert?name=x&ns=y", "twelve"], ["memory-key-bad", "/memory/alert"],
   ["threads", "/memory/threads"], ["threads-empty", "/memory/threads", "empty"], ["threads-long", "/memory/threads", "twelve"],
   ["thread", "/memory/threads/1797920640.104529"], ["thread-gone", "/memory/threads/1797786000.550344"], ["thread-long", "/memory/threads/1797920640.104529", "twelve"], ["thread-bad", "/memory/threads/nope"],
   ["context", "/context"], ["context-real", "/context", "real"], ["context-unread", "/context", "empty"], ["context-over", "/context", "twelve"],
@@ -30,7 +30,7 @@ const ALL = [
   ["harness", "/harness"], ["harness-quiet", "/harness", "real"], ["harness-none", "/harness", "empty"], ["harness-odd", "/harness", "twelve"],
   ["check", "/harness/iteration-ceiling"], ["check-nudge", "/harness/log-gap"], ["check-none", "/harness/deadline", "empty"], ["check-missing", "/harness/nope-nope"],
   ["bench", "/bench"], ["bench-odd", "/bench", "real"], ["bench-none", "/bench", "empty"], ["bench-long", "/bench", "twelve"],
-  ["people", "/people"], ["people-real", "/people", "real"], ["people-open", "/people", "empty"], ["people-long", "/people", "twelve"],
+  ["people", "/people"], ["people-real", "/people", "real"], ["people-open", "/people", "empty"], ["people-long", "/people", "twelve"], ["people-left", "/people", "left"],
   ["users", "/users"], ["account", "/account"], ["more", "/more"], ["not-found", "/nowhere"],
 ];
 
