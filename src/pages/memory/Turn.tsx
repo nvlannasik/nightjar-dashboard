@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema";
-import { Alert, Harness, Said } from "./Said";
+import { Alert, Harness, Related, Said } from "./Said";
 import { Trace } from "./Trace";
 import { cutTurn, isHarnessNotice } from "./turns";
 
@@ -15,6 +15,8 @@ const SPEAKERS: Record<string, { who: string; face: "person" | "agent" | "other"
 function UserText({ text }: { text: string }) {
   if (isHarnessNotice(text)) return <Harness text={text} />;
   const c = cutTurn(text);
+  if (c.kind === "related") return <Related text={c.text} before={c.before} />;
+  if (c.kind === "harness") return <Harness text={c.text} before={c.before} />;
   return c.kind === "alert" ? <Alert text={c.text} before={c.before} /> : <Said who={SPEAKERS.user!.who} face="person" texts={[c.text]} before={c.before} />;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertTurn, ALERT_TEXT, FOLLOW_UP, personTurn, REPEAT_NOTICE, SOURCE_MARKER, TIMELINE, timeContext } from "../../test/memory";
+import { alertTurn, ALERT_TEXT, FOLLOW_UP, personTurn, relatedTurn, REPEAT_NOTICE, SOURCE_MARKER, TIMELINE, timeContext } from "../../test/memory";
 import { cutTurn, isHarnessNotice } from "./turns";
 
 const T = 1797920640;
@@ -35,6 +35,37 @@ describe("what the agent stored as an alert", () => {
     expect(c.kind).toBe("alert");
     expect(c.before).toBe(timeContext(T));
     expect(c.text).toBe(text.slice(timeContext(T).length + 2));
+  });
+});
+
+describe("what the agent stored as its own question about a related alert", () => {
+  it("is the harness' own: the time context is folded, and the question is shown", () => {
+    const c = cutTurn(relatedTurn(T, { followUp: true }));
+    expect(c.kind).toBe("related");
+    expect(c.text.startsWith("Related alert KubePodCrashLooping")).toBe(true);
+    expect(c.before).toContain(timeContext(T));
+    expect(c.before).toContain(FOLLOW_UP);
+  });
+  it("is a line of the harness when the text after the head is something else; a text with no time context and no marker stays a person's", () => {
+    const c = cutTurn(`${timeContext(T)}\n\nsomething the harness said`);
+    expect(c).toEqual({ kind: "harness", before: timeContext(T), text: "something the harness said" });
+    expect(cutTurn("Related alert x fired").kind).toBe("plain");
+  });
+});
+
+describe("a rule inside an alert's own text", () => {
+  it("is not the head's when the source marker is followed by neither a timeline, a recall nor a repeat notice", () => {
+    const text = alertTurn(T, { head: null, text: `${ALERT_TEXT}\n\n---\n\nmore` });
+    const c = cutTurn(text);
+    expect(c.before).toBe(timeContext(T));
+    expect(c.text).toBe(`${SOURCE_MARKER}\n\n${ALERT_TEXT}\n\n---\n\nmore`);
+  });
+  it("is cut at when a recall or a repeat notice leads the head, with or without a timeline", () => {
+    expect(cutTurn(alertTurn(T, { head: "## Previously CONFIRMED by on-call\n- x" })).text).toBe(ALERT_TEXT);
+    expect(cutTurn(alertTurn(T, { repeat: true })).text).toBe(ALERT_TEXT);
+    // a repeat notice alone is no head: the one rule is the alert's own
+    const bare = alertTurn(T, { repeat: true, head: null, text: `${ALERT_TEXT}\n\n---\n\nmore` });
+    expect(cutTurn(bare).text.startsWith(SOURCE_MARKER)).toBe(true);
   });
 });
 

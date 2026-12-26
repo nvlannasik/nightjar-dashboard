@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { incident as incidentFixture, NOW, openCount } from "../test/fixtures";
-import { alertTurn, FOLLOW_UP, personTurn, thread, threadGone, threads } from "../test/memory";
+import { alertTurn, FOLLOW_UP, personTurn, relatedTurn, thread, threadGone, timeContext, threads } from "../test/memory";
 import { apiError, json, meOf, mockApi, renderApp } from "../test/harness";
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(NOW)); });
@@ -108,6 +108,21 @@ describe("the conversation, as it was said", () => {
     expect(said[1]!.querySelector(".nj-said__text")!.textContent).toBe("tour please");
     expect(said[1]).toHaveTextContent("[TOUR DATA]");
     expect(talk()).not.toHaveTextContent("The alert, as the agent gave it");
+  });
+  it("the agent's own question about a merged alert is the agent's, with the time context folded, never a person's", async () => {
+    api(() => json(200, withMessages([msg({ texts: [relatedTurn(1797921000, { followUp: true })] })])));
+    await open();
+    expect(talk().firstElementChild).toHaveTextContent("The agent asked itself about a related alert");
+    expect(talk().querySelector(".nj-said__who")).toBeNull();
+    expect(talk().querySelector(".nj-said__text")).toHaveTextContent(/^Related alert KubePodCrashLooping fired on shop\/orders-api/);
+    expect(talk().querySelector(".nj-said__text")).not.toHaveTextContent("TIME CONTEXT");
+    expect(within(talk()).getByText("What the harness put before it").closest("details")).toHaveTextContent("[FOLLOW-UP — conversation mode");
+  });
+  it("another turn that begins with the time context and has no marker is a line of the harness", async () => {
+    api(() => json(200, withMessages([msg({ texts: [`${timeContext(1797921000)}\n\nThe harness asked something else`] })])));
+    await open();
+    expect(talk().querySelector(".nj-said__who")).toBeNull();
+    expect(talk().querySelector(".nj-marker")).toHaveTextContent("The harness wrote: The harness asked something else");
   });
   it("a user turn that is the harness' budget notice is the harness', not a person's", async () => {
     api(() => json(200, withMessages([msg({ texts: ["what runs?"] }), msg({ texts: ["[TIME BUDGET REACHED — compose your final answer now]"] }), msg({ texts: ["[ITERATION LIMIT REACHED — x]"] }), msg({ texts: ["[TOOL BUDGET REACHED — y]"] })])));

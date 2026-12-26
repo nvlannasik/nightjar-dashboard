@@ -11,12 +11,20 @@ const FENCED = /^```[^\n`]*\n([\s\S]*?)\n?```$/;
 /** `<@U0EXAMPLE1>` is how Slack stores a mention; the person wrote "@" and a name, and the record carries only the id (or a label after a bar). */
 export const mentions = (text: string): string => text.replace(/<@([A-Z0-9]+)(?:\|([^>]*))?>/g, (_m, id: string, label?: string) => `@${label || id}`);
 
+/** Line breaks off both ends, in one pass: a pattern for a run at the end is quadratic on a long run of them in the middle. */
+function stripNewlines(s: string): string {
+  let a = 0, b = s.length;
+  while (a < b && s[a] === "\n") a++;
+  while (b > a && s[b - 1] === "\n") b--;
+  return s.slice(a, b);
+}
+
 /** What was written, as Slack shows it (bold, italics, code), line breaks kept, and nothing that is not text. */
 export function Written({ text }: { text: string }): ReactNode {
   return text.split(FENCE).map((part, i) => {
     const fence = FENCED.exec(part);
     if (fence) return <pre key={i} translate="no" className="nj-said__code">{fence[1]}</pre>;
-    const body = part.replace(/^\n+|\n+$/g, "");
+    const body = stripNewlines(part);
     return body ? <p key={i} className="nj-pre">{inlineMrkdwn(body)}</p> : null;
   });
 }
@@ -42,8 +50,20 @@ export function Said({ who, face, texts, before = "" }: { who: string; face: "pe
 }
 
 /** What the code around the model wrote, in its own words, as a line between the speakers. */
-export const Harness = ({ text }: { text: string }) => (
-  <Long text={mentions(text)}>{(shown) => <p className="nj-marker"><span className="nj-pre">The harness wrote: {inlineMrkdwn(shown)}</span></p>}</Long>
+export const Harness = ({ text, before = "" }: { text: string; before?: string }) => (
+  <>
+    <Long text={mentions(text)}>{(shown) => <p className="nj-marker"><span className="nj-pre">The harness wrote: {inlineMrkdwn(shown)}</span></p>}</Long>
+    <Before text={before} />
+  </>
+);
+
+/** The agent's own question about an alert merged into the incident: its words, under a mark that says whose they are. */
+export const Related = ({ text, before }: { text: string; before: string }) => (
+  <>
+    <p className="nj-marker">The agent asked itself about a related alert</p>
+    <Long text={mentions(text)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>
+    <Before text={before} />
+  </>
 );
 
 /** The text the agent wrote from the alert and gave the model first: not a person's, so it carries the harness' mark. */
