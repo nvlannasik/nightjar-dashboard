@@ -77,6 +77,18 @@ export const overview: S["Overview"] = {
   previous: { total: 41, open: 5, mttr_ms: 62 * MIN, feedback_total: 4 },
 };
 
+/** The same window with causes behind its incidents: 42 of the 54 have one, 12 have none. */
+export const overviewCaused: S["Overview"] = {
+  ...overview,
+  causes: [
+    { id: 7, label: "Order cache grows without a bound", incidents: 20, alerts: 4, last_seen: ago(20 * MIN) },
+    { id: 9, label: "Issuer is missing", incidents: 12, alerts: 1, last_seen: ago(2 * D) },
+    { id: 3, label: "Node memory runs out", incidents: 8, alerts: 2, last_seen: ago(5 * H) },
+    { id: 11, label: "Exporter replaced during a drain", incidents: 2, alerts: 1, last_seen: ago(8 * D) },
+  ],
+  without_cause: 12,
+};
+
 export const openCount: S["OpenCount"] = { count: 3, capped: false };
 
 // ---------- the incident list: ten rows, every severity, both states ----------
@@ -108,6 +120,15 @@ export const incidentRows: S["IncidentRow"][] = [
   row(104, "PodCrashLooping", "shop", "warning", 6 * D, 6 * D - H, "1. *Symptom:* `shop/orders-api` restarts every 40 s"),
   row(103, "TargetDown", "monitoring", "warning", 8 * D, 8 * D - 20 * MIN, "The exporter pod was replaced during a node drain."),
 ];
+
+// Three rows of the drawn list carry what the agent wrote: 80 characters, another language, characters that are markup in Slack.
+export const HEADLINE_80 = "Orders fail at checkout after the 1.9.0 rollout of orders-api grows its cache now".slice(0, 80);
+export const HEADLINE_OTHER = "Pesanan gagal diproses sejak rilis terbaru";
+export const HEADLINE_MARKUP = "<!channel> *bold* <b>x</b> & `tick` <@U123>";
+const memory: S["CauseRef"] = { id: 7, label: "Order cache grows without a bound" };
+incidentRows[3] = { ...incidentRows[3]!, headline: HEADLINE_80, cause: memory };
+incidentRows[4] = { ...incidentRows[4]!, headline: HEADLINE_OTHER, cause: null };
+incidentRows[5] = { ...incidentRows[5]!, headline: HEADLINE_MARKUP, cause: { id: 9, label: "Issuer is missing" } };
 
 export const incidents: S["IncidentPage"] = { items: incidentRows, total: 54, capped: false, has_more: true, clusters: ["dev", "stg"] };
 

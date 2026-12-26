@@ -205,3 +205,11 @@ it("a mark inside code is the code's: the star of a name stays, outside code it 
   expect(firstSentence("The pod `kube-apiserver-*` is *down*.")).toBe("The pod kube-apiserver-* is down.");
   expect(firstSentence("Set `my_var_name` to _on_.")).toBe("Set my_var_name to on.");
 });
+
+it("takes the headline first, whole, and the alert's words when there is none (or an older agent sent none)", () => {
+  const long = "x".repeat(80);
+  expect(titleOf({ alertname: "HighErrorRate", namespace: "shop", headline: "Orders fail after the 1.9.0 rollout" })).toBe("Orders fail after the 1.9.0 rollout");
+  expect(titleOf({ alertname: "A", namespace: null, headline: long })).toBe(long);
+  expect(titleOf({ alertname: "HighErrorRate", namespace: "shop", headline: "<b>Pod</b> & \"co\" <@U1>" })).toBe("<b>Pod</b> & \"co\" <@U1>");
+  for (const headline of [null, undefined, "", "   "]) expect(titleOf({ alertname: "HighErrorRate", namespace: "shop", headline })).toBe("High error rate in shop");
+});

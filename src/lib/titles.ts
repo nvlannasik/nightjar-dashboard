@@ -2,8 +2,9 @@ import { describeFix } from "./fixes";
 
 export { describeFix };
 
-/** "KubernetesPodCrashLooping", "shop" as a title: words, acronyms whole, the namespace after "in". */
-export function titleOf(i: { alertname: string; namespace: string | null }): string {
+/** The headline the agent wrote, whole; else "KubernetesPodCrashLooping", "shop" as words, acronyms whole, the namespace after "in". */
+export function titleOf(i: { alertname: string; namespace: string | null; headline?: string | null }): string {
+  if (i.headline?.trim()) return i.headline.trim();
   const name = i.alertname.trim();
   const ns = i.namespace?.trim();
   const base = name ? (name.includes(" ") ? raise(name) : words(name)) : "Unnamed alert";

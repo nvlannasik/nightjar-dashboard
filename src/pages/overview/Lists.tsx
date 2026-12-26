@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { components } from "../../api/schema";
 import { progressView } from "../../lib/progress";
@@ -19,12 +20,12 @@ const filter = (r: { alertname: string; namespace: string | null }) =>
   `/incidents?alertname=${encodeURIComponent(r.alertname)}${r.namespace ? `&namespace=${encodeURIComponent(r.namespace)}` : ""}`;
 
 /** The alerts that fired at least twice, the most often first, each a link to its own list. */
-export function Recurring({ o, now }: { o: O; now: Date }) {
+export function Recurring({ o, now, more }: { o: O; now: Date; more?: ReactNode }) {
   const rows = o.recurring.filter((r) => r.count >= 2).sort((a, b) => b.count - a.count).slice(0, RECURRING_MAX);
   const most = rows[0]?.count ?? 0;
   const window = WINDOW_LABEL[o.range];
   return (
-    <Section title="What keeps coming back">
+    <Section title="What keeps coming back" more={more}>
       {rows.length === 0 ? <p className="nj-muted">{o.total === 0 ? `No alert fired in these ${window}.` : `Every alert in these ${window} fired once.`}</p> : (
         <Lines>
           {rows.map((r) => (

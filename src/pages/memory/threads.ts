@@ -16,7 +16,7 @@ export const threadHref = (ts: string): string => `/memory/threads/${encodeURICo
 export const startedAt = (ts: string): string => new Date(Number(ts.split(".")[0]) * 1000).toISOString();
 
 /** What the thread is about: the incident's title, or that there is none (a thread nobody opened an incident for is a question). */
-export const aboutThread = (i: Incident | null): string => (i ? titleOf({ alertname: i.alertname, namespace: null }) : "A question, no incident");
+export const aboutThread = (i: Incident | null): string => (i ? titleOf({ alertname: i.alertname, namespace: null, headline: i.headline }) : "A question, no incident");
 
 export const incidentLine = (i: Incident): string => `Incident #${i.id}, ${i.alertname}, ${i.resolved ? "resolved" : "open"}`;
 

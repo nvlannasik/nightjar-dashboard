@@ -10,7 +10,8 @@ import { useNowAt } from "../lib/useNow";
 import { openSentence, QUIET_FOR_MS } from "../lib/words";
 import { Decision, MoreWaiting } from "./overview/Decision";
 import { Facts } from "./overview/Facts";
-import { Recurring, Resolved } from "./overview/Lists";
+import { Behind } from "./overview/Behind";
+import { Resolved } from "./overview/Lists";
 import { Models } from "./overview/Models";
 import { Night } from "./overview/Night";
 import { OpenList } from "./overview/OpenList";
@@ -111,7 +112,7 @@ export function Overview() {
         {o ? (
           <>
             <Facts o={o} />
-            <Columns><Recurring o={o} now={now} />{recent}</Columns>
+            <Columns><Behind o={o} now={now} />{recent}</Columns>
             {o.tokens.calls > 0 && <Models lines={o.tokens.by_backend} />}
           </>
         ) : <><Read query={ov} what="The figures" place="section">{() => null}</Read>{recent}</>}
