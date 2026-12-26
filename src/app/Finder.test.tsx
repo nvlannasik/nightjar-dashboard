@@ -8,7 +8,7 @@ import { k8sNotRead } from "../test/hostStates";
 
 type Row = components["schemas"]["IncidentRow"];
 const row = (id: number, alertname: string, namespace: string | null, stage: Row["progress"]["stage"] = "needs_you"): Row => ({
-  id, alertname, namespace, cluster: "dev", severity: "critical", root_cause: null, created_at: "2026-12-22T08:00:00Z",
+  id, alertname, namespace, cluster: "dev", severity: "critical", root_cause: null, headline: null, cause: null, created_at: "2026-12-22T08:00:00Z",
   fired_at: null, resolved_at: null, progress: { stage, until: null },
 });
 const page = (items: Row[]) => ({ items, total: items.length, capped: false, has_more: false, clusters: [] });

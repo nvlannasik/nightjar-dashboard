@@ -117,7 +117,7 @@ describe("the rows", () => {
   });
   it("names of 120 characters are shown whole, as names", async () => {
     const skill = "s".repeat(120);
-    api(() => json(200, of({ items: [{ ...threads.items[0]!, skills: [skill], incident: { id: 5, alertname: "A".repeat(120), severity: null, resolved: false } }] })));
+    api(() => json(200, of({ items: [{ ...threads.items[0]!, skills: [skill], incident: { id: 5, alertname: "A".repeat(120), headline: null, severity: null, resolved: false } }] })));
     await open();
     expect(screen.getByText(skill, { exact: false })).toBeInTheDocument();
   });

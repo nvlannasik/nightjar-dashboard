@@ -54,10 +54,10 @@ export const memoryKeyEmpty: S["MemoryKeyDetail"] = {
 
 export const threads: { items: S["ThreadSummary"][]; in_memory: boolean } = {
   items: [
-    {"thread_ts": "1797920640.104529", "messages": 12, "ttl_seconds": 78120, "rca_sent": true, "skills": ["high-error-rate", "rca-format", "service-unavailable", "rollout-stuck", "healthy-but-failing"], "incident": {"id": 431, "alertname": "HighErrorRate", "severity": "high", "resolved": false}},
+    {"thread_ts": "1797920640.104529", "messages": 12, "ttl_seconds": 78120, "rca_sent": true, "skills": ["high-error-rate", "rca-format", "service-unavailable", "rollout-stuck", "healthy-but-failing"], "incident": {"id": 431, "alertname": "HighErrorRate", "headline": null, "severity": "high", "resolved": false}},
     {"thread_ts": "1797912000.220011", "messages": 4, "ttl_seconds": 68400, "rca_sent": false, "skills": ["cluster-tour"], "incident": null},
-    {"thread_ts": "1797897600.330122", "messages": 22, "ttl_seconds": 54300, "rca_sent": true, "skills": ["oomkilled", "rca-format"], "incident": {"id": 429, "alertname": "KubernetesContainerOomKillerRepeatedly", "severity": "critical", "resolved": true}},
-    {"thread_ts": "1797858000.440233", "messages": 37, "ttl_seconds": 1500, "rca_sent": true, "skills": [], "incident": {"id": 427, "alertname": "KubernetesNodeMemoryPressure", "severity": "medium", "resolved": true}},
+    {"thread_ts": "1797897600.330122", "messages": 22, "ttl_seconds": 54300, "rca_sent": true, "skills": ["oomkilled", "rca-format"], "incident": {"id": 429, "alertname": "KubernetesContainerOomKillerRepeatedly", "headline": null, "severity": "critical", "resolved": true}},
+    {"thread_ts": "1797858000.440233", "messages": 37, "ttl_seconds": 1500, "rca_sent": true, "skills": [], "incident": {"id": 427, "alertname": "KubernetesNodeMemoryPressure", "headline": null, "severity": "medium", "resolved": true}},
   ],
   in_memory: false,
 };
@@ -102,8 +102,8 @@ export const personTurn = (unix: number, typed: string, o: { followUp?: boolean;
 
 export const thread: S["Thread"] = {
   thread_ts: "1797920640.104529",
-  held: true,
-  incident: {"id": 431, "alertname": "HighErrorRate", "severity": "high", "resolved": false},
+  held: true, answering: false,
+  incident: {"id": 431, "alertname": "HighErrorRate", "headline": null, "severity": "high", "resolved": false},
   ttl_seconds: 78120,
   rca_sent: true,
   skills: [
@@ -132,8 +132,8 @@ export const thread: S["Thread"] = {
 /** A thread nothing is held of any more: it still names its incident. */
 export const threadGone: S["Thread"] = {
   thread_ts: "1797786000.550344",
-  held: false,
-  incident: {"id": 401, "alertname": "HighErrorRate", "severity": "low", "resolved": true},
+  held: false, answering: false,
+  incident: {"id": 401, "alertname": "HighErrorRate", "headline": null, "severity": "low", "resolved": true},
   ttl_seconds: null,
   rca_sent: false,
   skills: [],
@@ -160,7 +160,7 @@ export const memoryKeyLong: S["MemoryKeyDetail"] = {
 
 export const threadsLong: typeof threads = {
   items: Array.from({ length: 100 }, (_, i) => ({ ...threads.items[i % 4]!, thread_ts: `1797920640.${100000 + i}`, skills: i % 4 === 0 ? [LONG, "rca-format"] : threads.items[i % 4]!.skills,
-    incident: i % 4 === 0 ? { id: 600 + i, alertname: LONG, severity: "high", resolved: false } : threads.items[i % 4]!.incident })),
+    incident: i % 4 === 0 ? { id: 600 + i, alertname: LONG, headline: null, severity: "high", resolved: false } : threads.items[i % 4]!.incident })),
   in_memory: false,
 };
 

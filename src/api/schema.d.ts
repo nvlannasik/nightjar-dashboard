@@ -466,6 +466,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/threads/{ts}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ts: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Asks the agent a question in a Slack thread it knows (an incident's, or one it holds in memory). The agent
+         *     posts it in the thread as "<username> asks on the dashboard:" and the text, every line quoted with "> " and escaped so it can ping nobody,
+         *     then takes the turn as it takes a mention there: the same queue, memory and rules. The words that are
+         *     commands in Slack are only words here. The asker is stored as `dashboard:<username>` and is never sent to
+         *     Slack as a user id. 202 queued: the question is posted and its turn is queued; the answer comes in the
+         *     thread, read the conversation again (its `answering` says whether a question is still open). 404 not_found:
+         *     no such thread, or one the agent knows nothing of. 409 busy: a question from the dashboard is open in
+         *     that thread. 422 invalid_text: empty after trimming, over 4,000 characters, or a control character other
+         *     than a line break or a tab. 429 throttled: ten questions in ten minutes for this person (Retry-After).
+         *     400 bad_request: a body that cannot be read. 503 busy: the API is full, try again. 503 stopping: the agent is shutting down.
+         *     503 unavailable: Slack refused the post, the time ran out (the question may still be posted), or there is no conversation store.
+         *     Needs the developer role.
+         */
+        post: operations["askThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/context": {
         parameters: {
             query?: never;
@@ -695,6 +727,13 @@ export interface components {
             /** @enum {string} */
             decision: "approve" | "reject";
         };
+        AskRequest: {
+            text: string;
+        };
+        AskQueued: {
+            /** @enum {string} */
+            status: "queued";
+        };
         DecisionExecuting: {
             /** @enum {string} */
             status: "executing";
@@ -731,6 +770,10 @@ export interface components {
             cluster: string | null;
             severity: string | null;
             root_cause: string | null;
+            /** @description One sentence naming what is wrong, for people; an alert merged into another incident shows its parent's. null when there is none */
+            headline: string | null;
+            /** @description What groups this incident with others that one repair would end; a merged alert shows its parent's. null when there is none */
+            cause: components["schemas"]["CauseRef"] | null;
             /**
              * Format: date-time
              * @description When the agent stored the incident, with its RCA
@@ -744,6 +787,11 @@ export interface components {
             /** Format: date-time */
             resolved_at: string | null;
             progress: components["schemas"]["Progress"];
+        };
+        CauseRef: {
+            /** Format: int64 */
+            id: number;
+            label: string;
         };
         /** @description How far an incident is, computed in SQL from its last remediation, that remediation's check, the feedback and resolved_at */
         Progress: {
@@ -832,6 +880,19 @@ export interface components {
             /** Format: date-time */
             last_seen: string;
         };
+        CauseCount: {
+            /** Format: int64 */
+            id: number;
+            label: string;
+            incidents: number;
+            /** @description How many different alert names */
+            alerts: number;
+            /**
+             * Format: date-time
+             * @description When the newest of its incidents was stored (created_at), as RecurringAlert.last_seen
+             */
+            last_seen: string;
+        };
         TokenTotals: {
             calls: number;
             /** Format: int64 */
@@ -875,6 +936,10 @@ export interface components {
                 resolved: number;
             };
             recurring: components["schemas"]["RecurringAlert"][];
+            /** @description The five causes behind most of the window's incidents (a merged alert counts under its parent's cause), by incidents, then last_seen, then id */
+            causes: components["schemas"]["CauseCount"][];
+            /** @description Incidents of the window, counted as total counts them, that have no cause. Every cause's incidents (not only the five) plus this is total */
+            without_cause: number;
             tokens: components["schemas"]["TokenTotals"];
             previous: {
                 total: number;
@@ -977,6 +1042,12 @@ export interface components {
             cluster: string | null;
             severity: string | null;
             confidence: string | null;
+            /** @description As on IncidentRow: a merged alert shows its parent's */
+            headline: string | null;
+            /** @description As on IncidentRow: a merged alert shows its parent's */
+            cause: components["schemas"]["CauseRef"] | null;
+            /** @description How many OTHER top-level incidents of the last 30 days have this cause; the incident, its parent and its siblings are never counted. 0 when none, null when there is no cause */
+            cause_others: number | null;
             /**
              * Format: date-time
              * @description When the agent stored the incident, with its RCA
@@ -1023,6 +1094,8 @@ export interface components {
             /** Format: int64 */
             incident_id: number;
             alertname: string;
+            /** @description As on IncidentRow: a merged alert shows its parent's */
+            headline: string | null;
             namespace: string | null;
             severity: string | null;
             /** Format: date-time */
@@ -1421,6 +1494,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             alertname: string;
+            /** @description As on IncidentRow: a merged alert shows its parent's */
+            headline: string | null;
             severity: string | null;
             resolved: boolean;
         };
@@ -1459,6 +1534,8 @@ export interface components {
         Thread: {
             thread_ts: string;
             held: boolean;
+            /** @description A question from the dashboard is open in this thread, until its turn is over, however it ended. */
+            answering: boolean;
             incident: components["schemas"]["ThreadIncident"] | null;
             /** Format: int64 */
             ttl_seconds: number | null;
@@ -1996,8 +2073,10 @@ export interface operations {
                 state?: "open" | "resolved" | "needs_you";
                 verdict?: "recovered" | "unchanged" | "worse" | "inconclusive";
                 cluster?: string;
-                /** @description Case-insensitive text in the alert name, namespace, root cause or analysis; blank filters nothing */
+                /** @description Case-insensitive text in the alert name, namespace, root cause, analysis, headline or cause label (a merged alert's are its parent's); blank filters nothing */
                 q?: string;
+                /** @description A cause id (Overview.causes[].id, IncidentRow.cause.id); an alert merged into another incident has its parent's. An id nobody has answers an empty list; one that is not a number is 400 bad_request, 0 or below is 422 */
+                cause?: number;
                 page?: number;
             };
             header?: never;
@@ -2467,6 +2546,41 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    askThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ts: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Posted and queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskQueued"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -13,7 +13,7 @@ const at = (ms: number): string => new Date(Date.parse(NOW) + ms).toISOString().
 const page = (items: S["IncidentRow"][], total = items.length): S["IncidentPage"] => ({ items, total, capped: false, has_more: total > items.length, clusters: ["dev"] });
 
 const row = (id: number, alertname: string, namespace: string | null, severity: string | null, createdAgo: number, resolvedAgo: number | null,
-  progress: S["Progress"], root_cause: string | null = null): S["IncidentRow"] => ({ id, alertname, namespace, cluster: "dev", severity, root_cause,
+  progress: S["Progress"], root_cause: string | null = null): S["IncidentRow"] => ({ id, alertname, namespace, cluster: "dev", severity, root_cause, headline: null, cause: null,
   created_at: at(-createdAgo), fired_at: at(-createdAgo - 25 * MIN), resolved_at: resolvedAgo === null ? null : at(-resolvedAgo), progress });
 
 // ---------- drawn ----------
@@ -37,7 +37,7 @@ export const drawnResolved: S["IncidentPage"] = page([
 
 /** The incident the amber block reads: one remediation, proposed 4 minutes ago and waiting for a yes. */
 export const proposed: S["IncidentDetail"] = {
-  ...needsRow, confidence: "high", rca: "", slack: null, parent_id: null, trace_url: null, has_postmortem: false, changes: null, feedback: [], children: [], usage: [],
+  ...needsRow, confidence: "high", rca: "", slack: null, parent_id: null, trace_url: null, has_postmortem: false, cause_others: null, changes: null, feedback: [], children: [], usage: [],
   remediations: [{ id: 301, action: "k8s_set_resources", has_backup: false, status: "proposed", approved_by: null, result: null, created_at: at(-4 * MIN), executed_at: null, check: null,
     params: { gitops: true, workload: "deployment/shop/orders-api", helmRelease: { name: "orders-api", namespace: "shop" },
       changes: [{ field: "limits.memory", from: "256Mi", to: "384Mi" }],
@@ -58,7 +58,7 @@ export const overviewReal: S["Overview"] = {
   range: "30d", bucket: "day", series: realCounts.map(real), total: REAL_TOTAL, resolved: REAL_TOTAL, mttr_ms: 31 * MIN,
   severity: [{ severity: "critical", count: REAL_TOTAL - 1 }, { severity: "warning", count: 1 }],
   remediations: { succeeded: 0, failed: 0 }, verdicts: { recovered: 0, unchanged: 0, worse: 0, inconclusive: 0, pending: 0 }, feedback: { total: 0, resolved: 0 },
-  recurring: alerts.map((alertname, i) => ({ alertname, namespace: i % 3 === 0 ? "shop" : null, count: 20 - i * 3, last_seen: at(-(i + 1) * D) })),
+  causes: [], without_cause: 0, recurring: alerts.map((alertname, i) => ({ alertname, namespace: i % 3 === 0 ? "shop" : null, count: 20 - i * 3, last_seen: at(-(i + 1) * D) })),
   tokens: { calls: 410, input: 1_400_000, output: 650_000, cache_read: 0, cache_creation: 0, by_backend: [
     { backend: "heavy-a", model: "large-1", calls: 300, input: 1_100_000, output: 500_000, cache_read: 0, cache_creation: 0, cost_usd: null },
     { backend: "light-b", model: "small-2", calls: 110, input: 300_000, output: 150_000, cache_read: 0, cache_creation: 0, cost_usd: null }] },
@@ -75,7 +75,7 @@ export const realResolved: S["IncidentPage"] = page(realRows, REAL_TOTAL);
 export const overviewEmpty: S["Overview"] = {
   range: "30d", bucket: "day", series: Array.from({ length: BUCKETS }, (_, i) => ({ at: day(i), count: 0, critical: 0, warning: 0, lower: 0, resolved: 0, mttr_ms: null, checked: 0, held: 0, tokens: 0, cost_usd: null })),
   total: 0, resolved: 0, mttr_ms: null, severity: [], remediations: { succeeded: 0, failed: 0 }, verdicts: { recovered: 0, unchanged: 0, worse: 0, inconclusive: 0, pending: 0 },
-  feedback: { total: 0, resolved: 0 }, recurring: [], tokens: { calls: 0, input: 0, output: 0, cache_read: 0, cache_creation: 0, by_backend: [] },
+  feedback: { total: 0, resolved: 0 }, causes: [], without_cause: 0, recurring: [], tokens: { calls: 0, input: 0, output: 0, cache_read: 0, cache_creation: 0, by_backend: [] },
   previous: { total: 0, open: 0, mttr_ms: null, feedback_total: 0 },
 };
 export const emptyPage: S["IncidentPage"] = page([]);

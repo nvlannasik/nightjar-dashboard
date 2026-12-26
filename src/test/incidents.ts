@@ -81,7 +81,7 @@ const line = (backend: string, model: string, calls: number, input: number, outp
 
 /** An incident a day old, fired and resolved, with nothing else recorded: no fix, no reply, no change, no merged alert. */
 export const real: S["IncidentDetail"] = {
-  id: 301, alertname: "KubernetesContainerOomKiller", namespace: "shop", cluster: "dev", severity: "critical", confidence: "high",
+  id: 301, alertname: "KubernetesContainerOomKiller", namespace: "shop", cluster: "dev", severity: "critical", confidence: "high", headline: null, cause: null, cause_others: null,
   created_at: ago(5 * H + 36 * MIN), fired_at: ago(6 * H), resolved_at: ago(4 * H + 24 * MIN), progress: { stage: "cleared", until: null },
   rca: realRca, slack: { channel: "C0EXAMPLE1", thread_ts: "1797900000.000100" }, parent_id: null, trace_url: null, has_postmortem: false,
   changes: null, remediations: [], feedback: [], children: [], usage: [line("heavy-a", "large-1", 9, 180_400, 7_200), line("light-b", "small-2", 4, 31_000, 2_100)],

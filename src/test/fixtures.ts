@@ -57,6 +57,7 @@ export const overview: S["Overview"] = {
   remediations: { succeeded: 9, failed: 1 },
   verdicts: { recovered: 6, unchanged: 3, worse: 1, inconclusive: 1, pending: 1 },
   feedback: { total: 7, resolved: 5 },
+  causes: [], without_cause: 0,
   recurring: [
     recurring("PodCrashLooping", "shop", 12, 2 * H),
     recurring("KubernetesNodeMemoryPressure", null, 9, 5 * H),
@@ -87,7 +88,7 @@ const chain = [
 ].join("\n");
 
 const row = (id: number, alertname: string, namespace: string | null, severity: string | null, createdAgo: number,
-  resolvedAgo: number | null, root_cause: string | null): S["IncidentRow"] => ({ id, alertname, namespace, cluster: "dev", severity, root_cause, created_at: ago(createdAgo),
+  resolvedAgo: number | null, root_cause: string | null): S["IncidentRow"] => ({ id, alertname, namespace, cluster: "dev", severity, root_cause, headline: null, cause: null, created_at: ago(createdAgo),
   // The alert fired before the agent recorded the incident: the gap is what the dashboard must not hide.
   fired_at: ago(createdAgo + 25 * MIN), resolved_at: agoOrNull(resolvedAgo),
   progress: { stage: resolvedAgo === null ? "needs_you" : "cleared", until: null } });
@@ -197,7 +198,7 @@ export const incident: S["IncidentDetail"] = {
   slack: { channel: "C0EXAMPLE1", thread_ts: "1797900000.000100" },
   parent_id: null,
   trace_url: "https://tracing.example/trace/0123456789abcdef0123456789abcdef",
-  has_postmortem: true,
+  has_postmortem: true, cause_others: null,
   changes: {
     changes: [
       { at: ago(70 * MIN), kind: "spec-change", workload: "deployment/orders-api", revision: "14",
@@ -220,7 +221,7 @@ export const incident: S["IncidentDetail"] = {
 export const incidentEmpty: S["IncidentDetail"] = {
   ...incidentRows[6]!,
   namespace: null, cluster: null, severity: null, fired_at: null, confidence: null, rca: "", slack: null, parent_id: 112,
-  trace_url: null, has_postmortem: false, changes: null, remediations: [], feedback: [], children: [], usage: [],
+  trace_url: null, has_postmortem: false, cause_others: null, changes: null, remediations: [], feedback: [], children: [], usage: [],
 };
 
 // ---------- the harness timeline, with a delegate (sub-1) ----------
@@ -244,9 +245,9 @@ export const harness: { items: S["HarnessEvent"][] } = {
 
 export const postmortems: { items: S["PostmortemSummary"][] } = {
   items: [
-    { incident_id: 112, alertname: "KubernetesContainerOomKiller", namespace: "shop", severity: "critical", created_at: ago(3 * MIN), requested_by: alice, backend: "heavy-a", revisions: 2 },
-    { incident_id: 109, alertname: "HighErrorRate", namespace: "shop", severity: "critical", created_at: ago(19 * H), requested_by: null, backend: "heavy-a", revisions: 1 },
-    { incident_id: 108, alertname: "KubernetesNodeMemoryPressure", namespace: null, severity: "medium", created_at: ago(25 * H), requested_by: bob, backend: null, revisions: 1 },
+    { incident_id: 112, alertname: "KubernetesContainerOomKiller", headline: null, namespace: "shop", severity: "critical", created_at: ago(3 * MIN), requested_by: alice, backend: "heavy-a", revisions: 2 },
+    { incident_id: 109, alertname: "HighErrorRate", headline: null, namespace: "shop", severity: "critical", created_at: ago(19 * H), requested_by: null, backend: "heavy-a", revisions: 1 },
+    { incident_id: 108, alertname: "KubernetesNodeMemoryPressure", headline: null, namespace: null, severity: "medium", created_at: ago(25 * H), requested_by: bob, backend: null, revisions: 1 },
   ],
 };
 
