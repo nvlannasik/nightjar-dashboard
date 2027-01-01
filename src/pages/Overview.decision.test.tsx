@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { queryClient } from "../api/queryClient";
 import { apiError, json, mockApi, renderApp, meOf } from "../test/harness";
 import { overview, openCount } from "../test/fixtures";
-import { drawnOpen, drawnResolved, needsRow, proposed } from "../test/overviews";
+import { drawnNeeds, drawnOpen, drawnResolved, needsRow, proposed } from "../test/overviews";
 import { api, mount, readerInJakarta, sentence } from "../test/overview";
 import type { Page, Row } from "../test/overview";
 
@@ -70,5 +70,15 @@ describe("the block that asks", () => {
     expect(screen.queryByText("Needs your approval")).toBeNull();
     expect(sentence()).toBe("Three incidents are open.");
     expect(queryClient.getQueryState(["incident", 201])).toBeDefined();
+  });
+});
+
+describe("a headline in the block", () => {
+  it("names the alert under it where the block has no fix to say", async () => {
+    const bare = { ...proposed, remediations: [] };
+    await mount({ open: { ...drawnOpen, items: [{ ...needsRow, headline: "Orders fail after the rollout" }] }, needs: { ...drawnNeeds, items: [{ ...needsRow, headline: "Orders fail after the rollout" }] }, detail: () => json(200, bare) });
+    const b = within(block());
+    expect(await b.findByText("KubernetesContainerOomKiller, shop")).toBeInTheDocument();
+    expect(b.getByText(/Orders fail after the rollout/)).toBeInTheDocument();
   });
 });

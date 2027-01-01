@@ -139,3 +139,14 @@ describe("the rail marks the page it is on", () => {
     expect(cur(await at("/incidents/112", /^Incidents/))).toEqual(["/incidents"]);
   });
 });
+
+describe("a draft of an incident with a headline", () => {
+  it("is titled by it, with the alert's name under it, and as before without one", async () => {
+    api(() => json(200, { items: [{ ...postmortems.items[0]!, headline: "<b>Orders fail</b> & more" }, { ...postmortems.items[1]!, headline: undefined } as unknown as typeof postmortems.items[0]] }));
+    await open();
+    const [a, b] = rows();
+    expect(a).toHaveTextContent("<b>Orders fail</b> & more");
+    expect(a).toHaveTextContent("Incident #112, KubernetesContainerOomKiller, shop");
+    expect(b).toHaveTextContent("High error rate in shop");
+  });
+});

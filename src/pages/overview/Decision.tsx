@@ -1,7 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { components } from "../../api/schema";
-import { describeFix, firstSentence, titleOf } from "../../lib/titles";
+import { alertLine, describeFix, firstSentence, titleOf } from "../../lib/titles";
 import { count } from "../../lib/words";
 import { fmtElapsed } from "../../lib/format";
 import { progressView } from "../../lib/progress";
@@ -37,6 +37,12 @@ export function Decision(p: Parameters<typeof decisionBlock>[0]) {
  * The block's words, for whoever draws it: the incident page draws the same element for every state, so that it
  * changes its colours instead of being replaced. `actions` stands in for the link to the incident.
  */
+/** The incident's title, and under a headline the alert's own name. */
+const named = (row: Row): ReactNode => {
+  const a = alertLine(row);
+  return a ? <>{titleOf(row)}<br /><span className="nj-muted nj-small" translate="no">{a}</span></> : titleOf(row);
+};
+
 export function decisionBlock({ row, detail, now, small = false, actions: own }: {
   row: Row; detail: UseQueryResult<Detail>; now: Date; small?: boolean; actions?: ReactNode;
 }): BlockProps | null {
@@ -57,11 +63,11 @@ export function decisionBlock({ row, detail, now, small = false, actions: own }:
   const block = { kind, small, titled: small, title, meta } as const;
   // Beside a list the title above says what the incident is: a block with nothing to add says only its state.
   if (!d && detail.isError) {
-    return { ...block, what: small ? undefined : titleOf(row), why: "What the agent proposes could not be read.", actions };
+    return { ...block, what: small ? undefined : named(row), why: "What the agent proposes could not be read.", actions };
   }
   const fix = r ? describeFix(r) : null;
   // No remediation on record: the row still waits (its stage says so), and the incident page is the place to look.
-  const what = !d ? <Bone w="min(420px, 90%)" h={22} /> : fix?.what ?? (small ? undefined : titleOf(row));
+  const what = !d ? <Bone w="min(420px, 90%)" h={22} /> : fix?.what ?? (small ? undefined : named(row));
   const why = !d ? <Bone w="min(560px, 100%)" h={16} /> : fix?.why ?? (small ? undefined : firstSentence(row.root_cause ?? "") || undefined);
   return { ...block, what, why, actions };
 }

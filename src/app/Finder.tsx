@@ -8,7 +8,7 @@ import { useHosts, useIncidents } from "../api/queries";
 import { fmtElapsed } from "../lib/format";
 import { progressView } from "../lib/progress";
 import { enc, fmtMi, missing } from "../lib/hosts";
-import { titleOf } from "../lib/titles";
+import { alertLine, titleOf } from "../lib/titles";
 import { useNow } from "../lib/useNow";
 import { Icon, type IconName } from "../ui/icon";
 import { closeFinder, openFinder, useFinderOpen } from "./finder";
@@ -81,7 +81,7 @@ function Body({ me, go }: { me: Me; go: (to: string) => void }) {
 
   const incident = (r: Row): Entry => {
     const v = progressView(r.progress, now);
-    return { id: `i${r.id}`, label: titleOf(r), icon: "incidents", note: v.words, run: () => go(`/incidents/${r.id}`) };
+    return { id: `i${r.id}`, label: titleOf(r), icon: "incidents", note: [alertLine(r), v.words].filter(Boolean).join(", "), run: () => go(`/incidents/${r.id}`) };
   };
   // The ones that wait for a person come first; the page already ordered the rest.
   const mine = [...(open.data?.items ?? [])].sort((a, b) => Number(progressView(b.progress, now).kind === "needs") - Number(progressView(a.progress, now).kind === "needs"))

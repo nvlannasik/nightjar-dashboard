@@ -11,6 +11,10 @@ export function titleOf(i: { alertname: string; namespace: string | null; headli
   return ns ? `${base} in ${ns}` : base;
 }
 
+/** The alert's own name with its namespace, for under a title that is a headline: somebody who searches for the alert recognises it. Null where the title already is the alert's words. */
+export const alertLine = (i: { alertname: string; namespace: string | null; headline?: string | null }): string | null =>
+  i.headline?.trim() ? [i.alertname, i.namespace].filter(Boolean).join(", ") : null;
+
 const raise = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 // A run of capitals is one word unless the last of them starts the next word ("APIServer" is API, Server).

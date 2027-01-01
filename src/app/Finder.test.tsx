@@ -324,3 +324,12 @@ describe("the finder finds hosts", () => {
     await waitFor(() => expect(headings()).not.toContain("Hosts"));
   });
 });
+
+describe("the finder and a headline", () => {
+  it("lists the incident by it and finds it by the alert's name", async () => {
+    setup((q) => (q.get("q") ? found({ ...row(9, "OrdersApiLatency", "shop", "cleared"), headline: "Orders answer slowly" }) : found()));
+    await opened();
+    await userEvent.type(input(), "OrdersApiLatency");
+    expect(await screen.findByRole("option", { name: /Orders answer slowly/ })).toHaveTextContent("OrdersApiLatency, shop");
+  });
+});

@@ -1,6 +1,6 @@
 import { usePostmortems } from "../api/queries";
 import { fmtInt } from "../lib/format";
-import { titleOf } from "../lib/titles";
+import { alertLine, titleOf } from "../lib/titles";
 import { useNow } from "../lib/useNow";
 import { count } from "../lib/words";
 import { Live, Page, PageHead } from "../ui/page";
@@ -34,7 +34,7 @@ export function Postmortems() {
               <Rows>
                 {items.map((r) => (
                   <Row key={r.incident_id} to={`/incidents/${r.incident_id}/postmortem`} title={titleOf(r)}
-                    sub={<span translate="no">{`Incident #${r.incident_id}${r.namespace ? `, ${r.namespace}` : ""}`}</span>}
+                    sub={<span translate="no">{alertLine(r) ? `Incident #${r.incident_id}, ${alertLine(r)}` : `Incident #${r.incident_id}${r.namespace ? `, ${r.namespace}` : ""}`}</span>}
                     end={<When at={r.created_at} now={now} />}>
                     <span className="nj-dim nj-row__by">{r.requested_by ? `Asked for by ${whoText(r.requested_by)}` : "Written by the agent"}</span>
                     <span className="nj-muted nj-small nj-row__rev">draft {r.revisions}</span>
