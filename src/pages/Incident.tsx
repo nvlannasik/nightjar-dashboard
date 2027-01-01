@@ -98,7 +98,7 @@ function Loaded({ id }: { id: number }) {
   }
   return (
     <CheckAwaited.Provider value={waiting}>
-      <PageHead crumbs={[{ label: "Incidents", to: "/incidents" }, `#${id}`]} title={title} live={d && <Live at={q.dataUpdatedAt} failed={q.isError} />} />
+      <PageHead crumbs={[{ label: "Incidents", to: "/incidents" }, d?.headline?.trim() ? title : `#${id}`]} title={title} live={d && <Live at={q.dataUpdatedAt} failed={q.isError} />} />
       <Read query={q} what={`Incident #${id}`} loading={<Waiting />} notFound={<Missing id={String(id)} />}>
         {(d) => (
           <>

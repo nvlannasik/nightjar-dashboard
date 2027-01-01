@@ -3,6 +3,7 @@ import type { components } from "../../api/schema";
 import { fmtCompact, fmtInt, fmtUsd, unreported } from "../../lib/format";
 import { safeHref } from "../../lib/safeHref";
 import { slackHref } from "../../lib/slack";
+import { Link } from "react-router";
 import { Aside, OnThisPage, Section } from "../../ui/page";
 import { Kv, Links } from "../../ui/rows";
 import { At } from "../../ui/time";
@@ -13,6 +14,17 @@ type D = components["schemas"]["IncidentDetail"];
 
 /** What the pane lists for the page: a section's name, its address and, where there is one, how many. */
 export type Entry = { id: string; title: string; count?: string };
+
+function CauseRow({ cause, others }: { cause: NonNullable<D["cause"]>; others: D["cause_others"] }) {
+  // null (or missing) is not known: nothing is said, which is not "none".
+  const n = others ?? null;
+  return (
+    <>
+      <Link className="nj-link" to={`/incidents?cause=${cause.id}`}>{cause.label}</Link>
+      {n !== null && <><br /><span className="nj-muted nj-small">{n === 0 ? "no other incident in 30 days" : `${n} other ${n === 1 ? "incident" : "incidents"} in 30 days`}</span></>}
+    </>
+  );
+}
 
 export function Pane({ d, now, entries }: { d: D; now: Date; entries: Entry[] }) {
   const start = startOf(d);
@@ -25,6 +37,8 @@ export function Pane({ d, now, entries }: { d: D; now: Date; entries: Entry[] })
     [start.fired ? "Started" : "Recorded", <At key="at" at={start.at} now={now} />],
     ["Namespace", d.namespace ? <span translate="no">{d.namespace}</span> : "—"],
     ["Cluster", d.cluster ? <span translate="no">{d.cluster}</span> : "—"],
+    // What a model filed the incident under; an older agent sends none.
+    ...(d.cause ? [["Cause", <CauseRow key="cause" cause={d.cause} others={d.cause_others} />] as [string, React.ReactNode]] : []),
     ["Confidence", ratedConfidence(d.confidence) ?? "not rated"],
     ["Model calls", calls ? fmtInt(calls) : "none recorded"],
     ["Tokens", !calls ? "—" : counted.length === 0 ? "not reported" : fmtCompact(tokens) + (counted.length < d.usage.length ? ", some not reported" : "")],
