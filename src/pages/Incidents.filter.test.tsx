@@ -175,3 +175,25 @@ describe("the field", () => {
     expect(within(screen.getByRole("group", { name: "Cluster" })).getAllByRole("link")).toHaveLength(3);
   });
 });
+
+describe("the cause chip", () => {
+  it("says the label of a row that has it, and 'Cause #9' for a number no row at hand has", async () => {
+    api();
+    await withRows("/incidents?cause=7");
+    expect(chips()).toEqual(["Remove cause: Order cache grows without a bound"]);
+  });
+  it("says the number when no row has it, and drops a number that is not one from the address", async () => {
+    api();
+    const router = await withRows("/incidents?cause=42&severity=critical");
+    expect(chips()).toEqual(["Remove severity: critical", "Remove Cause #42"]);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Cause #42" }));
+    await waitFor(() => expect(router.state.location.search).toBe("?severity=critical"));
+  });
+  it("suggests a cause whose label holds what is typed", async () => {
+    api();
+    const router = await withRows("/incidents");
+    await userEvent.type(field(), "cache");
+    await userEvent.click(screen.getByRole("option", { name: /Cause is Order cache/ }));
+    await waitFor(() => expect(router.state.location.search).toBe("?cause=7"));
+  });
+});

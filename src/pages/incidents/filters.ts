@@ -22,6 +22,8 @@ export type Filters = {
   verdict: Verdict | null;
   /** Multi-cluster only. */
   cluster: string | null;
+  /** A cause's number; its label is the list's to find. */
+  cause: number | null;
   /** Free text, looked for in the alert, the namespace and the analysis. */
   q: string | null;
   page: number;
@@ -49,6 +51,12 @@ const resolved = (p: URLSearchParams): boolean | null => {
   return v === "true" || v === "1" || v === "yes" ? true : v === "false" || v === "0" || v === "no" ? false : null;
 };
 
+// A positive whole number the API can take: anything else is no filter.
+const id = (p: URLSearchParams, k: string): number | null => {
+  const v = str(p, k);
+  return v && /^[1-9]\d*$/.test(v) && Number.isSafeInteger(Number(v)) ? Number(v) : null;
+};
+
 export function parseFilters(p: URLSearchParams): Filters {
   const verdict = str(p, "verdict");
   const cluster = str(p, "cluster");
@@ -60,6 +68,7 @@ export function parseFilters(p: URLSearchParams): Filters {
     verdict: (VERDICTS as readonly string[]).includes(verdict ?? "") ? (verdict as Verdict) : null,
     // A cluster name's own shape (the agent's registry rule); anything else cannot name one.
     cluster: cluster && /^[a-z0-9][a-z0-9-]*$/.test(cluster) ? cluster : null,
+    cause: id(p, "cause"),
     q: str(p, "q")?.slice(0, Q_MAX).trim() || null,
     page: Number.isFinite(page) ? Math.max(1, Math.min(PAGE_MAX, page)) : 1,
   };
@@ -72,6 +81,7 @@ export function toSearch(f: Filters): string {
   if (f.resolved !== null) q.set("resolved", String(f.resolved));
   if (f.verdict) q.set("verdict", f.verdict);
   if (f.cluster) q.set("cluster", f.cluster);
+  if (f.cause) q.set("cause", String(f.cause));
   if (f.q) q.set("q", f.q);
   if (f.page > 1) q.set("page", String(f.page));
   return q.toString();
@@ -95,6 +105,7 @@ export function toApi(f: Filters): ListQuery {
   if (f.from) q.from = instant(f.from, 0);
   if (f.to) q.to = instant(f.to, 1);
   for (const k of ["alertname", "namespace", "severity", "verdict", "cluster", "q"] as const) if (f[k]) q[k] = f[k] as never;
+  if (f.cause) q.cause = f.cause;
   if (f.resolved !== null) q.state = f.resolved ? "resolved" : "open";
   if (f.page > 1) q.page = f.page;
   return q;

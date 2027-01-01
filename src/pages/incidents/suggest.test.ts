@@ -92,3 +92,20 @@ describe("chipsOf", () => {
     expect(day.clear).toEqual({ from: null, to: null });
   });
 });
+
+describe("the cause", () => {
+  const causes = [{ id: 7, label: "Order cache grows without a bound" }, { id: 9, label: "Issuer is missing" }];
+  it("is a chip with its label, or 'Cause #7' while no row has it", () => {
+    expect(chipsOf(f("cause=7"), NOW, causes).map((c) => [c.label, c.clear])).toEqual([["cause: Order cache grows without a bound", { cause: null }]]);
+    expect(chipsOf(f("cause=7"), NOW).map((c) => c.label)).toEqual(["Cause #7"]);
+    expect(chipsOf(f("cause=8"), NOW, causes).map((c) => c.label)).toEqual(["Cause #8"]);
+    expect(chipsOf(f("cause=abc"), NOW, causes)).toEqual([]);
+  });
+  it("is suggested when the text is part of a label at hand, in any case, and not otherwise", () => {
+    expect(suggest("CACHE", NOW, [], causes).map((s) => s.label)).toContain("Cause is Order cache grows without a bound");
+    expect(suggest("cache", NOW, [], causes).find((s) => s.label.startsWith("Cause is"))!.patch).toEqual({ cause: 7 });
+    expect(suggest("zzz", NOW, [], causes).map((s) => s.label).filter((l) => l.startsWith("Cause is"))).toEqual([]);
+    expect(suggest("cache", NOW, []).map((s) => s.label).filter((l) => l.startsWith("Cause is"))).toEqual([]);
+    expect(suggest("", NOW, [], causes).map((s) => s.label).filter((l) => l.startsWith("Cause is"))).toEqual([]);
+  });
+});

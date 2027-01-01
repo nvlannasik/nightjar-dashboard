@@ -38,12 +38,14 @@ export function Incidents() {
   const [pointed, point, leave] = usePointed(p?.items.map((r) => r.id) ?? []);
   const link = (patch: Partial<Filters>) => incidentsHref({ ...f, ...patch, page: 1 });
   const said = p && !pending ? headline(f, p, open.isError ? null : open.data, now) : null;
+  // The causes of the rows at hand: where a label for the chip and the suggestions come from (an older agent sends none).
+  const causes = [...new Map((p?.items ?? []).flatMap((r) => (r.cause ? [[r.cause.id, r.cause] as const] : []))).values()];
   const shown = p?.items.find((r) => r.id === pointed);
 
   return (
     <>
       <PageHead crumbs={["Incidents"]} live={live && p ? <Live at={q.dataUpdatedAt} failed={q.isError} /> : undefined}>
-        <FilterBar f={f} clusters={p?.clusters ?? []} now={now} />
+        <FilterBar f={f} clusters={p?.clusters ?? []} causes={causes} now={now} />
         <Seg label="State" items={STATES.map(([label, resolved]) => ({ label, to: link({ resolved }), current: f.resolved === resolved }))} />
         {p && p.clusters.length > 1 && (
           <Seg label="Cluster" items={[null, ...p.clusters].map((c) => ({ label: c ?? "All", to: link({ cluster: c }), current: f.cluster === c }))} />
@@ -58,7 +60,7 @@ export function Incidents() {
               f.page > 1
                 // Page 1 matched nothing; page 7 outlived the rows it pointed at, and the way out is a link.
                 ? <Empty title={`Nothing on page ${fmtInt(f.page)}`}>This filter matches {fmtInt(page.total)}{page.capped ? "+" : ""} incident{plural(page.total)}. <Link className="nj-link" to={link({})}>Go to the first page</Link>.</Empty>
-                : chipsOf(f, now).length > 0 ? <Empty title="Nothing found">Widen the days, or take a filter away.</Empty> : null
+                : chipsOf(f, now, causes).length > 0 ? <Empty title="Nothing found">Widen the days, or take a filter away.</Empty> : null
             ) : (
               <>
                 <IncidentRows rows={page.items} now={now} clusters={page.clusters.length > 1} changed={changed} current={wide ? pointed : undefined} onPoint={point} onLeave={leave} />

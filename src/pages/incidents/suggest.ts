@@ -20,12 +20,17 @@ const days = (f: Filters, now: Date): Chip | null => {
   return a ? { key: "day", label: `since ${a}`, clear: { from: null } } : b ? { key: "day", label: `until ${b}`, clear: { to: null } } : null;
 };
 
+export type Cause = { id: number; label: string };
+const label = (id: number, causes: Cause[]) => { const c = causes.find((x) => x.id === id); return c ? `cause: ${c.label}` : `Cause #${id}`; };
+
 /** One chip for each active filter, in the order of the address. The state and the page are not filters of the field. */
-export function chipsOf(f: Filters, now: Date): Chip[] {
+export function chipsOf(f: Filters, now: Date, causes: Cause[] = []): Chip[] {
   const text = (key: "alertname" | "namespace" | "severity" | "verdict" | "cluster", name: string): Chip | null =>
     f[key] ? { key, label: `${name}: ${f[key]}`, clear: { [key]: null } } : null;
   return [
     days(f, now), text("alertname", "alert"), text("namespace", "namespace"), text("severity", "severity"), text("verdict", "verdict"), text("cluster", "cluster"),
+    // The address holds the number; the label is a row's, and until one is at hand the chip says the number.
+    f.cause ? { key: "cause", label: label(f.cause, causes), clear: { cause: null } } : null,
     f.q ? { key: "q", label: `contains “${f.q}”`, clear: { q: null } } : null,
   ].filter((c): c is Chip => c !== null);
 }
@@ -73,7 +78,7 @@ function recognised(text: string, now: Date, clusters: string[]): Suggestion[] {
 }
 
 /** What the text typed in the filter field can mean: what it names first, then the words it can be searched as. */
-export function suggest(text: string, now: Date, clusters: string[]): Suggestion[] {
+export function suggest(text: string, now: Date, clusters: string[], causes: Cause[] = []): Suggestion[] {
   const typed = text.trim().slice(0, Q_MAX);
   if (!typed) {
     const [today, , week] = named(now) as [Suggestion, Suggestion, Suggestion];
@@ -81,6 +86,7 @@ export function suggest(text: string, now: Date, clusters: string[]): Suggestion
   }
   return [
     ...recognised(typed, now, clusters),
+    ...causes.filter((c) => c.label.toLowerCase().includes(typed.toLowerCase())).map((c) => ({ label: `Cause is ${c.label}`, patch: { cause: c.id } })),
     { label: `Contains “${typed}”`, note: "in the alert, the namespace or the analysis", patch: { q: typed } },
     ...(/^[a-z0-9][a-z0-9-]*$/.test(typed) ? [{ label: `Namespace is ${typed}`, patch: { namespace: typed } }] : []),
     ...(/\s/.test(typed) ? [] : [{ label: `Alert is ${typed}`, patch: { alertname: typed } }]),

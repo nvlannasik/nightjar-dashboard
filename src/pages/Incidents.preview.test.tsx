@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { incident, incidents, incidentRows, openCount } from "../test/fixtures";
+import { HEADLINE_MARKUP, incident, incidents, incidentRows, openCount } from "../test/fixtures";
 import { apiError, json, meOf, mockApi } from "../test/harness";
 import { proposed } from "../test/overviews";
 import { readerInJakarta } from "../test/overview";
@@ -103,7 +103,7 @@ describe("the preview", () => {
     expect(rowLinks()[0]).toHaveAttribute("aria-current", "true");
     await waitFor(() => expect(rowLinks()[5]).toHaveAttribute("aria-current", "true"));
     expect(current()).toHaveLength(1);
-    expect(within(aside()).getByRole("heading", { level: 2, name: "Certificate expiring soon in gateway" })).toBeTruthy();
+    expect(within(aside()).getByRole("heading", { level: 2, name: HEADLINE_MARKUP })).toBeTruthy();
     expect(asked).toEqual([112, 107]);
   });
   it("the focus does the same, and leaving the list keeps the last one", async () => {

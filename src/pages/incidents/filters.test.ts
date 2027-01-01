@@ -5,7 +5,7 @@ const f = (qs: string) => parseFilters(new URLSearchParams(qs));
 
 describe("parseFilters", () => {
   it("an empty query string yields the defaults", () => {
-    expect(f("")).toEqual({ from: null, to: null, alertname: null, namespace: null, severity: null, resolved: null, verdict: null, cluster: null, q: null, page: 1 });
+    expect(f("")).toEqual({ from: null, to: null, alertname: null, namespace: null, severity: null, resolved: null, verdict: null, cluster: null, cause: null, q: null, page: 1 });
   });
   it("reads each filter into its field", () => {
     const r = f("alertname=KubePodCrashLooping&namespace=prod&severity=critical&resolved=true&cluster=stg&verdict=worse");
@@ -130,5 +130,17 @@ describe("pageWindow", () => {
     expect(pageWindow(4, 8)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(pageWindow(1, 5)).toEqual([1, 2, 3, 4, 5]);
     expect(pageWindow(4, 9)).toEqual([1, 2, 3, 4, 5, 6, null, 9]);
+  });
+});
+
+describe("the cause filter", () => {
+  it("holds only a number, and what is not one is no filter", () => {
+    expect(f("cause=7").cause).toBe(7);
+    for (const bad of ["", "0", "-3", "abc", "7x", "1.5", "99999999999999999999", "%207"]) expect(f(`cause=${bad}`).cause, bad).toBe(bad === "%207" ? 7 : null);
+  });
+  it("goes into the address and into the API's query, and nothing else of it", () => {
+    expect(toSearch(f("cause=7&page=2"))).toBe("cause=7&page=2");
+    expect(toSearch(f("cause=abc"))).toBe("");
+    expect(toApi(f("cause=7"))).toEqual({ cause: 7 });
   });
 });

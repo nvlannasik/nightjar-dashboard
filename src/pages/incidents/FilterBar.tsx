@@ -5,14 +5,14 @@ import { Button } from "../../ui/button";
 import { Icon } from "../../ui/icon";
 import { incidentsHref, Q_MAX } from "./filters";
 import type { Filters } from "./filters";
-import { chipsOf, suggest, take, type Chip } from "./suggest";
+import { chipsOf, suggest, take, type Cause, type Chip } from "./suggest";
 
 /**
  * The one field of the list: what is filtered stands in it as chips, in the order of the address, and what is typed
  * is offered as what it can mean. Nothing is taken until a suggestion is chosen (Enter, a click): text that was typed
  * and left stays where it is and filters nothing.
  */
-export function FilterBar({ f, clusters, now }: { f: Filters; clusters: string[]; now: Date }) {
+export function FilterBar({ f, clusters, causes, now }: { f: Filters; clusters: string[]; causes: Cause[]; now: Date }) {
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   // The focus came back by itself (a chip was removed): the list of suggestions is not what the reader asked for.
@@ -20,8 +20,8 @@ export function FilterBar({ f, clusters, now }: { f: Filters; clusters: string[]
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState("s0");
-  const chips = chipsOf(f, now);
-  const options = suggest(text, now, clusters);
+  const chips = chipsOf(f, now, causes);
+  const options = suggest(text, now, clusters, causes);
   // cmdk says "expanded" for ever, and names the highlighted option only once it has been moved; the list is not always there.
   useEffect(() => {
     const el = input.current;
@@ -69,7 +69,7 @@ export function FilterBar({ f, clusters, now }: { f: Filters; clusters: string[]
           </Command.List>
         )}
       </Command>
-      {chips.length > 1 && <Button kind="quiet" onClick={() => remove({ key: "all", label: "", clear: { from: null, to: null, alertname: null, namespace: null, severity: null, verdict: null, cluster: null, q: null } })}>Clear</Button>}
+      {chips.length > 1 && <Button kind="quiet" onClick={() => remove({ key: "all", label: "", clear: { from: null, to: null, alertname: null, namespace: null, severity: null, verdict: null, cluster: null, cause: null, q: null } })}>Clear</Button>}
     </div>
   );
 }
