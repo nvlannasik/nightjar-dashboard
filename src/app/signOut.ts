@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, call, ME_KEY } from "../api/client";
 import { describe } from "../api/messages";
 import { setSessionEnded } from "../api/session";
+import { clearDrafts } from "../lib/draft";
 
 // What went wrong with the last sign-out, said by the shell above the page: it can be started from the account
 // page, from More and from the finder, and none of them is where the reader is looking when it fails.
@@ -34,6 +35,7 @@ export function useSignOut(): () => Promise<void> {
     }
     // A 401 on the logout call marked the session as ended; the reader meant to leave.
     setSessionEnded(false);
+    clearDrafts();
     qc.clear();
     qc.setQueryData(ME_KEY, null);
     void navigate("/sign-in", { replace: true });

@@ -23,7 +23,7 @@ function Body({ t, now }: { t: T; now: Date }) {
       <Split side="right">
         <Page>
           {t.held && (t.messages.length === 0 ? <p className="nj-muted">The conversation holds no message.</p> : <div className="nj-talk">{t.messages.map((m, i) => <Turn key={i} m={m} />)}</div>)}
-          {t.held && <Ask ts={t.thread_ts} label="Write to the agent" send="Send" />}
+          <Ask ts={t.thread_ts} label="Write to the agent" send="Send" />
         </Page>
         <ThreadPane t={t} now={now} />
       </Split>

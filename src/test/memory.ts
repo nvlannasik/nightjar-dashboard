@@ -102,7 +102,7 @@ export const personTurn = (unix: number, typed: string, o: { followUp?: boolean;
 
 export const thread: S["Thread"] = {
   thread_ts: "1797920640.104529",
-  held: true, answering: false,
+  held: true, question: null,
   incident: {"id": 431, "alertname": "HighErrorRate", "headline": null, "severity": "high", "resolved": false},
   ttl_seconds: 78120,
   rca_sent: true,
@@ -132,7 +132,7 @@ export const thread: S["Thread"] = {
 /** A thread nothing is held of any more: it still names its incident. */
 export const threadGone: S["Thread"] = {
   thread_ts: "1797786000.550344",
-  held: false, answering: false,
+  held: false, question: null,
   incident: {"id": 401, "alertname": "HighErrorRate", "headline": null, "severity": "low", "resolved": true},
   ttl_seconds: null,
   rca_sent: false,

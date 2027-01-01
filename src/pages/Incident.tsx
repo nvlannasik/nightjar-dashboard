@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router";
-import type { components } from "../api/schema";
 import { ApiError } from "../api/client";
 import { useHarness, useIncident, useIncidents } from "../api/queries";
 import { atLeast, useMe } from "../auth/useMe";
@@ -13,7 +12,7 @@ import { Ask } from "../ui/ask";
 import { Live, Page, PageHead } from "../ui/page";
 import { Bone, Read, SceneBones } from "../ui/read";
 import { Perch, Scene } from "../ui/scene";
-import { Turn } from "./memory/Turn";
+import { Asked } from "./incident/Asked";
 import { Body, partsOf } from "./incident/Body";
 import { DecideDialog, type Decision } from "./incident/DecideDialog";
 import { useFollow, useRereading } from "./incident/useFollow";
@@ -25,8 +24,6 @@ import { NOT_KNOWN, SENT } from "./incident/said";
 import { closing } from "./incident/way";
 
 const FOLLOW_EVERY_MS = 2000;
-
-const talkOf = (fresh: components["schemas"]["ThreadMessage"][]) => <div className="nj-talk">{fresh.map((m, i) => <Turn key={i} m={m} />)}</div>;
 
 function Missing({ id }: { id: string }) {
   return (
@@ -94,18 +91,16 @@ function Loaded({ id }: { id: number }) {
     setAsking(null);
     setTimeout(() => document.querySelector<HTMLElement>(".nj-block")?.focus(), 50);
   }
-  function sent() {
-    closed();
-    setFollow({ at: Date.now() });
+  // A decision, or an answer that may have led to an approval card, changes the incident.
+  function reread() {
     void qc.invalidateQueries({ queryKey: ["incident", id] });
     void qc.invalidateQueries({ queryKey: ["incidents"] });
     void qc.invalidateQueries({ queryKey: ["open-count"] });
   }
-  // The answer may have led to an approval card or changed the incident.
-  function answered() {
-    void qc.invalidateQueries({ queryKey: ["incident", id] });
-    void qc.invalidateQueries({ queryKey: ["incidents"] });
-    void qc.invalidateQueries({ queryKey: ["open-count"] });
+  function sent() {
+    closed();
+    setFollow({ at: Date.now() });
+    reread();
   }
   return (
     <CheckAwaited.Provider value={waiting}>
@@ -114,7 +109,7 @@ function Loaded({ id }: { id: number }) {
         {(d) => (
           <>
             <Opening d={d} now={now} lede={lede} clusters={list.isError || (list.data?.clusters.length ?? 0) > 1} block={block !== null} />
-            <Body d={d} now={now} block={block} harness={harness} parts={parts} ask={<Ask ts={d.slack?.thread_ts} label="Ask about this incident" send="Ask" talk={talkOf} onAnswered={answered} />} />
+            <Body d={d} now={now} block={block} harness={harness} parts={parts} ask={<Ask ts={d.slack?.thread_ts} label="Ask about this incident" send="Ask" talk={(q, me) => <Asked q={q} me={me} ts={d.slack!.thread_ts} />} onAnswered={reread} />} />
             {asking && <DecideDialog d={d} id={asking.id} kind={asking.kind} now={now} readAt={q.dataUpdatedAt} onClose={closed} onSent={sent} onFollow={() => setFollow({ at: Date.now(), fix: asking.id })} />}
             <p className="nj-sr" role="status">{said}</p>
           </>

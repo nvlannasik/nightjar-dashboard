@@ -483,10 +483,18 @@ export interface paths {
          *     then takes the turn as it takes a mention there: the same queue, memory and rules. The words that are
          *     commands in Slack are only words here. The asker is stored as `dashboard:<username>` and is never sent to
          *     Slack as a user id. 202 queued: the question is posted and its turn is queued; the answer comes in the
-         *     thread, read the conversation again (its `answering` says whether a question is still open). 404 not_found:
-         *     no such thread, or one the agent knows nothing of. 409 busy: a question from the dashboard is open in
-         *     that thread. 422 invalid_text: empty after trimming, over 4,000 characters, or a control character other
-         *     than a line break or a tab. 429 throttled: ten questions in ten minutes for this person (Retry-After).
+         *     thread, read the conversation again (its `question` says how this question is doing). 202 means the question
+         *     was taken, not that it stands in the thread yet: a repeat (below) can get its 202 while the first is still
+         *     `posting`, and the first may be refused afterwards (`not_posted`); read `question` to know. The same `id` with
+         *     the same text from the same person in the same thread while the agent still remembers that question (see
+         *     `question` on the thread) is answered 202 and does nothing: no post, no turn, no place in the person's ten; so
+         *     a request that timed out can be sent again as it was. A `not_posted` one is not a repeat: it is tried again.
+         *     The same `id` with another text is a new question, and meets 409 busy like any other. Another person's `id`
+         *     is not theirs: it is a new question. 404 not_found:
+         *     no such thread, or one the agent knows nothing of. 409 busy: a question from the dashboard is `posting` or
+         *     `open` in that thread. 422 invalid_text: empty after trimming, over 4,000 characters, or a control character
+         *     other than a line break or a tab. 422 invalid_id: the id is not 8 to 64 characters of letters, digits and
+         *     dashes. 429 throttled: ten questions in ten minutes for this person (Retry-After).
          *     400 bad_request: a body that cannot be read. 503 busy: the API is full, try again. 503 stopping: the agent is shutting down.
          *     503 unavailable: Slack refused the post, the time ran out (the question may still be posted), or there is no conversation store.
          *     Needs the developer role.
@@ -729,6 +737,64 @@ export interface components {
         };
         AskRequest: {
             text: string;
+            /** @description The page's own name for this question, made fresh for each one: 8 to 64 characters of letters, digits and dashes. Sending the same id again says "this is the same question", see the operation. */
+            id: string;
+        };
+        /**
+         * @description The last question from the dashboard in a thread, as the agent remembers it. It is replaced by the next
+         *     question that is accepted, forgotten one hour after it ended (and, of the ended ones, the oldest first when
+         *     200 threads are remembered), and lost when the agent restarts; an open one is never forgotten early. So a page
+         *     that finds another `id` here than its own has been overtaken, or its question was never taken, and one that
+         *     finds none cannot tell.
+         */
+        AskedQuestion: {
+            /** @description The id the page gave it. */
+            id: string;
+            /** @description The username of the person who asked, as it is on the dashboard. Compare it as well as `id`: the same id from somebody else is another question. */
+            by: string;
+            /** @description The question as it was typed (trimmed), whole. */
+            text: string;
+            /**
+             * Format: date-time
+             * @description When the agent took it.
+             */
+            asked_at: string;
+            /**
+             * @description `posting`: taken, and not in the thread yet; the thread is busy for others. `open`: it is in the thread
+             *     and its turn waits or runs; the thread is still busy. `answered`: the turn is over and an answer stands in
+             *     the thread. `failed`: the turn ended in an error or was cut, or ended with nothing said, and the thread
+             *     usually has the line that says so (not when Slack refused that line too); a question that stands in the
+             *     thread but whose turn never started is this too, and so is a reply whose post timed out, though it may
+             *     stand in the thread after all (the agent does not look for it). `not_posted`: Slack refused the question,
+             *     or did not answer in time and the thread, read once, does not hold it: nothing stands in the thread, it
+             *     cost the person nothing, and the same id may be sent again. When that look could not be made the question
+             *     is taken as posted (`open`), not as not posted. The last three are the end: they never change, and `ended_at` is set.
+             * @enum {string}
+             */
+            status: "posting" | "open" | "answered" | "failed" | "not_posted";
+            /**
+             * @description What was posted in the thread as the answer, as Slack mrkdwn, as one piece (before it was split into
+             *     parts) and without the footer of the run: for a report the report's text, for a question back ("which
+             *     cluster?") that text. Nothing that was posted beside it is in it: not the line that says the thread was switched to another
+             *     cluster, not the tables of a cluster tour (whose facts are cut from the text: the thread has them), not
+             *     the warning (see `warning`), not the note about low confidence, not an approval card. What the agent changed in the reply before posting it (a sentence promising a card that
+             *     never comes is dropped, a report-shaped reply to a chat question is rewritten) is in it as posted. It is
+             *     set as soon as it stands in the thread, so it can be there while the status is still `open` (the turn
+             *     may still be preparing a card): a page may show it at once. Only with `open` or `answered`, else null.
+             */
+            answer: string | null;
+            /**
+             * @description The text that was posted in the thread under the answer because it names things no tool returned ("Not
+             *     backed by evidence ... Verify before acting"), as posted; null when there was none. It is set when it
+             *     stands in the thread, so it can come a moment after `answer`, while the status is still `open`. The note
+             *     about low confidence and the approval card are not in it.
+             */
+            warning: string | null;
+            /**
+             * Format: date-time
+             * @description When the turn was over, however it ended. null while the status is `posting` or `open`.
+             */
+            ended_at: string | null;
         };
         AskQueued: {
             /** @enum {string} */
@@ -1534,8 +1600,8 @@ export interface components {
         Thread: {
             thread_ts: string;
             held: boolean;
-            /** @description A question from the dashboard is open in this thread, until its turn is over, however it ended. */
-            answering: boolean;
+            /** @description The last question of the dashboard in this thread, null when the agent remembers none (after a restart, or an hour after it ended). Read before the messages, so a turn that ends between the two reads shows its answer with the question still open. */
+            question: components["schemas"]["AskedQuestion"] | null;
             incident: components["schemas"]["ThreadIncident"] | null;
             /** Format: int64 */
             ttl_seconds: number | null;
