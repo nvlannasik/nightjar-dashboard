@@ -139,9 +139,15 @@ export const useAgentPrompt = () => useQuery({ queryKey: ["agent", "prompt"], qu
 export const useAgentSkill = (name: string, enabled: boolean) =>
   useQuery({ queryKey: ["agent", "skill", name], enabled, queryFn: () => call(api.GET("/agent/skills/{name}", { params: { path: { name } } })) });
 
-/** `enabled` is false for a timestamp that cannot be one: the address says "not found" without asking. */
-export const useThread = (ts: string, enabled: boolean) =>
-  useQuery({ queryKey: ["memory", "thread", ts], enabled, queryFn: () => call(api.GET("/memory/threads/{ts}", { params: { path: { ts } } })), ...live });
+/** The read of one thread: shared by the page that shows it and by the field that asks in it. */
+export const threadQuery = (ts: string) => ({ queryKey: ["memory", "thread", ts], queryFn: () => call(api.GET("/memory/threads/{ts}", { params: { path: { ts } } })) });
+
+/**
+ * `enabled` is false for a timestamp that cannot be one: the address says "not found" without asking. `poll` is the interval in ms (the
+ * field that waits for an answer); false reads once, and never again on a focus, for a page that only needs to know whether a question is open.
+ */
+export const useThread = (ts: string, enabled: boolean, poll: boolean | number = true) =>
+  useQuery({ ...threadQuery(ts), enabled, ...(poll === false ? { refetchOnWindowFocus: false } : { refetchInterval: poll === true ? REFRESH_MS : poll }) });
 
 /** What the checks around the model did and how long its calls took (developer and up: the pages sit under RequireRole). The name of the one in the incident's harness events is `useHarness`. */
 export const useHarnessStats = () => useQuery({ queryKey: ["harness"], queryFn: () => call(api.GET("/harness")), ...live });

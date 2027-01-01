@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router";
+import type { components } from "../api/schema";
 import { ApiError } from "../api/client";
 import { useHarness, useIncident, useIncidents } from "../api/queries";
 import { atLeast, useMe } from "../auth/useMe";
@@ -8,9 +9,11 @@ import { titleOf } from "../lib/titles";
 import { useHashScroll } from "../lib/useHashScroll";
 import { useNowAt } from "../lib/useNow";
 import { LinkButton } from "../ui/button";
+import { Ask } from "../ui/ask";
 import { Live, Page, PageHead } from "../ui/page";
 import { Bone, Read, SceneBones } from "../ui/read";
 import { Perch, Scene } from "../ui/scene";
+import { Turn } from "./memory/Turn";
 import { Body, partsOf } from "./incident/Body";
 import { DecideDialog, type Decision } from "./incident/DecideDialog";
 import { useFollow, useRereading } from "./incident/useFollow";
@@ -22,6 +25,8 @@ import { NOT_KNOWN, SENT } from "./incident/said";
 import { closing } from "./incident/way";
 
 const FOLLOW_EVERY_MS = 2000;
+
+const talkOf = (fresh: components["schemas"]["ThreadMessage"][]) => <div className="nj-talk">{fresh.map((m, i) => <Turn key={i} m={m} />)}</div>;
 
 function Missing({ id }: { id: string }) {
   return (
@@ -96,6 +101,12 @@ function Loaded({ id }: { id: number }) {
     void qc.invalidateQueries({ queryKey: ["incidents"] });
     void qc.invalidateQueries({ queryKey: ["open-count"] });
   }
+  // The answer may have led to an approval card or changed the incident.
+  function answered() {
+    void qc.invalidateQueries({ queryKey: ["incident", id] });
+    void qc.invalidateQueries({ queryKey: ["incidents"] });
+    void qc.invalidateQueries({ queryKey: ["open-count"] });
+  }
   return (
     <CheckAwaited.Provider value={waiting}>
       <PageHead crumbs={[{ label: "Incidents", to: "/incidents" }, d?.headline?.trim() ? title : `#${id}`]} title={title} live={d && <Live at={q.dataUpdatedAt} failed={q.isError} />} />
@@ -103,7 +114,7 @@ function Loaded({ id }: { id: number }) {
         {(d) => (
           <>
             <Opening d={d} now={now} lede={lede} clusters={list.isError || (list.data?.clusters.length ?? 0) > 1} block={block !== null} />
-            <Body d={d} now={now} block={block} harness={harness} parts={parts} />
+            <Body d={d} now={now} block={block} harness={harness} parts={parts} ask={<Ask ts={d.slack?.thread_ts} label="Ask about this incident" send="Ask" talk={talkOf} onAnswered={answered} />} />
             {asking && <DecideDialog d={d} id={asking.id} kind={asking.kind} now={now} readAt={q.dataUpdatedAt} onClose={closed} onSent={sent} onFollow={() => setFollow({ at: Date.now(), fix: asking.id })} />}
             <p className="nj-sr" role="status">{said}</p>
           </>

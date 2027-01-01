@@ -15,8 +15,8 @@ type D = components["schemas"]["IncidentDetail"];
 const section = (p: Part) => <Section key={p.id} id={p.id} title={p.title}>{p.node}</Section>;
 
 /** The analysis in the model's own order with "What happened" after it, and then Evidence and Ruled out, which are what the rest rests on. */
-export function Body({ d, now, block, harness, parts }: {
-  d: D; now: Date; block: BlockProps | null; harness: UseQueryResult<{ items: components["schemas"]["HarnessEvent"][] }> | null; parts: Part[];
+export function Body({ d, now, block, harness, parts, ask }: {
+  d: D; now: Date; ask?: React.ReactNode; block: BlockProps | null; harness: UseQueryResult<{ items: components["schemas"]["HarnessEvent"][] }> | null; parts: Part[];
 }) {
   const before = parts.filter((p) => !p.late);
   const late = parts.filter((p) => p.late);
@@ -33,6 +33,7 @@ export function Body({ d, now, block, harness, parts }: {
         <IncidentBlock block={block} />
         {before.map(section)}
         <Happened d={d} now={now} />
+        {ask}
         {late.map(section)}
         <Fixes d={d} now={now} />
         {calls > 0 && <Models lines={d.usage} id="usage" />}

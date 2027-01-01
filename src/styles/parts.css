@@ -72,6 +72,7 @@
 .nj-ask { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border: 1px solid var(--line-control); border-radius: var(--radius-block); }
 .nj-ask input { flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; font-size: 16px; outline: none; }
 .nj-ask:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nj-askwrap { display: grid; gap: 8px; max-width: 760px; }
 
 /* ---- status ---- */
 .nj-sev { width: 16px; height: 16px; flex: none; }
