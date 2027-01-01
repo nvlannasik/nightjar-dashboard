@@ -1,12 +1,12 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, call } from "../api/client";
 import { describe } from "../api/messages";
-import { threadQuery, useThread } from "../api/queries";
+import { useThread } from "../api/queries";
 import type { components } from "../api/schema";
 import { atLeast, useMe } from "../auth/useMe";
 import { fmtDuration, fmtInt } from "../lib/format";
-import { forget, idFor, readDraft, writeDraft } from "../lib/draft";
+import { judge, nextSent, STILL, type Seen } from "../lib/asking";
+import { newId, readDraft, readSent, writeDraft, writeSent } from "../lib/draft";
 import { Button } from "./button";
 
 type Question = components["schemas"]["AskedQuestion"];
@@ -15,10 +15,6 @@ const MAX_CHARS = 4000;
 /** The count appears from here, not before. */
 const COUNT_FROM = 3600;
 const POLL_MS = 3000;
-const GIVE_UP_MS = 5 * 60_000;
-
-const NOT_SENT = "The question was not sent. Try again.";
-const NOT_POSTED = "Slack did not take the question. Nothing was sent.";
 
 /** What a refused question says; null when the answer does not say whether it was taken (the caller reads the thread). */
 function refusal(e: unknown): string | null {
@@ -31,17 +27,6 @@ function refusal(e: unknown): string | null {
   if (e.status === 503 && e.code === "busy") return "The agent is busy. Try again in a moment.";
   if (e.status >= 500) return null;
   return describe(e, { forbidden: "Only a developer or an admin can ask here." });
-}
-
-/** What the thread's last question says about itself, in words. */
-function said(q: Question | null | undefined): string {
-  switch (q?.status) {
-    case "posting": return "Sending…";
-    case "open": return q.answer ? "The agent is finishing." : "The agent is reading. The answer comes here and in the Slack thread.";
-    case "answered": return "The agent answered.";
-    case "failed": return "The agent ended without an answer. Look in the Slack thread.";
-    default: return "";
-  }
 }
 
 /**
@@ -58,106 +43,93 @@ export function Ask({ ts, label, send, talk, onAnswered }: {
 }
 
 function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: string; label: string; send: string; talk?: (q: Question, me: string) => ReactNode; onAnswered?: () => void }) {
-  const qc = useQueryClient();
   const [text, setText] = useState(() => readDraft(ts));
+  const [sent, setSent] = useState(() => readSent(ts));
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  // A question sent and not yet seen in a read made after it: `id` is its name, `at` when it was sent.
-  const [pending, setPending] = useState<{ id: string; at: number } | null>(null);
-  // The question this field saw open, to say so when it is gone; the one the page stopped waiting for; when it was last asked to look again.
-  const [open, setOpen] = useState<string | null>(null);
-  const [gone, setGone] = useState(false);
-  const [stopped, setStopped] = useState<string | null>(null);
-  const [lookedAt, setLookedAt] = useState(0);
+  const [seen, setSeen] = useState<Seen | null>(null);
+  const [poll, setPoll] = useState(false);
+  // A read that landed before this moment began before the POST was over (or before this page was): it cannot say what became of the question.
+  const [postEnd, setPostEnd] = useState(() => Date.now());
   const sending = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const line = useRef<HTMLParagraphElement>(null);
   const told = useRef<string | null>(null);
 
-  const [poll, setPoll] = useState(false);
-  const r = useThread(ts, true, poll ? POLL_MS : false);
+  // 0, not false: a stopped page reads again when it comes back into view.
+  const r = useThread(ts, true, poll ? POLL_MS : 0);
+  const { refetch } = r;
   const d = r.data;
   const q = d?.question;
-  const active = q?.status === "posting" || q?.status === "open";
-  const waiting = active && stopped !== q.id;
-  if (poll !== (pending !== null || waiting)) setPoll(pending !== null || waiting);
-
-  // Only a read made after the question can say what became of it.
-  if (pending && d && r.dataUpdatedAt >= pending.at) {
-    const mine = q?.id === pending.id && q.by === me;
-    if (!mine) { setRefused(NOT_SENT); setPending(null); }
-    else if (q.status === "not_posted") { setRefused(NOT_POSTED); setPending(null); }
-    else if (q.status !== "posting") { forget(ts); setText(""); setPending(null); }
+  // Every rule is in `judge`; this component draws what it says and applies it.
+  const v = d && q !== undefined ? judge({ q, me, sent, text, posting: busy, fresh: r.dataUpdatedAt >= postEnd, seen, at: r.dataUpdatedAt }) : null;
+  if (v) {
+    if (poll !== v.poll) setPoll(v.poll);
+    if (seen !== v.seen) setSeen(v.seen);
+    if (v.settled) { writeSent(ts, null); setSent(null); }
+    if (v.clear) { writeDraft(ts, ""); setText(""); }
+    if (v.restore && sent) { writeDraft(ts, sent.text); setText(sent.text); }
   }
-  if (active && open !== q.id) { setOpen(q.id); setGone(false); }
-  else if (open && q?.id !== open) { setOpen(null); setGone(true); }
-  else if (open && !active) setOpen(null);
-
   // Only a question this page saw open ends for it: one already over when the page opened changes nothing.
-  const followed = useRef<string | null>(null);
+  const over = seen?.over ? seen.id : null;
   useEffect(() => {
-    if (!q) return;
-    if (q.status === "posting" || q.status === "open") followed.current = q.id;
-    else if (followed.current === q.id && told.current !== q.id) { told.current = q.id; onAnswered?.(); }
-  }, [q, onAnswered]);
-  // Five minutes after the question was taken with nothing said: one last read, and then the sentence.
-  const { refetch } = r;
-  const quiet = q?.status === "open" && !q.answer ? q : null;
+    if (over && told.current !== over) { told.current = over; onAnswered?.(); }
+  }, [over, onAnswered]);
+  // At the end of the five minutes: one read, whatever the poll does.
+  const deadline = v?.deadline ?? null;
   useEffect(() => {
-    if (!quiet || stopped === quiet.id) return;
-    const wait = Math.max(Date.parse(quiet.asked_at), lookedAt) + GIVE_UP_MS - Date.now();
-    const id = setTimeout(() => { void refetch().finally(() => setStopped(quiet.id)); }, Math.max(0, wait));
+    if (deadline === null) return;
+    const id = setTimeout(() => void refetch(), Math.max(0, deadline - Date.now()));
     return () => clearTimeout(id);
-  }, [quiet, stopped, lookedAt, refetch]);
+  }, [deadline, refetch]);
 
   const trimmed = text.trim();
   const n = [...trimmed].length;
-  const over = n > MAX_CHARS;
+  const long = n > MAX_CHARS;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (sending.current || !trimmed || over) return;
+    if (sending.current || !trimmed || long) return;
     sending.current = true;
     setBusy(true);
     setRefused(null);
-    const id = idFor(ts, trimmed);
+    const now = nextSent(sent, trimmed, newId);
+    writeSent(ts, now);
+    setSent(now);
     try {
-      await call(api.POST("/threads/{ts}/messages", { params: { path: { ts } }, body: { text: trimmed, id } }));
+      await call(api.POST("/threads/{ts}/messages", { params: { path: { ts } }, body: { text: trimmed, id: now.id } }));
     } catch (err) {
       const no = refusal(err);
-      if (no !== null) { setRefused(no); sending.current = false; setBusy(false); input.current?.focus(); return; }
+      // Refused: the agent did not take it, so there is nothing to settle. Anything else: the thread says.
+      if (no !== null) { writeSent(ts, null); setSent(null); setRefused(no); sending.current = false; setBusy(false); input.current?.focus(); return; }
     }
-    // Taken, or not known: the thread says which.
-    setPending({ id, at: Date.now() });
-    await qc.fetchQuery({ ...threadQuery(ts), staleTime: 0 }).catch(() => null);
+    setPostEnd(Date.now());
+    await refetch();
     sending.current = false;
     setBusy(false);
     input.current?.focus();
   }
   function again() {
-    setStopped(null);
-    setLookedAt(Date.now());
+    setSeen((s) => s && { ...s, since: Date.now(), stopped: false });
     void refetch();
     line.current?.focus();
   }
 
-  const state = pending ? "Sending…" : gone ? "The agent restarted before it answered. The Slack thread says so." : said(q);
-  // An older agent does not say how a question is doing: there is nothing to follow, so there is no field.
-  if (d && q === undefined) return null;
-  if (!d) return null;
+  if (!v) return r.isError && !d ? <p role="status" className="nj-muted nj-small">The conversation could not be read.</p> : null;
+  const stillNo = v.line === STILL;
   return (
     <div className="nj-askwrap">
       <form className="nj-ask" onSubmit={(e) => void submit(e)}>
         <label className="nj-sr" htmlFor={`ask-${ts}`}>{label}</label>
         <input ref={input} id={`ask-${ts}`} type="text" placeholder={label} value={text} readOnly={busy} autoComplete="off" aria-describedby={n >= COUNT_FROM ? `ask-count-${ts}` : undefined}
           onChange={(e) => { setText(e.target.value); setRefused(null); writeDraft(ts, e.target.value); }} />
-        <Button kind="primary" type="submit" busy={busy} disabled={!trimmed || over}>{over ? `${fmtInt(n - MAX_CHARS)} over the limit` : send}</Button>
+        <Button kind="primary" type="submit" busy={busy} disabled={!trimmed || long}>{long ? `${fmtInt(n - MAX_CHARS)} over the limit` : send}</Button>
       </form>
       {n >= COUNT_FROM && <p id={`ask-count-${ts}`} className="nj-muted nj-small">{fmtInt(n)} of {fmtInt(MAX_CHARS)}</p>}
-      {refused && <p role="alert" className="nj-bad">{refused}</p>}
-      <p ref={line} tabIndex={-1} className="nj-muted nj-small" role="status">{stopped === q?.id && quiet ? "Still no answer. The page stopped looking; the Slack thread will have it." : state}{r.isError && " The conversation could not be read."}</p>
-      {stopped === q?.id && quiet && <div><Button onClick={again}>Look again</Button></div>}
-      <p className="nj-muted nj-small">Asked in the Slack thread, under your name.</p>
+      {(refused || v.bad) && <p role="alert" className="nj-bad">{refused ?? v.line}</p>}
+      <p ref={line} tabIndex={-1} className="nj-muted nj-small" role="status">{v.bad ? "" : v.line}{r.isError && " The conversation could not be read."}</p>
+      {stillNo && <div><Button onClick={again}>Look again</Button></div>}
+      <p className="nj-muted nj-small">Questions go to the Slack thread, under your name.</p>
       {/* A question Slack did not take stands nowhere: it is not drawn as asked. */}
       {talk && q && q.status !== "not_posted" && talk(q, me)}
     </div>

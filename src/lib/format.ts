@@ -56,6 +56,15 @@ export function fmtWhen(iso: Iso, now: Date): string {
   return `${t.toLocaleDateString("en-US", { month: "short", day: "numeric" })}${year}, ${clock}`;
 }
 
+/** `fmtWhen` in the middle of a sentence: "today at 08:12", "yesterday at 08:12", "Dec 21 at 08:12". */
+export function fmtWhenIn(iso: Iso, now: Date): string {
+  const s = fmtWhen(iso, now);
+  const i = s.lastIndexOf(", ");
+  if (i < 0) return s;
+  const day = s.slice(0, i);
+  return `${day === "Today" || day === "Yesterday" ? day.toLowerCase() : day} at ${s.slice(i + 2)}`;
+}
+
 // At most two units: the third is below the precision anything here is measured to. null is not
 // zero: a mean over nothing is "nothing resolved", not an instant.
 export function fmtDuration(ms: number | null | undefined): string {

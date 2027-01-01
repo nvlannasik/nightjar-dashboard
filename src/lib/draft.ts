@@ -1,4 +1,5 @@
-// What a person has typed to the agent and the name of that question, per thread, for the life of the tab. Storage may be blocked or
+import type { Sent } from "./asking";
+// What a person has typed to the agent and the question sent and not settled, per thread, for the life of the tab. Storage may be blocked or
 // full: the field works without it, and then a lost answer cannot be repeated under the same name.
 const TEXT = "nj-ask:";
 const NAME = "nj-ask-id:";
@@ -10,21 +11,16 @@ export const readDraft = (ts: string): string => get(TEXT + ts) ?? "";
 export const writeDraft = (ts: string, text: string) => put(TEXT + ts, text);
 
 /** `crypto.randomUUID` exists only in a secure context, and the dashboard is also opened over plain http on the LAN. */
-const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+export const newId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** The name of the question with this text: the same while the text is, so a press after a lost answer repeats the question instead of asking it again. */
-export function idFor(ts: string, text: string): string {
+/** The last question sent from this tab that no read has settled; what it holds is a name and its words, and a lost answer can be repeated under that name. */
+export function readSent(ts: string): Sent | null {
   try {
-    const kept = JSON.parse(get(NAME + ts) ?? "null") as { id: string; text: string } | null;
-    if (kept && kept.text === text) return kept.id;
-  } catch { /* a name that cannot be read is a new one */ }
-  const id = fresh();
-  put(NAME + ts, JSON.stringify({ id, text }));
-  return id;
+    const k = JSON.parse(get(NAME + ts) ?? "null") as Partial<Sent> | null;
+    return k && typeof k.id === "string" && typeof k.text === "string" ? { id: k.id, text: k.text } : null;
+  } catch { return null; }
 }
-
-/** The question was settled: its text and its name go. */
-export function forget(ts: string) { put(TEXT + ts, null); put(NAME + ts, null); }
+export const writeSent = (ts: string, s: Sent | null) => put(NAME + ts, s && JSON.stringify(s));
 
 /** Signing out: nothing typed stays in the tab for the next person. */
 export function clearDrafts() {

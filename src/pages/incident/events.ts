@@ -4,7 +4,7 @@ import { fmtDuration } from "../../lib/format";
 import { analysisKind, ratedConfidence } from "../../text/analysis";
 import { safeHref } from "../../lib/safeHref";
 import { describeFix } from "../../lib/titles";
-import { whoText } from "../../ui/who";
+import { onDashboard, whoName, whoText } from "../../ui/who";
 import { checkView, closing, dayOf, lapsed, queued, QUEUED, HOST_REPORTS, OUTCOME_UNKNOWN, startOf, swept, unneeded, waitsFor, whyUnknown } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
@@ -48,7 +48,8 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
   const S = one ? "the fix" : `fix ${n}`;
   const cap = S[0]!.toUpperCase() + S.slice(1);
   const waits = waitsFor(d, r, now);
-  const who = r.approved_by ? whoText(r.approved_by) : null;
+  const who = r.approved_by ? whoName(r.approved_by) : null;
+  const where = r.approved_by && onDashboard(r.approved_by) ? " on the dashboard" : "";
   const out: Draft[] = [{
     at: r.created_at, kind: waits ? "needs" : "agent", title: one ? "The agent proposed a fix" : `The agent proposed fix ${n}`,
     text: `${sentence(describeFix(r).what)}${waits ? " Waiting for approval." : ""}`,
@@ -58,11 +59,11 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
     // Past the window the browser's clock alone proves nothing: until a read says, the page only says that it reads again.
     if (closing(d, r, now)) out.push({ at: undefined, kind: "agent", title: "The approval window has passed", text: "Reading the incident again." });
     else if (!waits) out.push({ at: undefined, kind: "agent", title: unneeded(d, r) ? `${cap} was not needed any more` : `Nobody approved ${S} in time` });
-  } else if (r.status === "rejected") out.push({ at: r.executed_at, kind: "person", title: who ? `${who} rejected ${S}` : `${cap} was rejected` });
+  } else if (r.status === "rejected") out.push({ at: r.executed_at, kind: "person", title: who ? `${who} rejected ${S}${where}` : `${cap} was rejected` });
   else {
     const ran = r.status === "succeeded";
     const text = swept(r) ? `${OUTCOME_UNKNOWN}. ${whyUnknown(r)}` : r.status === "failed" ? "It failed." : queued(r) ? `${QUEUED}. ${HOST_REPORTS}` : undefined;
-    const title = who ? `${who} approved ${S}` : queued(r) ? QUEUED : ran ? `${cap} was applied` : `${cap} was started`;
+    const title = who ? `${who} approved ${S}${where}` : queued(r) ? QUEUED : ran ? `${cap} was applied` : `${cap} was started`;
     out.push({ at: r.executed_at, kind: "person", title, text });
   }
   const v = checkView(r, now);

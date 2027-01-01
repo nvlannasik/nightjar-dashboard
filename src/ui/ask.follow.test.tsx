@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { apiError, json } from "../test/harness";
-import { fakeClock, field, INC_TS, open, posts, READING, reads, setQuestion, settle, setup, user, world } from "../test/ask";
+import { fakeClock, field, INC_TS, open, posts, READING, reads, setQuestion, settle, setup, TS, user, world } from "../test/ask";
 
 fakeClock();
 const ANSWER = "It restarted because of the memory limit.";
@@ -37,13 +37,13 @@ describe("what the agent says of the question", () => {
     await settle(3000);
     expect(screen.getByText("The agent ended without an answer. Look in the Slack thread.")).toBeInTheDocument();
   });
-  it("a question that is gone from the thread while it was open says the agent restarted", async () => {
+  it("a question that is gone from the thread while it was open says the agent does not remember it", async () => {
     setup("developer", taken());
     await open();
     await ask();
     setQuestion(null);
     await settle(3000);
-    expect(screen.getByText("The agent restarted before it answered. The Slack thread says so.")).toBeInTheDocument();
+    expect(screen.getByText("The agent does not remember the last question any more. Look in the Slack thread.")).toBeInTheDocument();
   });
   it("a question of somebody else is followed, the field stays usable, and a send gets the 409", async () => {
     const seen = setup("developer", () => apiError(409, "busy", "x"));
@@ -107,14 +107,69 @@ describe("five minutes", () => {
     expect(screen.getByText(READING)).toBeInTheDocument();
     expect(screen.getByText(READING)).toHaveFocus();
   });
-  it("is not said when the one last read finds the answer (the deadline falls between two reads)", async () => {
-    setup("developer", (_r, b) => { setQuestion({ id: (b as { id: string }).id, asked_at: new Date(Date.parse("2026-12-22T09:00:00Z") - 5 * 60_000 + 1500).toISOString() }); return json(202, {}); });
+  it("is not said when the one last read finds the answer (a hidden page reads only then)", async () => {
+    setup("developer", taken());
     await open();
     await ask();
-    setQuestion({ id: world.thread.question!.id, asked_at: world.thread.question!.asked_at, answer: ANSWER, status: "open" });
-    await settle(1200);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await settle(4 * 60_000);
+    setQuestion({ id: world.thread.question!.id, answer: ANSWER, status: "open" });
+    await settle(70_000);
     expect(screen.queryByText(/Still no answer/)).toBeNull();
     expect(screen.getByText("The agent is finishing.")).toBeInTheDocument();
+  });
+  it("counts from the moment this page saw the question open, not from asked_at: an old question is not given up at once", async () => {
+    setup();
+    setQuestion({ id: "bob-12345", by: "bob", asked_at: "2026-12-22T08:50:00Z" });
+    await open();
+    await settle(4 * 60_000);
+    expect(screen.queryByText(/Still no answer/)).toBeNull();
+    await settle(70_000);
+    expect(screen.getByText(/Still no answer/)).toBeInTheDocument();
+  });
+  it("a last read that fails is not the last: the reading goes on until one succeeds and still says open", async () => {
+    let fail = false;
+    const seen = setup("developer", undefined, { [`GET /memory/threads/${TS}`]: () => (fail ? apiError(503, "unavailable", "x") : json(200, world.thread)) });
+    setQuestion({ id: "bob-12345", by: "bob" });
+    await open();
+    await settle(4 * 60_000);
+    fail = true;
+    await settle(70_000);
+    expect(screen.queryByText(/Still no answer/)).toBeNull();
+    expect(screen.getByText(/The conversation could not be read\./)).toBeInTheDocument();
+    const at = reads(seen);
+    await settle(3000);
+    expect(reads(seen)).toBeGreaterThan(at);
+    fail = false;
+    await settle(3000);
+    expect(screen.getByText(/Still no answer/)).toBeInTheDocument();
+  });
+  it("stopped, the page reads again when it comes back into view, and what the read says counts", async () => {
+    const seen = setup();
+    setQuestion({ id: "bob-12345", by: "bob" });
+    await open("/incidents/112");
+    await settle(5 * 60_000 + 4000);
+    expect(screen.getByText(/Still no answer/)).toBeInTheDocument();
+    const at = reads(seen, INC_TS);
+    await settle(12_000);
+    expect(reads(seen, INC_TS)).toBe(at);
+    setQuestion({ id: "bob-12345", by: "bob", answer: ANSWER });
+    await act(async () => { window.dispatchEvent(new Event("visibilitychange")); });
+    await settle(100);
+    expect(screen.queryByText(/Still no answer/)).toBeNull();
+    expect(screen.getByText("The agent is finishing.")).toBeInTheDocument();
+    await settle(3000);
+    expect(reads(seen, INC_TS)).toBeGreaterThan(at + 1);
+  });
+  it("a hidden page still makes the one last read at the end, and says it", async () => {
+    const seen = setup();
+    setQuestion({ id: "bob-12345", by: "bob" });
+    await open();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const at = reads(seen);
+    await settle(5 * 60_000 + 1000);
+    expect(reads(seen)).toBe(at + 1);
+    expect(screen.getByText(/Still no answer/)).toBeInTheDocument();
   });
   it("is not said when an answer is there", async () => {
     setup("developer", taken());
@@ -138,6 +193,16 @@ describe("on the incident's page", () => {
     expect(box).toHaveTextContent("Yes the limit. @carol");
     expect(within(box).getByText("A warning, posted under the answer").nextElementSibling).toHaveTextContent(WARN);
     expect(within(box).getByRole("link", { name: "Read the whole conversation" })).toHaveAttribute("href", `/memory/threads/${INC_TS}`);
+  });
+  it("says when in a sentence's words, and turns the three entities of Slack back once in the answer and the warning", async () => {
+    setup();
+    setQuestion({ by: "bob", text: "a < b & c?", status: "answered", answer: "x &lt; y &amp;amp; z &gt; w", warning: "Check &lt;the limit&gt; &amp; the logs.", ended_at: "2026-12-22T09:01:00Z" });
+    await openIncident();
+    const box = screen.getByRole("textbox", { name: "Ask about this incident" }).closest(".nj-askwrap") as HTMLElement;
+    expect(within(box).getByText(/^bob, today at \d\d:\d\d$/)).toBeInTheDocument();
+    expect(box).toHaveTextContent("x < y &amp; z > w");
+    expect(box).toHaveTextContent("Check <the limit> & the logs.");
+    expect(box).toHaveTextContent("a < b & c?");
   });
   it("marks one's own question as You, shows no warning without an answer, and a second question replaces the first", async () => {
     setup("developer", taken());

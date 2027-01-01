@@ -13,7 +13,7 @@ export const mentions = (text: string): string => text.replace(/<@([A-Z0-9]+)(?:
 
 const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">" };
 /** What a person or an alert wrote, as Slack delivered it: mentions named, and the three entities Slack escapes turned back, in one pass (`&amp;lt;` is `&lt;`). Mentions first: `&lt;@U1&gt;` is text, not a mention. */
-const spoken = (text: string): string => mentions(text).replace(/&(amp|lt|gt);/g, (_m, e: string) => ENTITY[e]!);
+export const spoken = (text: string): string => mentions(text).replace(/&(amp|lt|gt);/g, (_m, e: string) => ENTITY[e]!);
 
 /** Line breaks off both ends, in one pass: a pattern for a run at the end is quadratic on a long run of them in the middle. */
 function stripNewlines(s: string): string {
@@ -37,8 +37,8 @@ export function Written({ text }: { text: string }): ReactNode {
 export const Before = ({ text }: { text: string }) =>
   text.trim() === "" ? null : <details className="nj-fold"><summary>What the harness put before it</summary><span className="nj-pre">{text}</span></details>;
 
-/** One speaker and what they said: each text its own block, folded when it is long. `before`: what the harness put in front of it. */
-export function Said({ who, face, texts, before = "" }: { who: string; face: "person" | "agent" | "other"; texts: string[]; before?: string }) {
+/** One speaker and what they said: each text its own block, folded when it is long. `before`: what the harness put in front of it. `posted`: the text is Slack mrkdwn as posted, its entities turned back once. */
+export function Said({ who, face, texts, before = "", posted = false }: { who: string; face: "person" | "agent" | "other"; texts: string[]; before?: string; posted?: boolean }) {
   return (
     <div className="nj-said">
       <span className="nj-face" aria-hidden="true" data-plain={face === "agent" ? "" : undefined}>
@@ -46,7 +46,7 @@ export function Said({ who, face, texts, before = "" }: { who: string; face: "pe
       </span>
       <div>
         <p className="nj-said__who">{who}</p>
-        {texts.map((t, i) => <Long key={i} text={face === "person" ? spoken(t) : mentions(t)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
+        {texts.map((t, i) => <Long key={i} text={face === "person" || posted ? spoken(t) : mentions(t)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
         <Before text={before} />
       </div>
     </div>

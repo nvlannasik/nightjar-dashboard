@@ -2,8 +2,9 @@ import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { thread, threadGone } from "../test/memory";
 import { apiError, json } from "../test/harness";
+import { MAYBE } from "../lib/asking";
 import { clearDrafts } from "../lib/draft";
-import { fakeClock, field, open, posts, READING, setQuestion, settle, setup, TS, user, type Q } from "../test/ask";
+import { fakeClock, field, INC_TS, open, posts, READING, setQuestion, settle, setup, TS, user, type Q } from "../test/ask";
 
 fakeClock();
 type Body = { text: string; id: string };
@@ -95,13 +96,13 @@ describe("the field that writes to the agent", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Ten questions in ten minutes is the most. Try again in 4m.");
   });
 
-  it("an answer that was lost: the read says whether the question was taken; if not, the text stays and the same name is sent again", async () => {
+  it("an answer that was lost and a read that does not hold the question: the words say so, the text stays, and the same name is sent again", async () => {
     let n = 0;
     const seen = setup("developer", (_r, b) => { n++; if (n === 1) return apiError(503, "unavailable", "x"); return takes()(_r, b); });
     await open();
     await user().type(field(), "still there?{Enter}");
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("The question was not sent. Try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent(MAYBE);
     expect(field()).toHaveValue("still there?");
     await user().type(field(), "{Enter}");
     await settle();
@@ -134,7 +135,7 @@ describe("the field that writes to the agent", () => {
     await open();
     await user().type(field(), "q{Enter}");
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("The question was not sent. Try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent(MAYBE);
     expect(field()).toHaveValue("q");
   });
   it("another person's question in the thread is not mine: the text stays", async () => {
@@ -142,7 +143,7 @@ describe("the field that writes to the agent", () => {
     await open();
     await user().type(field(), "q{Enter}");
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("The question was not sent. Try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent(MAYBE);
     expect(field()).toHaveValue("q");
   });
   it("Slack not taking it (not_posted) puts the text back with the words", async () => {
@@ -152,6 +153,75 @@ describe("the field that writes to the agent", () => {
     await settle();
     expect(screen.getByRole("alert")).toHaveTextContent("Slack did not take the question. Nothing was sent.");
     expect(field()).toHaveValue("q");
+  });
+});
+
+describe("a reload with a question sent and not settled", () => {
+  const kept = (text = "why did it restart?") => {
+    sessionStorage.setItem(`nj-ask-id:${TS}`, JSON.stringify({ id: "q-11111111", text }));
+    sessionStorage.setItem(`nj-ask:${TS}`, text);
+  };
+  it("open, answered or failed: settled, the field and the draft go, the name goes", async () => {
+    for (const status of ["open", "answered", "failed"] as const) {
+      cleanup(); sessionStorage.clear(); kept();
+      setup();
+      setQuestion({ status, answer: status === "answered" ? "Yes." : null });
+      await open();
+      expect(field()).toHaveValue("");
+      expect(sessionStorage.getItem(`nj-ask:${TS}`)).toBeNull();
+      expect(sessionStorage.getItem(`nj-ask-id:${TS}`)).toBeNull();
+    }
+  });
+  it("settled, but the field holds something else: the other words stay", async () => {
+    kept();
+    sessionStorage.setItem(`nj-ask:${TS}`, "something I went on to write");
+    setup();
+    setQuestion({ status: "answered", answer: "Yes." });
+    await open();
+    expect(field()).toHaveValue("something I went on to write");
+    expect(sessionStorage.getItem(`nj-ask-id:${TS}`)).toBeNull();
+  });
+  it("posting: Sending, and the name stays", async () => {
+    kept();
+    setup();
+    setQuestion({ status: "posting" });
+    await open();
+    expect(screen.getByText("Sending…")).toBeInTheDocument();
+    expect(sessionStorage.getItem(`nj-ask-id:${TS}`)).not.toBeNull();
+  });
+  it("not posted: the words, and an emptied field gets its text back", async () => {
+    kept();
+    sessionStorage.removeItem(`nj-ask:${TS}`);
+    setup();
+    setQuestion({ status: "not_posted", ended_at: "2026-12-22T09:00:30Z" });
+    await open();
+    expect(screen.getByRole("alert")).toHaveTextContent("Slack did not take the question. Nothing was sent.");
+    expect(field()).toHaveValue("why did it restart?");
+    expect(sessionStorage.getItem(`nj-ask:${TS}`)).toBe("why did it restart?");
+  });
+  it("nothing of it in the thread: the one sentence for a question that may not have been sent, and the name stays for a repeat", async () => {
+    kept();
+    setup();
+    await open();
+    expect(screen.getByRole("alert")).toHaveTextContent(MAYBE);
+    expect(field()).toHaveValue("why did it restart?");
+    expect(sessionStorage.getItem(`nj-ask-id:${TS}`)).not.toBeNull();
+  });
+  it("the same words asked again after an answer are a new question", async () => {
+    const seen = setup("developer", takes("answered"));
+    await open();
+    await user().type(field(), "again?{Enter}");
+    await settle();
+    await user().type(field(), "again?{Enter}");
+    await settle();
+    const [a, b] = posts(seen).map((p) => (p.body as Body).id);
+    expect(b).not.toBe(a);
+  });
+  it("a first read that fails has no field yet, and says so in its place", async () => {
+    setup("developer", undefined, { [`GET /memory/threads/${INC_TS}`]: () => apiError(503, "unavailable", "x") });
+    await open("/incidents/112");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("The conversation could not be read.")).toBeInTheDocument();
   });
 });
 

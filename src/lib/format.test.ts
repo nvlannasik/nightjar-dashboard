@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { fmtAgo, fmtWhen, fmtCompact, fmtDate, fmtDay, fmtDayShort, fmtDuration, fmtElapsed, fmtInt, fmtLatency, fmtUsd } from "./format";
+import { fmtAgo, fmtWhen, fmtWhenIn, fmtCompact, fmtDate, fmtDay, fmtDayShort, fmtDuration, fmtElapsed, fmtInt, fmtLatency, fmtUsd } from "./format";
 
 // Ported from the TS dashboard's html.test.ts. The Z on fmtDate is load-bearing: these stamps
 // sit beside kubectl and Loki output, and a bare "09:14" read from WIB is seven hours out.
@@ -128,6 +128,15 @@ describe("fmtWhen", () => {
   it("a moment that cannot be read is a dash", () => {
     expect(fmtWhen(null, now)).toBe("—");
     expect(fmtWhen("nope", now)).toBe("—");
+  });
+});
+
+describe("fmtWhenIn", () => {
+  it("is the same moment for the middle of a sentence", () => {
+    process.env.TZ = "UTC";
+    const now = new Date("2026-12-22T09:00:00Z");
+    expect(["2026-12-22T06:14:00Z", "2026-12-21T17:02:00Z", "2026-12-09T08:12:00Z", "2025-12-21T08:12:00Z", null].map((t) => fmtWhenIn(t, now)))
+      .toEqual(["today at 06:14", "yesterday at 17:02", "Dec 9 at 08:12", "Dec 21, 2025 at 08:12", "—"]);
   });
 });
 

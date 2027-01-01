@@ -80,7 +80,7 @@ describe("rule 6: a question this page saw open", () => {
   });
   it("another id in its place: nothing about the old one, the new one's state", () => {
     const v = run({ q: q({ id: "q-2", by: "bob", status: "answered", answer: "x" }), seen });
-    expect(v).toMatchObject({ line: "The agent answered.", seen: null, ended: false });
+    expect(v).toMatchObject({ line: "The agent answered.", seen: null });
     expect(run({ q: q({ id: "q-2", by: "bob" }), seen }).seen).toEqual({ id: "q-2", since: T0, stopped: false });
   });
   it("one this page never saw open is forgotten without a word", () => {
@@ -88,17 +88,19 @@ describe("rule 6: a question this page saw open", () => {
   });
   it("answered in a hidden tab, then somebody else's: each read says its own", () => {
     const first = run({ q: q({ status: "answered", answer: "Yes." }), seen });
-    expect(first).toMatchObject({ line: "The agent answered.", ended: true, seen: null });
+    expect(first).toMatchObject({ line: "The agent answered.", seen: { id: "q-1", over: true } });
     const next = run({ q: q({ id: "q-2", by: "bob" }), seen: first.seen, at: T0 + 10 * MIN });
-    expect(next).toMatchObject({ line: READING, ended: false, seen: { id: "q-2", since: T0 + 10 * MIN } });
+    expect(next).toMatchObject({ line: READING, seen: { id: "q-2", since: T0 + 10 * MIN } });
+    expect(next.seen?.over).toBeUndefined();
   });
   it("forgotten after an hour, seen open in a hidden tab: says so; seen answered: says nothing", () => {
     expect(run({ q: null, seen }).line).toBe(GONE);
     expect(run({ q: null, seen: run({ q: q({ status: "answered", answer: "x" }), seen }).seen }).line).toBe("");
   });
-  it("ended is said for the question this page followed, failed too, not for one already over when it opened", () => {
-    expect(run({ q: q({ status: "failed" }), seen }).ended).toBe(true);
-    expect(run({ q: q({ status: "answered", answer: "x" }) }).ended).toBe(false);
+  it("over is marked for the question this page followed, failed too, and for no other", () => {
+    expect(run({ q: q({ status: "failed" }), seen }).seen?.over).toBe(true);
+    expect(run({ q: q({ status: "answered", answer: "x" }) }).seen).toBeNull();
+    expect(run({ q: q({ id: "q-2", status: "answered", answer: "x" }), seen }).seen).toBeNull();
   });
 });
 
@@ -144,7 +146,7 @@ describe("five minutes, from the page's first sight of the question", () => {
     const stopped = { ...seen, stopped: true };
     expect(run({ q: q(), seen: stopped, at: T0 + 20 * MIN })).toMatchObject({ line: STILL, poll: false });
     expect(run({ q: q({ answer: "Here." }), seen: stopped, at: T0 + 20 * MIN })).toMatchObject({ line: "The agent is finishing.", poll: true });
-    expect(run({ q: q({ status: "answered", answer: "Here." }), seen: stopped, at: T0 + 20 * MIN })).toMatchObject({ line: "The agent answered.", poll: false, ended: true });
+    expect(run({ q: q({ status: "answered", answer: "Here." }), seen: stopped, at: T0 + 20 * MIN })).toMatchObject({ line: "The agent answered.", poll: false, seen: { over: true } });
   });
   it("a question that is not open is never stopped", () => {
     expect(run({ q: q({ status: "posting" }), seen: null, at: T0 + 99 * MIN })).toMatchObject({ line: SENDING, deadline: null });

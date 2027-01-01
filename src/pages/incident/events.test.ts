@@ -89,8 +89,12 @@ describe("eventsOf", () => {
       ] };
       expect(lines(d).slice(2)).toEqual([
         "08:30|agent|The agent proposed fix 1|Restart orders-api.", "08:31|person|Alice approved fix 1", "08:40|agent|Fix 1 did not hold|1 of 2 pods ready",
-        "08:50|agent|The agent proposed fix 2|Restart orders-api.", "08:51|person|alice, on the dashboard approved fix 2", "08:55|agent|Fix 2 made it worse",
+        "08:50|agent|The agent proposed fix 2|Restart orders-api.", "08:51|person|alice approved fix 2 on the dashboard", "08:55|agent|Fix 2 made it worse",
       ]);
+    });
+    it("a rejection on the dashboard is said the same way round", () => {
+      const d = { ...bare, remediations: [rem({ status: "rejected", executed_at: null, approved_by: { id: "dashboard:alice", name: null } })] };
+      expect(lines(d)[3]).toBe("|person|alice rejected the fix on the dashboard");
     });
     it("a rejection has no time of its own: it stands after its proposal and shows none", () => {
       const d = { ...bare, remediations: [rem({ status: "rejected", executed_at: null })], feedback: [{ from: null, confirmed_root_cause: null, action_taken: null, outcome: null, created_at: at(5 * MIN) }] };
