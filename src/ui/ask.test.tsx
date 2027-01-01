@@ -9,7 +9,6 @@ const TS = "1797920640.104529";
 type T = typeof thread;
 const agent = (text: string): T["messages"][number] => ({ role: "agent", texts: [text], calls: [], results: [], other: [] });
 const person = (text: string): T["messages"][number] => ({ role: "user", texts: [text], calls: [], results: [], other: [] });
-
 // What the agent holds, changed by the test as the turn goes on.
 let now: T;
 const setup = (role: "admin" | "developer" | "read_only" = "developer", post: (body: unknown) => Response = () => json(202, { status: "queued" }), extra: Record<string, () => Response> = {}) => {
@@ -37,14 +36,12 @@ const open = async () => {
   return field();
 };
 const READING = "The agent is reading. The answer comes here and in the Slack thread.";
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"], shouldAdvanceTime: true });
   vi.setSystemTime(new Date(NOW));
   sessionStorage.clear();
 });
 afterEach(() => vi.useRealTimers());
-
 describe("the field that writes to the agent", () => {
   it("is for a developer and an admin: a reader sees none, and nothing is asked for them", async () => {
     const seen = setup("read_only");
@@ -69,7 +66,7 @@ describe("the field that writes to the agent", () => {
 
   it("sends nothing twice: a second press while the first is out, and an empty text, send nothing", async () => {
     let release: () => void = () => {};
-    const hold = new Promise<void>((r) => { release = r; });
+    const hold = new Promise<void>((r) => (release = r));
     const seen = setup("developer", () => json(202, { status: "queued" }));
     vi.stubGlobal("fetch", ((f) => async (r: Request) => { if (r.method === "POST") await hold; return f(r); })(globalThis.fetch));
     const u = user();
@@ -149,7 +146,6 @@ describe("the field that writes to the agent", () => {
     expect(field()).toHaveValue("q");
   });
 });
-
 describe("after it was sent", () => {
   it("reads every 3 seconds, shows the answer without a reload, and announces it once", async () => {
     const seen = setup();
@@ -243,7 +239,6 @@ describe("after it was sent", () => {
     expect(reads(seen)).toBe(at);
   });
 });
-
 describe("the draft", () => {
   it("survives a reload within the tab, per thread, and goes when it was sent", async () => {
     setup();
@@ -259,7 +254,6 @@ describe("the draft", () => {
     expect(sessionStorage.getItem(`nj-ask:${TS}`)).toBeNull();
   });
 });
-
 describe("the length", () => {
   it("shows the count only near the end, and over it the button says why it does not send", async () => {
     const seen = setup();
@@ -271,25 +265,21 @@ describe("the length", () => {
     await u.paste("a".repeat(3600));
     expect(screen.getByText("3,700 of 4,000")).toBeInTheDocument();
     await u.paste("a".repeat(400));
-    const b = screen.getByRole("button", { name: "100 over the limit" });
-    expect(b).toBeDisabled();
+    expect(screen.getByRole("button", { name: "100 over the limit" })).toBeDisabled();
     await u.type(field(), "{Enter}");
     expect(posts(seen)).toHaveLength(0);
   });
 });
-
 describe("on the incident's page", () => {
   it("says where the question goes, shows the question and the answer under the field with a link to the whole conversation, and reads the incident again", async () => {
     now = { ...thread, thread_ts: "1797900000.000100" };
     const seen = mockApi({
-      "GET /auth/me": () => json(200, meOf({ role: "developer" })),
-      "GET /incidents/open-count": () => json(200, openCount),
+      "GET /auth/me": () => json(200, meOf({ role: "developer" })), "GET /incidents/open-count": () => json(200, openCount),
       "GET /incidents": () => json(200, { items: [], total: 0, has_more: false, clusters: [] }),
-      "GET /incidents/112": () => json(200, incident),
-      "GET /incidents/112/harness": () => json(200, { items: [] }),
-      "GET /memory/threads/1797900000.000100": () => json(200, now),
-      "POST /threads/1797900000.000100/messages": () => json(202, { status: "queued" }),
+      "GET /incidents/112": () => json(200, incident), "GET /incidents/112/harness": () => json(200, { items: [] }),
+      "GET /memory/threads/1797900000.000100": () => json(200, now), "POST /threads/1797900000.000100/messages": () => json(202, { status: "queued" }),
     });
+
     const u = user();
     renderApp("/incidents/112");
     await settle(); await settle();

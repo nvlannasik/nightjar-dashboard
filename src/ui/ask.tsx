@@ -139,7 +139,7 @@ function Field({ ts, label, send, talk, onAnswered }: { ts: string; label: strin
       <form className="nj-ask" onSubmit={(e) => void submit(e)}>
         <label className="nj-sr" htmlFor={`ask-${ts}`}>{label}</label>
         <input id={`ask-${ts}`} type="text" placeholder={label} value={text} readOnly={busy} autoComplete="off" aria-describedby={n >= COUNT_FROM ? `ask-count-${ts}` : undefined}
-          onChange={(e) => { setText(e.target.value); writeDraft(ts, e.target.value); }} />
+          onChange={(e) => { setText(e.target.value); setRefused(null); writeDraft(ts, e.target.value); }} />
         <Button kind="primary" type="submit" busy={busy} disabled={!trimmed || over}>{over ? `${fmtInt(n - MAX_CHARS)} over the limit` : send}</Button>
       </form>
       {n >= COUNT_FROM && <p id={`ask-count-${ts}`} className="nj-muted nj-small">{fmtInt(n)} of {fmtInt(MAX_CHARS)}</p>}

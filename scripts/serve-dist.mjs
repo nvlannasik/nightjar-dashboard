@@ -10,6 +10,7 @@
 // The incident page's variants, by number: 112 the drawn one (five fixes), 301 a real analysis, 302 a fix waiting (approve it: it
 // goes on to applying), 303 a 63-character namespace and an 80-character alert, 304 no analysis, 305 applying, 306 checking,
 // 307 waiting for a pull request, 308 did not hold, 309 held, 106 a merged alert, 314 an investigation that did not finish, 315 an analysis with talk before its report.
+// A question asked from the incident 112's page or from the conversation 1797920640.104529 is played (see `played`): the words busy, gone, none and slow in it pick the turn.
 // Fixture mode: ROLE=admin|developer|read_only (default admin) is what /auth/me says, and every
 // write answers 501. PORT defaults to 4173. Node 26 strips the types of the .ts import itself.
 import { createServer, request as httpRequest } from "node:http";
@@ -129,8 +130,35 @@ function memory(path, q) {
   if (path === "/memory/threads") return [200, night === "empty" ? mm.threadsEmpty : long ? mm.threadsLong : mm.threads];
   const ts = path.split("/")[3];
   if (ts === mm.threadGone.thread_ts) return [200, mm.threadGone];
-  if (ts === mm.thread.thread_ts) return [200, long ? mm.threadLong : mm.thread];
+  // The incident 112's own thread is this conversation too.
+  if (ts === mm.thread.thread_ts || ts === fx.incident.slack?.thread_ts) return [200, played({ ...(long ? mm.threadLong : mm.thread), thread_ts: ts })];
   return [404, NOT_FOUND];
+}
+
+// A question asked from a page is played: the words "busy" (refused, a question is open), "none" (ends with no answer), "slow" (never ends)
+// and "gone" (the agent has forgotten the thread) decide; anything else is answered on the fourth read.
+let turn = null;
+let earlier = []; // what the turns that are over added to the thread, which stays there
+const said = (role, text) => ({ role, texts: [text], calls: [], results: [], other: [] });
+const added = (k) => [said("user", mm.personTurn(1797921400, k.text, { followUp: true, anchor: true })), ...(k.kind === "none" ? [] : [said("agent", `You asked: ${k.text}\nThe limit is the cause, and the rollback is still the fix.`)])];
+const over = (k) => k.kind !== "slow" && k.reads > 3;
+function played(t) {
+  const base = { ...t, messages: [...t.messages, ...earlier] };
+  if (!turn) return base;
+  turn.reads += 1;
+  return over(turn) ? { ...base, answering: false, messages: [...base.messages, ...added(turn)] } : { ...base, answering: true };
+}
+function ask(path, body) {
+  if (role === "read_only") return [403, { error: { code: "forbidden", message: "forbidden" } }];
+  let text = "";
+  try { text = String(JSON.parse(body).text ?? "").trim(); } catch { /* not JSON */ }
+  if (!text || [...text].length > 4000) return [422, { error: { code: "invalid_text", message: "invalid" } }];
+  if (turn && turn.kind === "slow") return [409, { error: { code: "busy", message: "busy" } }];
+  if (/busy/.test(text)) return [409, { error: { code: "busy", message: "busy" } }];
+  if (/gone/.test(text)) return [404, { error: { code: "not_found", message: "not found" } }];
+  if (turn && over(turn)) earlier = [...earlier, ...added(turn)];
+  turn = { text, reads: 0, kind: /none/.test(text) ? "none" : /slow/.test(text) ? "slow" : "answer" };
+  return [202, { status: "queued" }];
 }
 
 // What the agent starts with, by the same state: the drawn three backends, one backend and 21 playbooks, a tool list that could not be read, six long names over the window.
@@ -201,10 +229,11 @@ const variants = {
 };
 const variant = (id) => (typeof variants[id] === "function" ? variants[id]() : variants[id]);
 
-function fixtureApi(method, url) {
+function fixtureApi(method, url, body = "") {
   const path = url.pathname.replace(/^\/api\/v1/, "");
   // The first decision is taken; a second one (reload the page and press again) is refused, as the agent does.
   if (method === "POST" && path === "/remediations/501/decision") return repeated ? [409, { error: { code: "already_decided", message: "decided already" } }] : [202, { status: "executing" }];
+  if (method === "POST" && /^\/threads\/[^/]+\/messages$/.test(path)) return ask(path, body);
   if (method !== "GET") return [501, { error: { code: "not_implemented", message: "fixture mode answers no writes" } }];
   const id = Number(path.match(/^\/incidents\/(\d+)/)?.[1]);
   switch (true) {
@@ -265,13 +294,14 @@ createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname.startsWith("/api/v1/")) {
     if (upstream) return proxy(req, res);
+    let sent = "";
     const answer = () => {
-      const [status, body] = fixtureApi(req.method, url);
+      const [status, out] = fixtureApi(req.method, url, sent);
       res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-      res.end(JSON.stringify(body));
+      res.end(JSON.stringify(out));
     };
     if (req.method !== "POST") return answer();
-    return readBody(req, (b) => { repeated = decided !== null; try { decided ??= JSON.parse(b).decision; } catch { /* not JSON */ } answer(); });
+    return readBody(req, (b) => { sent = b; repeated = decided !== null; try { decided ??= JSON.parse(b).decision; } catch { /* not JSON */ } answer(); });
   }
   file(req, res);
 }).listen(port, () => console.log(`dist on http://localhost:${port}  ${upstream ? `api -> ${upstream.origin}` : `fixtures as ${role}`}`));
