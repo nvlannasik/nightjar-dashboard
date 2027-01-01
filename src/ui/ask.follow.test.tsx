@@ -151,6 +151,21 @@ describe("on the incident's page", () => {
     expect(screen.getAllByText("second?").length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "Read the whole conversation" })).toBeInTheDocument();
   });
+  it("does not draw a question Slack did not take", async () => {
+    setup();
+    setQuestion({ id: "bob-12345", by: "bob", text: "never posted", status: "not_posted", ended_at: "2026-12-22T09:00:30Z" });
+    await openIncident();
+    expect(screen.queryByText(/never posted/)).toBeNull();
+  });
+  it("follows a question that is open when the page opens", async () => {
+    const seen = setup();
+    setQuestion({ id: "bob-67890", by: "bob", text: "reading now", status: "open" });
+    await openIncident();
+    expect(screen.getByText(/reading now/)).toBeInTheDocument();
+    const at = reads(seen, INC_TS);
+    await settle(3000);
+    expect(reads(seen, INC_TS)).toBeGreaterThan(at);
+  });
   it("reads the incident again when the question is over, once", async () => {
     const seen = setup("developer", taken());
     await openIncident();

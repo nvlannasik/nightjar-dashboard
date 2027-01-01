@@ -10,7 +10,7 @@
 // The incident page's variants, by number: 112 the drawn one (five fixes), 301 a real analysis, 302 a fix waiting (approve it: it
 // goes on to applying), 303 a 63-character namespace and an 80-character alert, 304 no analysis, 305 applying, 306 checking,
 // 307 waiting for a pull request, 308 did not hold, 309 held, 106 a merged alert, 314 an investigation that did not finish, 315 an analysis with talk before its report.
-// A question asked from the incident 112's page or from the conversation 1797920640.104529 is played (see `played`): the words busy, gone, none and slow in it pick the turn.
+// A question asked from the incident 112's page or from the conversation 1797920640.104529 is played (see `played`): words in it (none, refuse, slow, vanish, warn, lose, busy, gone) pick the turn.
 // Fixture mode: ROLE=admin|developer|read_only (default admin) is what /auth/me says, and every
 // write answers 501. PORT defaults to 4173. Node 26 strips the types of the .ts import itself.
 import { createServer, request as httpRequest } from "node:http";
@@ -135,30 +135,48 @@ function memory(path, q) {
   return [404, NOT_FOUND];
 }
 
-// A question asked from a page is played: the words "busy" (refused, a question is open), "none" (ends with no answer), "slow" (never ends)
-// and "gone" (the agent has forgotten the thread) decide; anything else is answered on the fourth read.
+// A question asked from a page is played, and the thread's `question` says how it is doing: read 1 is `posting`, reads 2 and 3 `open`
+// (the answer stands on read 3, with a warning when the question says "warn"), from read 4 it is over. The words in the question pick the turn:
+// "none" ends `failed`, "refuse" is `not_posted`, "slow" never ends, "vanish" is forgotten when it would end, "busy" and "gone" are refused,
+// "lose" answers 503 after taking it. Finished turns stay in the thread; the conversation keeps 50 messages.
 let turn = null;
 let earlier = []; // what the turns that are over added to the thread, which stays there
 const said = (role, text) => ({ role, texts: [text], calls: [], results: [], other: [] });
-const added = (k) => [said("user", mm.personTurn(1797921400, k.text, { followUp: true, anchor: true })), ...(k.kind === "none" ? [] : [said("agent", `You asked: ${k.text}\nThe limit is the cause, and the rollback is still the fix.`)])];
+const answerOf = (k) => `*Yes.* You asked: ${k.text}\nThe limit is the cause, and the rollback is still the fix.`;
+const added = (k) => [said("user", mm.personTurn(1797921400, k.text, { followUp: true, anchor: true })), ...(k.kind === "none" ? [] : [said("agent", answerOf(k))])];
 const over = (k) => k.kind !== "slow" && k.reads > 3;
+const asked = (k, status, o = {}) => ({ id: k.id, by: me.username, text: k.text, asked_at: k.at, status, answer: null, warning: null, ended_at: null, ...o });
+function questionOf(k) {
+  if (!k) return null;
+  if (k.kind === "refuse") return asked(k, k.reads < 2 ? "posting" : "not_posted", k.reads < 2 ? {} : { ended_at: new Date().toISOString() });
+  if (k.reads < 2) return asked(k, "posting");
+  if (k.kind === "vanish" && k.reads > 3) return null;
+  if (!over(k)) return asked(k, "open", k.kind === "slow" || k.kind === "none" || k.reads < 3 ? {} : { answer: answerOf(k), warning: /warn/.test(k.text) ? "Not backed by evidence: names no tool returned. Verify before acting." : null });
+  const end = { ended_at: new Date().toISOString() };
+  return k.kind === "none" ? asked(k, "failed", end) : asked(k, "answered", { ...end, answer: answerOf(k), warning: /warn/.test(k.text) ? "Not backed by evidence: names no tool returned. Verify before acting." : null });
+}
 function played(t) {
-  const base = { ...t, messages: [...t.messages, ...earlier] };
-  if (!turn) return base;
+  const fifty = Array.from({ length: 50 }, (_, i) => t.messages[i % t.messages.length]);
+  const base = { ...t, messages: [...fifty.slice(0, 50 - earlier.length), ...earlier] };
+  if (!turn) return { ...base, question: null };
   turn.reads += 1;
-  return over(turn) ? { ...base, answering: false, messages: [...base.messages, ...added(turn)] } : { ...base, answering: true };
+  const done = over(turn) && turn.kind !== "vanish" && turn.kind !== "refuse";
+  return { ...base, messages: done ? [...base.messages, ...added(turn)] : base.messages, question: questionOf(turn) };
 }
 function ask(path, body) {
   if (role === "read_only") return [403, { error: { code: "forbidden", message: "forbidden" } }];
-  let text = "";
-  try { text = String(JSON.parse(body).text ?? "").trim(); } catch { /* not JSON */ }
+  let text = "", id = "";
+  try { const b = JSON.parse(body); text = String(b.text ?? "").trim(); id = String(b.id ?? ""); } catch { /* not JSON */ }
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) return [422, { error: { code: "invalid_id", message: "invalid id" } }];
   if (!text || [...text].length > 4000) return [422, { error: { code: "invalid_text", message: "invalid" } }];
-  if (turn && turn.kind === "slow") return [409, { error: { code: "busy", message: "busy" } }];
+  if (turn && turn.id === id && turn.text === text && turn.kind !== "refuse") return [202, { status: "queued" }];
+  if (turn && !over(turn) && turn.kind !== "vanish" && turn.kind !== "refuse") return [409, { error: { code: "busy", message: "busy" } }];
   if (/busy/.test(text)) return [409, { error: { code: "busy", message: "busy" } }];
   if (/gone/.test(text)) return [404, { error: { code: "not_found", message: "not found" } }];
-  if (turn && over(turn)) earlier = [...earlier, ...added(turn)];
-  turn = { text, reads: 0, kind: /none/.test(text) ? "none" : /slow/.test(text) ? "slow" : "answer" };
-  return [202, { status: "queued" }];
+  if (turn && over(turn) && turn.kind !== "vanish" && turn.kind !== "refuse") earlier = [...earlier, ...added(turn)];
+  const kind = ["none", "refuse", "slow", "vanish"].find((w) => text.includes(w)) ?? "answer";
+  turn = { id, text, at: new Date().toISOString(), reads: 0, kind };
+  return /lose/.test(text) ? [503, { error: { code: "unavailable", message: "unavailable" } }] : [202, { status: "queued" }];
 }
 
 // What the agent starts with, by the same state: the drawn three backends, one backend and 21 playbooks, a tool list that could not be read, six long names over the window.

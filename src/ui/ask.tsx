@@ -158,7 +158,8 @@ function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: stri
       <p ref={line} tabIndex={-1} className="nj-muted nj-small" role="status">{stopped === q?.id && quiet ? "Still no answer. The page stopped looking; the Slack thread will have it." : state}{r.isError && " The conversation could not be read."}</p>
       {stopped === q?.id && quiet && <div><Button onClick={again}>Look again</Button></div>}
       <p className="nj-muted nj-small">Asked in the Slack thread, under your name.</p>
-      {talk && q && talk(q, me)}
+      {/* A question Slack did not take stands nowhere: it is not drawn as asked. */}
+      {talk && q && q.status !== "not_posted" && talk(q, me)}
     </div>
   );
 }
