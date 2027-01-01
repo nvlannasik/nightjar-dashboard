@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { components } from "../../api/schema";
 import { plural } from "../../lib/words";
 import { Bar } from "../../ui/figures";
@@ -21,9 +21,12 @@ const causesOf = (o: O) => (o.causes as O["causes"] | undefined) ?? [];
  */
 export function Behind({ o, now }: { o: O; now: Date }) {
   const [alerts, setAlerts] = useState(false);
+  // The pressed switch is gone when the other list is drawn: the focus goes to the one that took its place, not to the body.
+  const pressed = useRef(false);
+  useEffect(() => { if (pressed.current) document.querySelector<HTMLElement>("[data-swap]")?.focus(); }, [alerts]);
   const causes = causesOf(o);
   if (!causes.some((c) => c.incidents >= 2)) return <Recurring o={o} now={now} />;
-  const swap = (label: string, to: boolean) => <button type="button" className="nj-link" onClick={() => setAlerts(to)}>{label}</button>;
+  const swap = (label: string, to: boolean) => <button type="button" className="nj-link" data-swap onClick={() => { pressed.current = true; setAlerts(to); }}>{label}</button>;
   if (alerts) return <Recurring o={o} now={now} more={swap("Show the causes", false)} />;
   const most = Math.max(...causes.map((c) => c.incidents));
   const without = (o.without_cause as number | undefined) ?? 0;

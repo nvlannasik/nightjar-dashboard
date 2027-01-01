@@ -29,6 +29,13 @@ describe("what is behind them", () => {
     await userEvent.click(within(section("What keeps coming back")).getByRole("button", { name: "Show the causes" }));
     expect(lines("What is behind them")).toHaveLength(4);
   });
+  it("keeps the focus on the switch that took the pressed one's place, both ways", async () => {
+    await mount({ overview: overviewCaused });
+    await userEvent.click(within(section("What is behind them")).getByRole("button", { name: "Show the alerts" }));
+    expect(screen.getByRole("button", { name: "Show the causes" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Show the causes" }));
+    expect(screen.getByRole("button", { name: "Show the alerts" })).toHaveFocus();
+  });
   it("says nothing of incidents without a cause when there are none, and one is 'has'", async () => {
     await mount({ overview: { ...overviewCaused, without_cause: 0 } });
     expect(section("What is behind them")).not.toHaveTextContent("no known cause");
