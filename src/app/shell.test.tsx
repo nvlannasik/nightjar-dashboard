@@ -81,6 +81,20 @@ describe("when a session ends", () => {
     expect(queryClient.getQueryData(ME_KEY)).toBeNull();
     expect(screen.queryByText(SAYS)).toBeNull();
   });
+  it("signing out clears what was typed to the agent and the names of its questions; a session that merely ended keeps them", async () => {
+    sessionStorage.setItem("nj-ask:1797920640.104529", "half a thought");
+    sessionStorage.setItem("nj-ask-id:1797920640.104529", "{}");
+    const { router, end } = endOn("/postmortems");
+    await screen.findByRole("heading", { level: 1, name: /have a draft to review/ });
+    end();
+    await act(() => queryClient.refetchQueries({ queryKey: ["postmortems"] }).catch(() => {}));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
+    expect(sessionStorage.getItem("nj-ask:1797920640.104529")).toBe("half a thought");
+    mockApi({ ...routes, "POST /auth/logout": () => json(204) });
+    renderApp("/account");
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(sessionStorage.length).toBe(0));
+  });
   it("signing out when the session was already gone (a 401) is still not one", async () => {
     mockApi({ ...routes, "POST /auth/logout": () => apiError(401, "unauthenticated", "x") });
     const router = renderApp("/account");

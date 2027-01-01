@@ -9,11 +9,11 @@ const FENCE = /(```[^\n`]*\n[\s\S]*?```)/;
 const FENCED = /^```[^\n`]*\n([\s\S]*?)\n?```$/;
 
 /** `<@U0EXAMPLE1>` is how Slack stores a mention; the person wrote "@" and a name, and the record carries only the id (or a label after a bar). */
-export const mentions = (text: string): string => text.replace(/<@([A-Z0-9]+)(?:\|([^>]*))?>/g, (_m, id: string, label?: string) => `@${label || id}`);
+export const mentions = (text: string): string => text.replace(/<@([A-Z0-9]+)(?:\|([^<>]*))?>/g, (_m, id: string, label?: string) => `@${label || id}`);
 
 const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">" };
 /** What a person or an alert wrote, as Slack delivered it: mentions named, and the three entities Slack escapes turned back, in one pass (`&amp;lt;` is `&lt;`). Mentions first: `&lt;@U1&gt;` is text, not a mention. */
-export const spoken = (text: string): string => mentions(text).replace(/&(amp|lt|gt);/g, (_m, e: string) => ENTITY[e]!);
+const spoken = (text: string): string => mentions(text).replace(/&(amp|lt|gt);/g, (_m, e: string) => ENTITY[e]!);
 
 /** Line breaks off both ends, in one pass: a pattern for a run at the end is quadratic on a long run of them in the middle. */
 function stripNewlines(s: string): string {

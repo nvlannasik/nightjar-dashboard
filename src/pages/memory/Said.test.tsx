@@ -25,4 +25,12 @@ describe("what a person or a model wrote, rendered", () => {
   it("leaves the agent's own words as they are: it writes no entities", () => {
     expect(render(<Said who="The agent" face="agent" texts={["a &amp;&amp; b"]} />).container.querySelector(".nj-said__text")).toHaveTextContent("a &amp;&amp; b");
   });
+  it("names mentions in linear time when a label never closes", () => {
+    const text = "<@A|".repeat(60_000);
+    const run = () => render(<Said who="A person" face="person" texts={[text]} />).unmount();
+    run();
+    const at = performance.now();
+    run();
+    expect(performance.now() - at).toBeLessThan(1500);
+  });
 });
