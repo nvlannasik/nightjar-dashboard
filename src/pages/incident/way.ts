@@ -77,7 +77,11 @@ export const swept = (r: R): boolean => r.status === "failed" && /^outcome unkno
 export const OUTCOME_UNKNOWN = "Outcome unknown";
 /** What the agent stored after "outcome unknown — ": a restart cut it, or no answer came in time. Said as it was stored, as a sentence. */
 export function whyUnknown(r: R): string {
-  const why = (r.result ?? "").replace(/^outcome unknown\s*(?:—|-)?\s*/i, "").trim().replace(/[.;:,\s]+$/, "");
+  let why = (r.result ?? "").replace(/^outcome unknown\s*(?:—|-)?\s*/i, "");
+  // A loop, not a regex: text from the agent, and `[.;:,\s]+$` backtracks on a long run of them.
+  let end = why.length;
+  while (end > 0 && /[.;:,\s]/.test(why[end - 1]!)) end--;
+  why = why.slice(0, end).trimStart();
   return why ? `${why[0]!.toUpperCase()}${why.slice(1)}.` : "Nobody knows what ran. Check the target.";
 }
 

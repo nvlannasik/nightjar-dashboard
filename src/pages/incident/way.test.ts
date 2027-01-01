@@ -162,3 +162,11 @@ describe("checkView", () => {
     expect(view(check({ status: "pending", due_at: null }))).toEqual({ kind: "checking", overdue: false, waitMs: null });
   });
 });
+
+it("a stored reason of a run of separators is not quadratic to read", async () => {
+  const { whyUnknown } = await import("./way");
+  const r = { result: `outcome unknown — ${"a. ".repeat(50_000)}` } as never;
+  const t = performance.now();
+  expect(whyUnknown(r).endsWith("a.")).toBe(true);
+  expect(performance.now() - t).toBeLessThan(500);
+});

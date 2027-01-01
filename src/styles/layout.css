@@ -126,6 +126,7 @@
   /* the field has a line of its own, under the switches */
   .nj-pagehead .nj-filter { order: 1; flex: 1 0 100%; }
   .nj-links :is(a, button) { min-height: 44px; }
+  .nj-sec > header button.nj-link { min-height: 40px; }
   .nj-iconbtn { width: 44px; height: 44px; }
   /* page numbers and filter chips are touched: 40px high */
   .nj-pages > li > *, .nj-chip { min-width: 40px; height: 40px; }

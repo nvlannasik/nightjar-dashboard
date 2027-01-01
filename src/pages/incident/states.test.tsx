@@ -49,9 +49,9 @@ const rows: Row[] = [
   },
   {
     state: "no answer in time",
-    d: of("not_held", rem({ status: "failed", result: "outcome unknown — no answer from the cluster in 45 s; check the target before retrying" })),
-    way: ["Outcome unknown", "No answer from the cluster in 45 s; check the target before retrying."], block: ["Outcome unknown", "No answer from the cluster in 45 s; check the target before retrying."],
-    events: ["Outcome unknown", "No answer from the cluster in 45 s; check the target before retrying."], never: ["The fix failed", "restarted", "Fix failed"],
+    d: of("not_held", rem({ status: "failed", result: "outcome unknown — no answer within 45 seconds. The change may have been applied: check it in the cluster before trying again." })),
+    way: ["Outcome unknown", "No answer within 45 seconds. The change may have been applied: check it in the cluster before trying again."], block: ["Outcome unknown", "No answer within 45 seconds. The change may have been applied: check it in the cluster before trying again."],
+    events: ["Outcome unknown", "No answer within 45 seconds. The change may have been applied: check it in the cluster before trying again."], never: ["The fix failed", "restarted", "Fix failed"],
   },
   {
     state: "failed",

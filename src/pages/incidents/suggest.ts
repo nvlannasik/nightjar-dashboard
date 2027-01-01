@@ -86,9 +86,10 @@ export function suggest(text: string, now: Date, clusters: string[], causes: Cau
   }
   return [
     ...recognised(typed, now, clusters),
-    ...causes.filter((c) => c.label.toLowerCase().includes(typed.toLowerCase())).map((c) => ({ label: `Cause is ${c.label}`, patch: { cause: c.id } })),
     { label: `Contains “${typed}”`, note: "in the alert, the namespace or the analysis", patch: { q: typed } },
     ...(/^[a-z0-9][a-z0-9-]*$/.test(typed) ? [{ label: `Namespace is ${typed}`, patch: { namespace: typed } }] : []),
     ...(/\s/.test(typed) ? [] : [{ label: `Alert is ${typed}`, patch: { alertname: typed } }]),
+    // After the free text: Enter on a word that is part of some label must still search.
+    ...causes.filter((c) => c.label.toLowerCase().includes(typed.toLowerCase())).map((c) => ({ label: `Cause is ${c.label}`, patch: { cause: c.id } })),
   ];
 }

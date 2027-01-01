@@ -33,19 +33,21 @@ export function Decision(p: Parameters<typeof decisionBlock>[0]) {
   return block && <Block {...block} />;
 }
 
-/**
- * The block's words, for whoever draws it: the incident page draws the same element for every state, so that it
- * changes its colours instead of being replaced. `actions` stands in for the link to the incident.
- */
 /** The incident's title, and under a headline the alert's own name. */
 const named = (row: Row): ReactNode => {
   const a = alertLine(row);
   return a ? <>{titleOf(row)}<br /><span className="nj-muted nj-small" translate="no">{a}</span></> : titleOf(row);
 };
 
+/**
+ * The block's words, for whoever draws it: the incident page draws the same element for every state, so that it
+ * changes its colours instead of being replaced. `actions` stands in for the link to the incident.
+ */
 export function decisionBlock({ row, detail, now, small = false, actions: own }: {
   row: Row; detail: UseQueryResult<Detail>; now: Date; small?: boolean; actions?: ReactNode;
 }): BlockProps | null {
+  // Beside a list, and on the incident's own page (it passes its own actions), the title and the alert stand above the block already.
+  const above = small || own !== undefined;
   const to = `/incidents/${row.id}`;
   const d = detail.data;
   const r = d && proposal(d);
@@ -63,11 +65,11 @@ export function decisionBlock({ row, detail, now, small = false, actions: own }:
   const block = { kind, small, titled: small, title, meta } as const;
   // Beside a list the title above says what the incident is: a block with nothing to add says only its state.
   if (!d && detail.isError) {
-    return { ...block, what: small ? undefined : named(row), why: "What the agent proposes could not be read.", actions };
+    return { ...block, what: above ? undefined : named(row), why: "What the agent proposes could not be read.", actions };
   }
   const fix = r ? describeFix(r) : null;
   // No remediation on record: the row still waits (its stage says so), and the incident page is the place to look.
-  const what = !d ? <Bone w="min(420px, 90%)" h={22} /> : fix?.what ?? (small ? undefined : named(row));
+  const what = !d ? <Bone w="min(420px, 90%)" h={22} /> : fix?.what ?? (above ? undefined : named(row));
   const why = !d ? <Bone w="min(560px, 100%)" h={16} /> : fix?.why ?? (small ? undefined : firstSentence(row.root_cause ?? "") || undefined);
   return { ...block, what, why, actions };
 }

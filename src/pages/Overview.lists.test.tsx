@@ -88,3 +88,12 @@ describe("what each model used", () => {
     expect(screen.queryByRole("heading", { level: 2, name: "What each model used" })).toBeNull();
   });
 });
+
+describe("recently resolved with a headline", () => {
+  it("names the alert under it, and nothing under a title that is the alert's words", async () => {
+    await mount({ resolved: { ...drawnResolved, items: [{ ...drawnResolved.items[0]!, headline: "Orders fail <now>" }, drawnResolved.items[1]!] } });
+    const [a, b] = [...section("Recently resolved").querySelectorAll<HTMLElement>(".nj-line")];
+    expect(a).toHaveTextContent("Orders fail <now>HighErrorRate, shop");
+    expect(b!.querySelector(".nj-line__grow .nj-muted")).toBeNull();
+  });
+});

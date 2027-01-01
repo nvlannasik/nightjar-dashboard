@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { components } from "../../api/schema";
 import { progressView } from "../../lib/progress";
-import { titleOf } from "../../lib/titles";
+import { alertLine, titleOf } from "../../lib/titles";
 import { Bar } from "../../ui/figures";
 import { Section } from "../../ui/page";
 import { Line, Lines } from "../../ui/rows";
@@ -46,7 +46,7 @@ export function Resolved({ rows, now }: { rows: Row[]; now: Date }) {
         <Lines>
           {rows.slice(0, RESOLVED_MAX).map((r) => {
             const v = progressView(r.progress, now);
-            return <Line key={r.id} to={`/incidents/${r.id}`} title={titleOf(r)} w={158} fill={<State kind={v.kind}>{v.words}</State>} end={<When at={r.resolved_at} now={now} />} />;
+            return <Line key={r.id} to={`/incidents/${r.id}`} title={titleOf(r)} sub={alertLine(r) ? <span translate="no">{alertLine(r)}</span> : undefined} w={158} fill={<State kind={v.kind}>{v.words}</State>} end={<When at={r.resolved_at} now={now} />} />;
           })}
         </Lines>
       )}

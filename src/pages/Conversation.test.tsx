@@ -438,3 +438,17 @@ describe("the address and the read", () => {
     expect(within(talk()).getByRole("button", { name: "Show all of it" })).toBeInTheDocument();
   });
 });
+
+describe("a conversation of an incident with a headline", () => {
+  it("is titled by it, and the pane names the alert", async () => {
+    api(() => json(200, { ...thread, incident: { ...thread.incident!, headline: "Orders fail <now>" } }));
+    await open();
+    expect(h1()).toHaveTextContent("Orders fail <now>");
+    expect(pane().getByText("Alert").nextSibling).toHaveTextContent("HighErrorRate");
+  });
+  it("has no such row where the title already is the alert's words", async () => {
+    api();
+    await open();
+    expect(pane().queryByText("Alert")).toBeNull();
+  });
+});

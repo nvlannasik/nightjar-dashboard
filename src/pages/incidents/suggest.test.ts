@@ -101,6 +101,11 @@ describe("the cause", () => {
     expect(chipsOf(f("cause=8"), NOW, causes).map((c) => c.label)).toEqual(["Cause #8"]);
     expect(chipsOf(f("cause=abc"), NOW, causes)).toEqual([]);
   });
+  it("comes after the free text, the namespace and the alert: Enter on a word still searches", () => {
+    const labels = suggest("cache", NOW, [], causes).map((s) => s.label);
+    expect(labels).toEqual(["Contains “cache”", "Namespace is cache", "Alert is cache", "Cause is Order cache grows without a bound"]);
+    expect(suggest("cache", NOW, [], causes)[0]!.patch).toEqual({ q: "cache" });
+  });
   it("is suggested when the text is part of a label at hand, in any case, and not otherwise", () => {
     expect(suggest("CACHE", NOW, [], causes).map((s) => s.label)).toContain("Cause is Order cache grows without a bound");
     expect(suggest("cache", NOW, [], causes).find((s) => s.label.startsWith("Cause is"))!.patch).toEqual({ cause: 7 });

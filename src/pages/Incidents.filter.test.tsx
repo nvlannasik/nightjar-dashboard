@@ -216,3 +216,25 @@ describe("rows and headlines", () => {
     expect(chips()).toEqual(["Remove Cause #7"]);
   });
 });
+
+describe("the cause with the other filters", () => {
+  it("Enter on a word that is part of a label still searches", async () => {
+    api();
+    const router = await withRows("/incidents");
+    await userEvent.type(field(), "cache{Enter}");
+    await waitFor(() => expect(router.state.location.search).toBe("?q=cache"));
+  });
+  it("choosing a cause goes back to page 1", async () => {
+    api();
+    const router = await withRows("/incidents?page=2&severity=critical");
+    await userEvent.type(field(), "cache");
+    await userEvent.click(screen.getByRole("option", { name: /Cause is Order cache/ }));
+    await waitFor(() => expect(router.state.location.search).toBe("?severity=critical&cause=7"));
+  });
+  it("Clear takes a cause chip away with the others", async () => {
+    api();
+    const router = await withRows("/incidents?cause=7&severity=critical&resolved=true");
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(router.state.location.search).toBe("?resolved=true"));
+  });
+});

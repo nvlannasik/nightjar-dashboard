@@ -83,6 +83,6 @@ describe("how long a model takes", () => {
 
 it("the text before a report that was cut is said, and is not a check stepping in", () => {
   const c = checksOf([{ name: "rca-preface", outcome: "cut", d7: 4, d30: 9 }])[0]!;
-  expect(c).toMatchObject({ title: "Text before the report", d7: 0, d30: 0, then: ["9 had what the model wrote before the report left out"] });
+  expect(c).toMatchObject({ title: "Text before the report", d7: 0, d30: 0, then: ["9 had text before the report, which was left out"] });
   expect(c.does).not.toBeNull();
 });

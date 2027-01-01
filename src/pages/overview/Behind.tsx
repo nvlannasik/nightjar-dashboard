@@ -26,17 +26,19 @@ export function Behind({ o, now }: { o: O; now: Date }) {
   const swap = (label: string, to: boolean) => <button type="button" className="nj-link" onClick={() => setAlerts(to)}>{label}</button>;
   if (alerts) return <Recurring o={o} now={now} more={swap("Show the causes", false)} />;
   const most = Math.max(...causes.map((c) => c.incidents));
-  const without = o.without_cause as number | undefined;
+  const without = (o.without_cause as number | undefined) ?? 0;
+  // The causes' incidents are the window's total less those without one; five causes may not be all of them.
+  const said = causes.length >= CAUSES_MAX ? `the ${CAUSES_MAX} most frequent causes`
+    : `${without > 0 ? `${o.total - without} of ` : ""}${plural(o.total, "incident", "incidents")}, ${plural(causes.length, "cause", "causes")}`;
   return (
-    <Section title="What is behind them" more={swap("Show the alerts", true)}
-      note={causes.length >= CAUSES_MAX ? `the ${CAUSES_MAX} most frequent causes` : `${plural(o.total, "incident", "incidents")}, ${plural(causes.length, "cause", "causes")}`}>
+    <Section title="What is behind them" note={<>{said} {swap("Show the alerts", true)}</>}>
       <Lines>
         {causes.map((c) => (
           <Line key={c.id} to={`/incidents?cause=${c.id}`} title={c.label} sub={plural(c.alerts, "alert", "alerts")}
             fill={<Bar of={most * 1.15} value={c.incidents} />} end={<><span className="nj-sr">last </span><When at={c.last_seen} now={now} /></>} />
         ))}
       </Lines>
-      {!!without && <p className="nj-muted">{without === 1 ? "1 has" : `${without} have`} no known cause</p>}
+      {without > 0 && <p className="nj-muted">{without === 1 ? "1 has" : `${without} have`} no known cause</p>}
     </Section>
   );
 }

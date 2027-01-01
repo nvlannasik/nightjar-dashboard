@@ -22,6 +22,8 @@ export function ThreadPane({ t, now }: { t: T; now: Date }) {
     <Aside label="About this conversation">
       <Kv rows={[
         ["Incident", t.incident ? <Link className="nj-link" to={`/incidents/${t.incident.id}`}>#{t.incident.id}, {t.incident.resolved ? "resolved" : "open"}</Link> : <span className="nj-muted">none</span>],
+        // Under a headline the page's title is no longer the alert's name: the pane says it.
+        ...(t.incident?.headline?.trim() ? [["Alert", <span key="a" translate="no">{t.incident.alertname}</span>] as [string, React.ReactNode]] : []),
         ["Messages", String(t.messages.length)],
         // The thread's own timestamp is the time of its first message.
         ["Started", <At key="s" at={startedAt(t.thread_ts)} now={now} />],

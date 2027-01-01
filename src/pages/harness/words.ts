@@ -58,7 +58,7 @@ export const KNOWN: Record<string, Known> = {
     { gap: { then: (n) => `${n} warned in the thread` } }),
   "rca-structure": { title: "Answer shape", does: "Notes whether the answer is a full analysis or a conversation reply", said: () => "", out: { card: { then: (n) => `${n} posted as a card`, steps: false }, conversation: { then: (n) => `${n} posted as a conversation`, steps: false } } },
   // Housekeeping, not a refusal: the answer is posted either way, so the cut is not counted as stepping in.
-  "rca-preface": { title: "Text before the report", does: "Leaves out of the message and the record what the model wrote before its report", said: () => "", out: { cut: { then: (n) => `${n} had what the model wrote before the report left out`, steps: false } } },
+  "rca-preface": { title: "Text before the report", does: "Leaves out of the message and the record what the model wrote before its report", said: () => "", out: { cut: { then: (n) => `${n} had text before the report, which was left out`, steps: false } } },
   "unsafe-advice": asks("Unsafe advice", "Asks once for a rewrite of advice that must never be done here (cordon a control plane, restart etcd), then marks it", (n) => `unsafe advice was flagged ${times(n)}`,
     { footer: { then: (n) => `${n} posted with a warning` } }),
   "remediation-kind": refuses("Wrong kind", "Refuses a fix that names a workload under a kind it is not"),

@@ -19,7 +19,7 @@ describe("what is behind them", () => {
     expect(rows[0]).toHaveTextContent("20m ago");
     expect(rows[1]).toHaveTextContent("1 alert");
     expect(rows[1]).not.toHaveTextContent("1 alerts");
-    expect(section("What is behind them")).toHaveTextContent("54 incidents, 4 causes");
+    expect(section("What is behind them")).toHaveTextContent("42 of 54 incidents, 4 causes");
   });
   it("says how many have no known cause, and a switch shows the alerts as before and back", async () => {
     await mount({ overview: overviewCaused });
