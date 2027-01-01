@@ -11,6 +11,10 @@ const FENCED = /^```[^\n`]*\n([\s\S]*?)\n?```$/;
 /** `<@U0EXAMPLE1>` is how Slack stores a mention; the person wrote "@" and a name, and the record carries only the id (or a label after a bar). */
 export const mentions = (text: string): string => text.replace(/<@([A-Z0-9]+)(?:\|([^>]*))?>/g, (_m, id: string, label?: string) => `@${label || id}`);
 
+const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">" };
+/** What a person or an alert wrote, as Slack delivered it: mentions named, and the three entities Slack escapes turned back, in one pass (`&amp;lt;` is `&lt;`). Mentions first: `&lt;@U1&gt;` is text, not a mention. */
+export const spoken = (text: string): string => mentions(text).replace(/&(amp|lt|gt);/g, (_m, e: string) => ENTITY[e]!);
+
 /** Line breaks off both ends, in one pass: a pattern for a run at the end is quadratic on a long run of them in the middle. */
 function stripNewlines(s: string): string {
   let a = 0, b = s.length;
@@ -42,7 +46,7 @@ export function Said({ who, face, texts, before = "" }: { who: string; face: "pe
       </span>
       <div>
         <p className="nj-said__who">{who}</p>
-        {texts.map((t, i) => <Long key={i} text={mentions(t)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
+        {texts.map((t, i) => <Long key={i} text={face === "person" ? spoken(t) : mentions(t)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>)}
         <Before text={before} />
       </div>
     </div>
@@ -61,7 +65,7 @@ export const Harness = ({ text, before = "" }: { text: string; before?: string }
 export const Related = ({ text, before }: { text: string; before: string }) => (
   <>
     <p className="nj-marker">The agent asked itself about a related alert</p>
-    <Long text={mentions(text)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>
+    <Long text={spoken(text)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>
     <Before text={before} />
   </>
 );
@@ -70,7 +74,7 @@ export const Related = ({ text, before }: { text: string; before: string }) => (
 export const Alert = ({ text, before }: { text: string; before: string }) => (
   <>
     <p className="nj-marker">The alert, as the agent gave it to the model</p>
-    <Long text={mentions(text)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>
+    <Long text={spoken(text)}>{(shown) => <div className="nj-said__text"><Written text={shown} /></div>}</Long>
     <Before text={before} />
   </>
 );
