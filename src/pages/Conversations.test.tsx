@@ -137,4 +137,12 @@ describe("when it cannot be read, and who may open it", () => {
     expect(await screen.findByText("Only developers and admins can open Conversations.")).toBeInTheDocument();
     expect(seen.filter((s) => s.path.startsWith("/memory"))).toEqual([]);
   });
+  it("a thread of an incident with a headline is titled by it, its alert under it; an older agent's answer has none", async () => {
+    const inc = threads.items[0]!.incident!;
+    api(() => json(200, of({ items: [{ ...threads.items[0]!, incident: { ...inc, headline: "Orders fail <now>" } }, { ...threads.items[0]!, incident: { ...inc, headline: undefined } as never }] })));
+    await open();
+    expect(rows()[0]).toHaveTextContent("Orders fail <now>");
+    expect(rows()[0]).toHaveTextContent(`Incident #${inc.id}, ${inc.alertname}`);
+    expect(rows()[1]).toHaveTextContent("High error rate");
+  });
 });

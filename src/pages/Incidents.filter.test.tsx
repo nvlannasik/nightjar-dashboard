@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { api, field, withRows } from "../test/list";
+import { json } from "../test/harness";
+import { HEADLINE_80, HEADLINE_MARKUP, incidentRows } from "../test/fixtures";
+import { api, field, pageOf, withRows } from "../test/list";
 import { readerInJakarta } from "../test/overview";
 
 readerInJakarta();
@@ -195,5 +197,22 @@ describe("the cause chip", () => {
     await userEvent.type(field(), "cache");
     await userEvent.click(screen.getByRole("option", { name: /Cause is Order cache/ }));
     await waitFor(() => expect(router.state.location.search).toBe("?cause=7"));
+  });
+});
+
+describe("rows and headlines", () => {
+  it("a row with a headline is titled by it, whole, as text; its alert stays under it", async () => {
+    api();
+    await withRows("/incidents");
+    const rows = document.querySelectorAll<HTMLElement>("a.nj-row");
+    expect(rows[3]).toHaveTextContent(HEADLINE_80);
+    expect(rows[3]).toHaveTextContent("HighErrorRate, shop");
+    expect(rows[5]).toHaveTextContent(HEADLINE_MARKUP);
+  });
+  it("an answer of an older agent, with no headline and no cause at all, reads as rows without", async () => {
+    api(() => json(200, pageOf({ items: incidentRows.map(({ headline: _h, cause: _c, ...r }) => r as never) })));
+    await withRows("/incidents?cause=7");
+    expect(document.querySelectorAll<HTMLElement>("a.nj-row")[0]).toHaveTextContent("Kubernetes container oom killer in shop");
+    expect(chips()).toEqual(["Remove Cause #7"]);
   });
 });
