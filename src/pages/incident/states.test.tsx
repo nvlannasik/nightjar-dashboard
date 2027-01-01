@@ -44,8 +44,14 @@ const rows: Row[] = [
   {
     state: "cut off by a restart of the agent",
     d: of("not_held", rem({ status: "failed", result: SWEPT })),
-    way: ["Outcome unknown", "The agent restarted while it ran. Check the target."], block: ["Outcome unknown", "The agent restarted while it ran. Check the target."],
-    events: ["Outcome unknown", "The agent restarted while it ran. Check the target."], never: ["The fix failed", "It failed", "Fix failed"],
+    way: ["Outcome unknown", "The agent restarted while this ran; check the target before retrying."], block: ["Outcome unknown", "The agent restarted while this ran; check the target before retrying."],
+    events: ["Outcome unknown", "The agent restarted while this ran; check the target before retrying."], never: ["The fix failed", "It failed", "Fix failed"],
+  },
+  {
+    state: "no answer in time",
+    d: of("not_held", rem({ status: "failed", result: "outcome unknown — no answer from the cluster in 45 s; check the target before retrying" })),
+    way: ["Outcome unknown", "No answer from the cluster in 45 s; check the target before retrying."], block: ["Outcome unknown", "No answer from the cluster in 45 s; check the target before retrying."],
+    events: ["Outcome unknown", "No answer from the cluster in 45 s; check the target before retrying."], never: ["The fix failed", "restarted", "Fix failed"],
   },
   {
     state: "failed",

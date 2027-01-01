@@ -9,7 +9,7 @@ import { Button, LinkButton } from "../../ui/button";
 import { decisionBlock } from "../overview/Decision";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { isPullRequest, type Decision } from "./DecideDialog";
-import { checkless, checkView, closing, HOST_REPORTS, queued, QUEUED, RESTARTED, swept, timeLeft, troubleOf } from "./way";
+import { checkless, checkView, closing, HOST_REPORTS, queued, QUEUED, swept, whyUnknown, timeLeft, troubleOf } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
@@ -58,7 +58,7 @@ export function blockOf(q: UseQueryResult<D>, now: Date, admin: boolean, followi
   const detail = last.check?.detail ?? last.result ?? undefined;
   const what = fix.what;
   const thread = d.slack && <LinkButton href={slackHref(d.slack)} icon="thread">Open the Slack thread</LinkButton>;
-  if (v.kind === "failed") return { kind: "failed", title: troubleOf(last) ?? "The fix did not hold", what, why: swept(last) ? RESTARTED : detail, actions: thread };
+  if (v.kind === "failed") return { kind: "failed", title: troubleOf(last) ?? "The fix did not hold", what, why: swept(last) ? whyUnknown(last) : detail, actions: thread };
   if (v.kind === "held") return { kind: "held", title: "The fix held", what, why: detail, actions: phoneThread(d) };
   if (d.progress.stage === "applying") return { kind: "working", title: "Applying the fix", what, actions: phoneThread(d) };
   if (c.kind === "awaiting") {

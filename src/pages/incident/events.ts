@@ -5,7 +5,7 @@ import { analysisKind, ratedConfidence } from "../../text/analysis";
 import { safeHref } from "../../lib/safeHref";
 import { describeFix } from "../../lib/titles";
 import { whoText } from "../../ui/who";
-import { checkView, closing, dayOf, lapsed, queued, QUEUED, HOST_REPORTS, OUTCOME_UNKNOWN, RESTARTED, startOf, swept, unneeded, waitsFor } from "./way";
+import { checkView, closing, dayOf, lapsed, queued, QUEUED, HOST_REPORTS, OUTCOME_UNKNOWN, startOf, swept, unneeded, waitsFor, whyUnknown } from "./way";
 
 type D = components["schemas"]["IncidentDetail"];
 type R = D["remediations"][number];
@@ -61,7 +61,7 @@ function fix(d: D, r: R, now: Date, one: boolean, n: number): Draft[] {
   } else if (r.status === "rejected") out.push({ at: r.executed_at, kind: "person", title: who ? `${who} rejected ${S}` : `${cap} was rejected` });
   else {
     const ran = r.status === "succeeded";
-    const text = swept(r) ? `${OUTCOME_UNKNOWN}. ${RESTARTED}` : r.status === "failed" ? "It failed." : queued(r) ? `${QUEUED}. ${HOST_REPORTS}` : undefined;
+    const text = swept(r) ? `${OUTCOME_UNKNOWN}. ${whyUnknown(r)}` : r.status === "failed" ? "It failed." : queued(r) ? `${QUEUED}. ${HOST_REPORTS}` : undefined;
     const title = who ? `${who} approved ${S}` : queued(r) ? QUEUED : ran ? `${cap} was applied` : `${cap} was started`;
     out.push({ at: r.executed_at, kind: "person", title, text });
   }

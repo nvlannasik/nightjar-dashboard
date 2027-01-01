@@ -72,10 +72,14 @@ export const APPROVAL_WINDOW_MS = 15 * 60_000;
 /** A proposal nobody answered: the agent closes it as rejected, with nobody's name, once its window has passed. */
 export const lapsed = (r: R): boolean => r.status === "rejected" && !r.approved_by;
 
-/** A restart the agent cut off (it restarted while the fix ran): it stores `failed` and a result that begins so (SweptResult). Nobody knows what ran. */
+/** A fix whose end nobody saw (cut by a restart of the agent, or no answer in time): it stores `failed` and a result that begins so. Nobody knows what ran. */
 export const swept = (r: R): boolean => r.status === "failed" && /^outcome unknown/i.test(r.result ?? "");
 export const OUTCOME_UNKNOWN = "Outcome unknown";
-export const RESTARTED = "The agent restarted while it ran. Check the target.";
+/** What the agent stored after "outcome unknown — ": a restart cut it, or no answer came in time. Said as it was stored, as a sentence. */
+export function whyUnknown(r: R): string {
+  const why = (r.result ?? "").replace(/^outcome unknown\s*(?:—|-)?\s*/i, "").trim().replace(/[.;:,\s]+$/, "");
+  return why ? `${why[0]!.toUpperCase()}${why.slice(1)}.` : "Nobody knows what ran. Check the target.";
+}
 
 /** What a fix that needs a look says, in the precise word; null for a fix that does not. */
 export function troubleOf(r: R): string | null {
@@ -130,7 +134,7 @@ export function fixView(d: D, r: R, now: Date, one: boolean, n: number, waiting 
   }
   if (r.status === "rejected") return out("rejected", "none", `${S} was rejected`, r.approved_by ? `by ${whoText(r.approved_by)}` : "");
   if (r.status === "approved" || r.status === "executing") return out("applying", "working", one ? "Applying the fix" : `Applying fix ${n}`);
-  if (swept(r)) return out("unknown", "failed", one ? OUTCOME_UNKNOWN : `Fix ${n}: outcome unknown`, RESTARTED);
+  if (swept(r)) return out("unknown", "failed", one ? OUTCOME_UNKNOWN : `Fix ${n}: outcome unknown`, whyUnknown(r));
   if (r.status === "failed") return out("failed", "failed", `${S} failed`, at(r.executed_at));
   if (r.status !== "succeeded") return out("other", "none", `${S} ${r.status}`);
   const when = at(v.kind === "verdict" ? v.checkedAt ?? r.executed_at : r.executed_at);
