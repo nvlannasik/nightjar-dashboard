@@ -210,7 +210,7 @@ describe("rows and headlines", () => {
     expect(rows[5]).toHaveTextContent(HEADLINE_MARKUP);
   });
   it("an answer of an older agent, with no headline and no cause at all, reads as rows without", async () => {
-    api(() => json(200, pageOf({ items: incidentRows.map(({ headline: _h, cause: _c, ...r }) => r as never) })));
+    api(() => json(200, pageOf({ items: incidentRows.map((r) => ({ ...r, headline: undefined, cause: undefined }) as never) })));
     await withRows("/incidents?cause=7");
     expect(document.querySelectorAll<HTMLElement>("a.nj-row")[0]).toHaveTextContent("Kubernetes container oom killer in shop");
     expect(chips()).toEqual(["Remove Cause #7"]);
