@@ -63,7 +63,7 @@ const twelve = { ...ov.drawnOpen, items: [...Array.from({ length: 9 }, (_, i) =>
 const openPage = () => ({ one: { ...ov.drawnOpen, items: [quiet[0]], total: 1, has_more: false }, twelve, real: ov.realOpen, empty: ov.emptyPage }[night] ?? ov.drawnOpen);
 const resolvedPage = () => ({ real: ov.realResolved, empty: ov.emptyPage }[night] ?? ov.drawnResolved);
 const overviewFor = (range) => {
-  const base = { real: ov.overviewReal, empty: ov.overviewEmpty }[night] ?? fx.overview;
+  const base = { real: ov.overviewReal, empty: ov.overviewEmpty }[night] ?? fx.overviewCaused;
   const o = overview(range, base);
   if (night === "spike") o.series[o.series.length - 12] = { ...o.series[o.series.length - 12], count: 60, critical: 35, warning: 15, lower: 10 };
   return o;

@@ -104,7 +104,7 @@ describe("the preview", () => {
     await waitFor(() => expect(rowLinks()[5]).toHaveAttribute("aria-current", "true"));
     expect(current()).toHaveLength(1);
     expect(within(aside()).getByRole("heading", { level: 2, name: HEADLINE_MARKUP })).toBeTruthy();
-    expect(asked).toEqual([112, 107]);
+    await waitFor(() => expect(asked).toEqual([112, 107]));
   });
   it("the focus does the same, and leaving the list keeps the last one", async () => {
     const asked = api();
