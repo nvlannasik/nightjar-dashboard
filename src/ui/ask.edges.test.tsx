@@ -1,7 +1,8 @@
 import { act, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MAYBE } from "../lib/asking";
-import { apiError, json } from "../test/harness";
+import { queryClient } from "../api/queryClient";
+import { apiError, json, meOf } from "../test/harness";
 import { fakeClock, field, INC_TS, open, posts, READING, reads, setQuestion, setup, steps, TS, user, world } from "../test/ask";
 
 // What random sequences against a model of the agent found. React draws between the timers here (`steps`), as in a browser.
@@ -15,9 +16,13 @@ const bobOpen = { id: "bob-12345", by: "bob", status: "open" as const };
 
 describe("1. a 409 is never refused without a word", () => {
   it("the last question was over when the page read, and somebody else's opened since: the sentence stands, and the question is followed", async () => {
-    setup("developer", () => { setQuestion(bobOpen); return apiError(409, "busy", "x"); });
+    let slow = false;
+    setup("developer", () => { slow = true; setQuestion(bobOpen); return apiError(409, "busy", "x"); });
     setQuestion(ANSWERED);
     await open();
+    // The read after the 409 takes 400 ms, so that React draws the 409 with the old read still in place.
+    const f = globalThis.fetch;
+    vi.stubGlobal("fetch", async (r: Request) => { if (slow && r.method === "GET" && r.url.includes("/memory/threads/")) await new Promise((res) => setTimeout(res, 400)); return f(r); });
     await ask("mine");
     expect(screen.getByRole("alert")).toHaveTextContent(WAIT);
     expect(screen.getByText(READING)).toBeInTheDocument();
@@ -150,5 +155,29 @@ describe("8. the focus", () => {
     release();
     await steps(1000);
     expect(skip).toHaveFocus();
+  });
+});
+
+describe("what the second round found", () => {
+  it("1. emptying the field under a line that told nothing keeps the question: Slack then refuses, and the words come back", async () => {
+    setup("developer", mineOpen("posting"));
+    await open();
+    await ask("q");
+    expect(screen.getByText("Sending…")).toBeInTheDocument();
+    await steps(10_000, 1000);
+    await user().clear(field());
+    setQuestion({ id: world.thread.question!.id, text: "q", status: "not_posted", ended_at: "2026-12-22T09:00:30Z" });
+    await steps(4000);
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing was sent.");
+    expect(field()).toHaveValue("q");
+  });
+  it("3. a session that becomes somebody else's drops the first person's words", async () => {
+    setup();
+    await open();
+    await user().type(field(), "alice's words");
+    act(() => queryClient.setQueryData(["me"], meOf({ username: "bob", role: "developer" })));
+    await steps(500);
+    expect(field()).toHaveValue("");
+    expect(sessionStorage.getItem(`nj-ask:alice:${TS}`)).toBe("alice's words");
   });
 });

@@ -90,8 +90,8 @@ export function judge(i: Input): Verdict {
 
   const mine = !!sent && !!q && q.id === sent.id && q.by === me;
   if (posting) { v.line = SENDING; waiting = true; }
-  else if (sent && !fresh) {
-    // A read that began before the POST was over judges nothing, not even an old not_posted. With the POST lost and nothing
+  else if (sent && !fresh && !(mine && (q?.status === "open" || q?.status === "answered" || q?.status === "failed"))) {
+    // A read that began before the POST was over judges nothing, not even an old not_posted (mine open, answered or failed is proof by itself). With the POST lost and nothing
     // better than that, the one sentence of rule 4 stands (unless the read shows mine posting), and the reading goes on.
     waiting = true;
     if (lost && !(mine && q?.status === "posting")) { v.line = MAYBE; v.bad = true; } else v.line = SENDING;

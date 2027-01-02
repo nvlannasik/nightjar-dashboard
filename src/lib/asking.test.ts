@@ -68,6 +68,11 @@ describe("what the random sequences found", () => {
   it("unless the last read shows mine posting", () => {
     expect(run({ q: q({ status: "posting" }), sent, fresh: false, lost: true })).toMatchObject({ line: SENDING, bad: false, poll: true });
   });
+  it("a read during the POST that already showed mine open, answered or failed settles it, lost or not", () => {
+    for (const status of ["open", "answered", "failed"] as const) {
+      expect(run({ q: q({ status }), sent, fresh: false, lost: true, text: "why?" })).toMatchObject({ settled: true, clear: true, bad: false });
+    }
+  });
   it("a POST that was answered, with no read yet, is still Sending", () => {
     expect(run({ q: null, sent, fresh: false, lost: false })).toMatchObject({ line: SENDING, poll: true });
   });

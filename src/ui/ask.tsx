@@ -42,7 +42,7 @@ export function Ask({ ts, label, send, talk, onAnswered }: {
 }) {
   const me = useMe().data?.user;
   if (!ts || !me || !atLeast(me.role, "developer")) return null;
-  return <Field key={ts} ts={ts} me={me.username} label={label} send={send} talk={talk} onAnswered={onAnswered} />;
+  return <Field key={`${me.username}:${ts}`} ts={ts} me={me.username} label={label} send={send} talk={talk} onAnswered={onAnswered} />;
 }
 
 function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: string; label: string; send: string; talk?: (q: Question, me: string) => ReactNode; onAnswered?: () => void }) {
@@ -151,8 +151,8 @@ function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: stri
         <input ref={input} id={`ask-${ts}`} type="text" placeholder={label} value={text} readOnly={busy} autoComplete="off" aria-describedby={n >= COUNT_FROM ? `ask-count-${ts}` : undefined}
           onChange={(e) => {
             setText(e.target.value); setRefused(null); writeDraft(me, ts, e.target.value);
-            // Emptied: what was sent and not settled is let go, and the line about it with it.
-            if (sent && e.target.value.trim() === "") { writeSent(me, ts, null); setSent(null); }
+            // Emptied under a line that already told the person: what was sent is let go, and the line with it.
+            if (sent && v.bad && e.target.value.trim() === "") { writeSent(me, ts, null); setSent(null); }
           }} />
         <Button kind="primary" type="submit" busy={busy} disabled={!trimmed || long}>{long ? `${fmtInt(n - MAX_CHARS)} over the limit` : send}</Button>
       </form>
