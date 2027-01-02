@@ -16,10 +16,12 @@ const MAX_CHARS = 4000;
 const COUNT_FROM = 3600;
 const POLL_MS = 3000;
 
+const BUSY = "The agent is still answering a question here. Wait for that one.";
+
 /** What a refused question says; null when the answer does not say whether it was taken (the caller reads the thread). */
 function refusal(e: unknown): string | null {
   if (!(e instanceof ApiError)) return null;
-  if (e.status === 409) return "The agent is still answering a question here. Wait for that one.";
+  if (e.status === 409) return BUSY;
   if (e.status === 429) return `Ten questions in ten minutes is the most. Try again in ${e.retryAfter ? fmtDuration(e.retryAfter * 1000) : "a few minutes"}.`;
   if (e.status === 404) return "The agent does not know this thread any more. Ask in Slack.";
   if (e.status === 422) return "That question cannot be sent. It is empty, longer than 4,000 characters, or holds a control character.";
@@ -65,6 +67,8 @@ function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: stri
   const v = d && q !== undefined ? judge({ q, me, sent, text, posting: busy, fresh: r.dataUpdatedAt >= postEnd, seen, at: r.dataUpdatedAt }) : null;
   if (v) {
     if (poll !== v.poll) setPoll(v.poll);
+    // "Wait for that one" goes when that one is over.
+    if (refused === BUSY && q && q.status !== "posting" && q.status !== "open") setRefused(null);
     if (seen !== v.seen) setSeen(v.seen);
     if (v.settled) { writeSent(ts, null); setSent(null); }
     if (v.clear) { writeDraft(ts, ""); setText(""); }
@@ -101,7 +105,12 @@ function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: stri
     } catch (err) {
       const no = refusal(err);
       // Refused: the agent did not take it, so there is nothing to settle. Anything else: the thread says.
-      if (no !== null) { writeSent(ts, null); setSent(null); setRefused(no); sending.current = false; setBusy(false); input.current?.focus(); return; }
+      if (no !== null) {
+        writeSent(ts, null); setSent(null); setRefused(no);
+        // A 409 means somebody's question is open here: read anew to follow it.
+        if (no === BUSY) await refetch();
+        sending.current = false; setBusy(false); input.current?.focus(); return;
+      }
     }
     setPostEnd(Date.now());
     await refetch();

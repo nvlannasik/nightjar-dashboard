@@ -57,6 +57,23 @@ describe("what the agent says of the question", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The agent is still answering a question here. Wait for that one.");
     expect(field()).toHaveValue("mine");
   });
+  it("a 409 reads at once: a question of somebody else this page did not know is followed, and the refusal goes when it is over", async () => {
+    const seen = setup("developer", () => { setQuestion({ id: "bob-12345", by: "bob", status: "open" }); return apiError(409, "busy", "x"); });
+    await open();
+    expect(screen.queryByText(READING)).toBeNull();
+    await ask("mine");
+    expect(screen.getByRole("alert")).toHaveTextContent("Wait for that one.");
+    expect(screen.getByText(READING)).toBeInTheDocument();
+    expect(field()).toHaveValue("mine");
+    const at = reads(seen);
+    await settle(3000);
+    expect(reads(seen)).toBeGreaterThan(at);
+    setQuestion({ id: "bob-12345", by: "bob", status: "answered", answer: ANSWER, ended_at: "2026-12-22T09:01:00Z" });
+    await settle(3000);
+    expect(screen.getByText("The agent answered.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field()).toHaveValue("mine");
+  });
   it("a page opened on an open question follows it, and an old ended one changes nothing", async () => {
     const seen = setup();
     setQuestion({ status: "answered", answer: ANSWER, ended_at: "2026-12-22T08:00:00Z" });
