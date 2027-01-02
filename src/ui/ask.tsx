@@ -15,6 +15,7 @@ const MAX_CHARS = 4000;
 /** The count appears from here, not before. */
 const COUNT_FROM = 3600;
 const POLL_MS = 3000;
+const POST_MS = 20_000;
 
 const BUSY = "The agent is still answering a question here. Wait for that one.";
 
@@ -45,14 +46,15 @@ export function Ask({ ts, label, send, talk, onAnswered }: {
 }
 
 function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: string; label: string; send: string; talk?: (q: Question, me: string) => ReactNode; onAnswered?: () => void }) {
-  const [text, setText] = useState(() => readDraft(ts));
-  const [sent, setSent] = useState(() => readSent(ts));
+  const [text, setText] = useState(() => readDraft(me, ts));
+  const [sent, setSent] = useState(() => readSent(me, ts));
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [seen, setSeen] = useState<Seen | null>(null);
   const [poll, setPoll] = useState(false);
   // A read that landed before this moment began before the POST was over (or before this page was): it cannot say what became of the question.
-  const [postEnd, setPostEnd] = useState(() => Date.now());
+  // `lost`: the POST got no answer, or one that does not say whether the question was taken.
+  const [post, setPost] = useState(() => ({ end: Date.now(), lost: false }));
   const sending = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const line = useRef<HTMLParagraphElement>(null);
@@ -64,15 +66,18 @@ function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: stri
   const d = r.data;
   const q = d?.question;
   // Every rule is in `judge`; this component draws what it says and applies it.
-  const v = d && q !== undefined ? judge({ q, me, sent, text, posting: busy, fresh: r.dataUpdatedAt >= postEnd, seen, at: r.dataUpdatedAt }) : null;
+  const fresh = r.dataUpdatedAt >= post.end;
+  const v = d && q !== undefined ? judge({ q, me, sent, text, posting: busy, fresh, lost: post.lost, seen, at: r.dataUpdatedAt }) : null;
   if (v) {
-    if (poll !== v.poll) setPoll(v.poll);
-    // "Wait for that one" goes when that one is over.
-    if (refused === BUSY && q && q.status !== "posting" && q.status !== "open") setRefused(null);
+    // After a 409, read until one read says how that other question stands.
+    const reading = v.poll || (refused === BUSY && !fresh);
+    if (poll !== reading) setPoll(reading);
+    // "Wait for that one" goes when a read made after the refusal says that one is over (or gone).
+    if (refused === BUSY && fresh && !busy && q?.status !== "posting" && q?.status !== "open") setRefused(null);
     if (seen !== v.seen) setSeen(v.seen);
-    if (v.settled) { writeSent(ts, null); setSent(null); }
-    if (v.clear) { writeDraft(ts, ""); setText(""); }
-    if (v.restore && sent) { writeDraft(ts, sent.text); setText(sent.text); }
+    if (v.settled) { writeSent(me, ts, null); setSent(null); }
+    if (v.clear) { writeDraft(me, ts, ""); setText(""); setRefused(null); }
+    if (v.restore && sent) { writeDraft(me, ts, sent.text); setText(sent.text); }
   }
   // Only a question this page saw open ends for it: one already over when the page opened changes nothing.
   const over = seen?.over ? seen.id : null;
@@ -91,32 +96,45 @@ function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: stri
   const n = [...trimmed].length;
   const long = n > MAX_CHARS;
 
+  // The focus goes back to the field unless the person went to something else meanwhile.
+  function refocus() {
+    const at = document.activeElement;
+    if (!at || at === document.body || input.current?.form?.contains(at)) input.current?.focus();
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (sending.current || !trimmed || long) return;
     sending.current = true;
     setBusy(true);
     setRefused(null);
+    const before = sent;
     const now = nextSent(sent, trimmed, newId);
-    writeSent(ts, now);
+    writeSent(me, ts, now);
     setSent(now);
+    // A write has no timer in the API client; an answer the agent has not given in 20 s (it answers within 10) is not coming.
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), POST_MS);
+    let lost = false;
     try {
-      await call(api.POST("/threads/{ts}/messages", { params: { path: { ts } }, body: { text: trimmed, id: now.id } }));
+      await call(api.POST("/threads/{ts}/messages", { params: { path: { ts } }, body: { text: trimmed, id: now.id }, signal: stop.signal }));
     } catch (err) {
       const no = refusal(err);
-      // Refused: the agent did not take it, so there is nothing to settle. Anything else: the thread says.
+      // Refused: the agent did not take it, so what was unsettled before this press is all there is. Anything else: the thread says.
       if (no !== null) {
-        writeSent(ts, null); setSent(null); setRefused(no);
+        writeSent(me, ts, before); setSent(before); setRefused(no);
         // A 409 means somebody's question is open here: read anew to follow it.
-        if (no === BUSY) await refetch();
-        sending.current = false; setBusy(false); input.current?.focus(); return;
+        if (no === BUSY) { setPost({ end: Date.now(), lost: false }); await refetch(); }
+        clearTimeout(timer);
+        sending.current = false; setBusy(false); refocus(); return;
       }
+      lost = true;
     }
-    setPostEnd(Date.now());
+    clearTimeout(timer);
+    setPost({ end: Date.now(), lost });
     await refetch();
     sending.current = false;
     setBusy(false);
-    input.current?.focus();
+    refocus();
   }
   function again() {
     setSeen((s) => s && { ...s, since: Date.now(), stopped: false });
@@ -131,7 +149,11 @@ function Field({ ts, me, label, send, talk, onAnswered }: { ts: string; me: stri
       <form className="nj-ask" onSubmit={(e) => void submit(e)}>
         <label className="nj-sr" htmlFor={`ask-${ts}`}>{label}</label>
         <input ref={input} id={`ask-${ts}`} type="text" placeholder={label} value={text} readOnly={busy} autoComplete="off" aria-describedby={n >= COUNT_FROM ? `ask-count-${ts}` : undefined}
-          onChange={(e) => { setText(e.target.value); setRefused(null); writeDraft(ts, e.target.value); }} />
+          onChange={(e) => {
+            setText(e.target.value); setRefused(null); writeDraft(me, ts, e.target.value);
+            // Emptied: what was sent and not settled is let go, and the line about it with it.
+            if (sent && e.target.value.trim() === "") { writeSent(me, ts, null); setSent(null); }
+          }} />
         <Button kind="primary" type="submit" busy={busy} disabled={!trimmed || long}>{long ? `${fmtInt(n - MAX_CHARS)} over the limit` : send}</Button>
       </form>
       {n >= COUNT_FROM && <p id={`ask-count-${ts}`} className="nj-muted nj-small">{fmtInt(n)} of {fmtInt(MAX_CHARS)}</p>}

@@ -144,10 +144,10 @@ export const threadQuery = (ts: string) => ({ queryKey: ["memory", "thread", ts]
 
 /**
  * `enabled` is false for a timestamp that cannot be one: the address says "not found" without asking. `poll` is the interval in ms (the
- * field that waits for an answer); false reads once, and never again on a focus, for a page that only needs to know whether a question is open.
+ * field that waits for an answer); false reads once, and never again on a focus, for a page that only needs to know whether a question is open; 0 sets no interval of its own (the client's retry after a failed read stays) and reads on a focus.
  */
 export const useThread = (ts: string, enabled: boolean, poll: boolean | number = true) =>
-  useQuery({ ...threadQuery(ts), enabled, ...(poll === false ? { refetchOnWindowFocus: false } : { refetchInterval: poll === true ? REFRESH_MS : poll }) });
+  useQuery({ ...threadQuery(ts), enabled, ...(poll === false ? { refetchOnWindowFocus: false } : poll === 0 ? {} : { refetchInterval: poll === true ? REFRESH_MS : poll }) });
 
 /** What the checks around the model did and how long its calls took (developer and up: the pages sit under RequireRole). The name of the one in the incident's harness events is `useHarness`. */
 export const useHarnessStats = () => useQuery({ queryKey: ["harness"], queryFn: () => call(api.GET("/harness")), ...live });

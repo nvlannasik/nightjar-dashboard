@@ -53,7 +53,7 @@ describe("the field that writes to the agent", () => {
     await user().click(screen.getByRole("button", { name: "Send" }));
     await settle();
     expect(field()).toHaveValue("");
-    expect(sessionStorage.getItem(`nj-ask:${TS}`)).toBeNull();
+    expect(sessionStorage.getItem(`nj-ask:alice:${TS}`)).toBeNull();
     expect(screen.getByText(READING)).toBeInTheDocument();
     expect(field()).toHaveFocus();
   });
@@ -81,6 +81,7 @@ describe("the field that writes to the agent", () => {
     [422, "invalid_text", "That question cannot be sent. It is empty, longer than 4,000 characters, or holds a control character."],
   ])("a %i %s keeps the text and says why", async (st, code, words) => {
     setup("developer", () => apiError(st, code, "x"));
+    if (st === 409) setQuestion({ id: "bob-12345", by: "bob", status: "open" }); // a 409 is somebody else's open question
     await open();
     await user().type(field(), "question?{Enter}");
     await settle();
@@ -158,8 +159,8 @@ describe("the field that writes to the agent", () => {
 
 describe("a reload with a question sent and not settled", () => {
   const kept = (text = "why did it restart?") => {
-    sessionStorage.setItem(`nj-ask-id:${TS}`, JSON.stringify({ id: "q-11111111", text }));
-    sessionStorage.setItem(`nj-ask:${TS}`, text);
+    sessionStorage.setItem(`nj-ask-id:alice:${TS}`, JSON.stringify({ id: "q-11111111", text }));
+    sessionStorage.setItem(`nj-ask:alice:${TS}`, text);
   };
   it("open, answered or failed: settled, the field and the draft go, the name goes", async () => {
     for (const status of ["open", "answered", "failed"] as const) {
@@ -168,18 +169,18 @@ describe("a reload with a question sent and not settled", () => {
       setQuestion({ status, answer: status === "answered" ? "Yes." : null });
       await open();
       expect(field()).toHaveValue("");
-      expect(sessionStorage.getItem(`nj-ask:${TS}`)).toBeNull();
-      expect(sessionStorage.getItem(`nj-ask-id:${TS}`)).toBeNull();
+      expect(sessionStorage.getItem(`nj-ask:alice:${TS}`)).toBeNull();
+      expect(sessionStorage.getItem(`nj-ask-id:alice:${TS}`)).toBeNull();
     }
   });
   it("settled, but the field holds something else: the other words stay", async () => {
     kept();
-    sessionStorage.setItem(`nj-ask:${TS}`, "something I went on to write");
+    sessionStorage.setItem(`nj-ask:alice:${TS}`, "something I went on to write");
     setup();
     setQuestion({ status: "answered", answer: "Yes." });
     await open();
     expect(field()).toHaveValue("something I went on to write");
-    expect(sessionStorage.getItem(`nj-ask-id:${TS}`)).toBeNull();
+    expect(sessionStorage.getItem(`nj-ask-id:alice:${TS}`)).toBeNull();
   });
   it("posting: Sending, and the name stays", async () => {
     kept();
@@ -187,17 +188,17 @@ describe("a reload with a question sent and not settled", () => {
     setQuestion({ status: "posting" });
     await open();
     expect(screen.getByText("Sending…")).toBeInTheDocument();
-    expect(sessionStorage.getItem(`nj-ask-id:${TS}`)).not.toBeNull();
+    expect(sessionStorage.getItem(`nj-ask-id:alice:${TS}`)).not.toBeNull();
   });
   it("not posted: the words, and an emptied field gets its text back", async () => {
     kept();
-    sessionStorage.removeItem(`nj-ask:${TS}`);
+    sessionStorage.removeItem(`nj-ask:alice:${TS}`);
     setup();
     setQuestion({ status: "not_posted", ended_at: "2026-12-22T09:00:30Z" });
     await open();
     expect(screen.getByRole("alert")).toHaveTextContent("Slack did not take the question. Nothing was sent.");
     expect(field()).toHaveValue("why did it restart?");
-    expect(sessionStorage.getItem(`nj-ask:${TS}`)).toBe("why did it restart?");
+    expect(sessionStorage.getItem(`nj-ask:alice:${TS}`)).toBe("why did it restart?");
   });
   it("nothing of it in the thread: the one sentence for a question that may not have been sent, and the name stays for a repeat", async () => {
     kept();
@@ -205,7 +206,7 @@ describe("a reload with a question sent and not settled", () => {
     await open();
     expect(screen.getByRole("alert")).toHaveTextContent(MAYBE);
     expect(field()).toHaveValue("why did it restart?");
-    expect(sessionStorage.getItem(`nj-ask-id:${TS}`)).not.toBeNull();
+    expect(sessionStorage.getItem(`nj-ask-id:alice:${TS}`)).not.toBeNull();
   });
   it("the same words asked again after an answer are a new question", async () => {
     const seen = setup("developer", takes("answered"));
@@ -230,7 +231,7 @@ describe("the draft", () => {
     setup();
     await open();
     await user().type(field(), "half a thought");
-    expect(sessionStorage.getItem(`nj-ask:${TS}`)).toBe("half a thought");
+    expect(sessionStorage.getItem(`nj-ask:alice:${TS}`)).toBe("half a thought");
     cleanup();
     await open();
     expect(field()).toHaveValue("half a thought");

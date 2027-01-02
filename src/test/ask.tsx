@@ -41,6 +41,8 @@ export const setup = (role: "admin" | "developer" | "read_only" = "developer", p
 type Seen = ReturnType<typeof setup>;
 export const reads = (seen: Seen, ts = TS) => seen.filter((s) => s.method === "GET" && s.path === `/memory/threads/${ts}`).length;
 export const posts = (seen: Seen) => seen.filter((s) => s.method === "POST");
+/** Time in small steps, each in its own `act`: React draws between the timers, as a browser does (one big `act` holds the drawing to the end). */
+export const steps = async (ms: number, step = 250) => { for (let t = 0; t < ms; t += step) await act(async () => { await vi.advanceTimersByTimeAsync(step); }); };
 export const settle = (ms = 100) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 // shouldAdvanceTime: user-event clicks hang under fully faked timers.
 export const user = () => userEvent.setup({ delay: null });

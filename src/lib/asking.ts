@@ -28,6 +28,8 @@ export type Input = {
   posting: boolean;
   /** The read began after the POST was over. */
   fresh: boolean;
+  /** The POST got no answer, or one that does not say whether the question was taken. */
+  lost: boolean;
   seen: Seen | null;
   /** When the read landed, in ms. */
   at: number;
@@ -78,7 +80,7 @@ function see(seen: Seen | null, q: Q | null, at: number): Seen | null {
 
 /** Every rule of the asking field, on one read of the thread. The component draws the verdict and applies it; it decides nothing. */
 export function judge(i: Input): Verdict {
-  const { q, me, sent, text, posting, fresh, at } = i;
+  const { q, me, sent, text, posting, fresh, lost, at } = i;
   const seen = see(i.seen, q, at);
   const active = q?.status === "posting" || q?.status === "open";
   const quiet = q?.status === "open" && !q.answer;
@@ -86,10 +88,15 @@ export function judge(i: Input): Verdict {
   const v: Verdict = { line: "", bad: false, settled: false, clear: false, restore: false, poll: false, deadline: null, seen };
   let waiting = false;
 
+  const mine = !!sent && !!q && q.id === sent.id && q.by === me;
   if (posting) { v.line = SENDING; waiting = true; }
-  else if (sent && !(q && q.id === sent.id && q.by === me)) {
-    if (fresh) { v.line = MAYBE; v.bad = true; } else { v.line = SENDING; waiting = true; }
-  } else if (sent && q?.status === "posting") { v.line = SENDING; waiting = true; }
+  else if (sent && !fresh) {
+    // A read that began before the POST was over judges nothing, not even an old not_posted. With the POST lost and nothing
+    // better than that, the one sentence of rule 4 stands (unless the read shows mine posting), and the reading goes on.
+    waiting = true;
+    if (lost && !(mine && q?.status === "posting")) { v.line = MAYBE; v.bad = true; } else v.line = SENDING;
+  } else if (sent && !mine) { v.line = MAYBE; v.bad = true; }
+  else if (sent && q?.status === "posting") { v.line = SENDING; waiting = true; }
   else if (sent && q?.status === "not_posted") { v.line = NOT_POSTED; v.bad = true; v.restore = text.trim() === ""; }
   else {
     // Without sent, or mine and open, answered or failed (a status this page does not know settles nothing).

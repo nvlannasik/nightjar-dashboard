@@ -7,7 +7,7 @@ const T0 = Date.parse("2026-12-22T09:00:00Z");
 const MIN = 60_000;
 const q = (o: Partial<Q> = {}): Q => ({ id: "q-1", by: "alice", text: "why?", asked_at: new Date(T0).toISOString(), status: "open", answer: null, warning: null, ended_at: null, ...o });
 const sent = { id: "q-1", text: "why?" };
-const run = (o: Partial<Input> = {}) => judge({ q: null, me: "alice", sent: null, text: "", posting: false, fresh: true, seen: null, at: T0, ...o });
+const run = (o: Partial<Input> = {}) => judge({ q: null, me: "alice", sent: null, text: "", posting: false, fresh: true, lost: false, seen: null, at: T0, ...o });
 const READING = "The agent is reading. The answer comes here and in the Slack thread.";
 
 describe("rule 1: mine and open, answered or failed is settled", () => {
@@ -53,6 +53,26 @@ describe("rule 4: sent and not mine, in a read that began after the POST", () =>
   });
   it("somebody else's open question does not hide the sentence, and is still followed", () => {
     expect(run({ q: q({ id: "q-9", by: "bob" }), sent })).toMatchObject({ line: MAYBE, poll: true });
+  });
+});
+
+describe("what the random sequences found", () => {
+  it("an old not_posted of mine is judged by no read that began before the POST: Sending, and reading goes on (the repeat may stand in the thread)", () => {
+    expect(run({ q: q({ status: "not_posted" }), sent, fresh: false })).toMatchObject({ line: SENDING, bad: false, restore: false, poll: true });
+    expect(run({ q: q({ status: "not_posted" }), sent, fresh: true })).toMatchObject({ line: NOT_POSTED, bad: true });
+  });
+  it("the POST was lost and no read has come: the sentence of rule 4, and reading goes on", () => {
+    expect(run({ q: null, sent, fresh: false, lost: true })).toMatchObject({ line: MAYBE, bad: true, poll: true });
+    expect(run({ q: q({ id: "q-9", by: "bob" }), sent, fresh: false, lost: true })).toMatchObject({ line: MAYBE, bad: true, poll: true });
+  });
+  it("unless the last read shows mine posting", () => {
+    expect(run({ q: q({ status: "posting" }), sent, fresh: false, lost: true })).toMatchObject({ line: SENDING, bad: false, poll: true });
+  });
+  it("a POST that was answered, with no read yet, is still Sending", () => {
+    expect(run({ q: null, sent, fresh: false, lost: false })).toMatchObject({ line: SENDING, poll: true });
+  });
+  it("while the POST runs it is Sending, lost or not", () => {
+    expect(run({ q: null, sent, posting: true, lost: true }).line).toBe(SENDING);
   });
 });
 
